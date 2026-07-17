@@ -177,7 +177,7 @@ public static class CsvReport
 
 **Takeaway:** the second version is not "less sophisticated" — it is *more* sophisticated, because it correctly read the forces and refused to pay for absent ones. The moment a *second* format genuinely appears, you promote `CsvReport` to a **[Strategy](c-03-behavioral.md#strategy)** in one small commit — and *now* the abstraction is earning its keep. That's the rhythm: **[YAGNI](../part-b-oo-foundations/b-04-principles-and-heuristics.md#dry-kiss-yagni) until the force arrives, then the pattern the instant it does.** A [Strategy with one implementation is an `if` wearing a costume](../00-start-here/00-03-the-decomposition-method.md). 👗
 
-## 🏙️ Patterns compose into role names (the next zoom level)
+## Patterns compose into role names (the next zoom level)
 
 Here's the payoff for holding two grains in your head at once. In the [software city](../00-start-here/00-02-the-big-picture-map.md), **patterns are the fine-grained tactics** (a few classes) and **role names / lingo are the coarser job titles** (a whole component). And the job title is *usually a small team of patterns working under one banner* — [Lens 5](../00-start-here/00-03-the-decomposition-method.md) picks the title; Lens 6 staffs it.
 
