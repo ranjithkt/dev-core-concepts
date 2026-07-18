@@ -6,7 +6,7 @@ lesson: "d-06"
 summary: "Eleven role names for code that moves events and signals between things that happen and things that react — Emitter, Publisher/Subscriber, Listener, Observer-role, Sink/Source, Channel, Bus, Signal, Notifier, Handler, and Stream — each mapped to the design pattern that implements it."
 ---
 
-[← Prev: Lifecycle & Supervision](d-05-lifecycle-and-supervision.md) · **D · Lingo & Role Concepts → Events & Reactive** · [Next: The Method, End-to-End →](../part-e-combinations/e-00-the-method-end-to-end.md)
+[← Prev: Lifecycle & Supervision](d-05-lifecycle-and-supervision.md) · **D · Lingo & Role Concepts → Events & Reactive** · [Next: Construction & Assembly →](d-07-construction-and-assembly.md)
 
 # 📡 Events & Reactive
 
@@ -568,8 +568,8 @@ async fn stream_example() {
 - **The promise is a constraint:** these roles fail loud when abused — an [Emitter](#emitter) that blocks, a [Bus](#bus) that grows business logic, a [Stream](#stream) that ignores backpressure. The role name tells you what *not* to put inside.
 - These are still [Lens 5](../00-start-here/00-03-the-decomposition-method.md) role names on top of [Lens 6](../00-start-here/00-03-the-decomposition-method.md) tactics — they route through a [Dispatcher](d-01-execution-and-orchestration.md#dispatcher) and get wrapped by an [Interceptor/Middleware](d-04-transformation-and-flow.md#interceptor), tying this cluster back to the rest of Part D.
 
-Next, we leave the catalog behind and **run the whole 7-Lens Method end-to-end** on real systems — watching layers, slices, patterns, and every role name in this Part snap together into a design you can defend. 🎬
+But the role-name dictionary keeps going: the next ten lessons catalog **over 160 more role names** — [construction](d-07-construction-and-assembly.md), [parsing](d-08-parsing-encoding-and-formatting.md), [analysis](d-09-analysis-decision-and-computation.md), [collection](d-10-collection-buffering-and-structure.md), [workers](d-11-workers-jobs-and-agents.md), [guarding](d-12-guarding-access-control-and-policy.md), [wrapping](d-13-wrapping-indirection-and-test-doubles.md), [observation](d-14-observation-metrics-and-reporting.md), [movement](d-15-movement-sync-and-traversal.md), and [distribution](d-16-distribution-and-routing.md) — before Part E runs the whole 7-Lens Method end-to-end on real systems. 🎬
 
 ---
 
-[← Prev: Lifecycle & Supervision](d-05-lifecycle-and-supervision.md) · **D · Lingo & Role Concepts → Events & Reactive** · [Next: The Method, End-to-End →](../part-e-combinations/e-00-the-method-end-to-end.md)
+[← Prev: Lifecycle & Supervision](d-05-lifecycle-and-supervision.md) · **D · Lingo & Role Concepts → Events & Reactive** · [Next: Construction & Assembly →](d-07-construction-and-assembly.md)

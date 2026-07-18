@@ -6,7 +6,7 @@ lesson: "c-07"
 summary: "The tactics that keep a system standing when its dependencies wobble — circuit breakers, bulkheads, retries, timeouts, rate limiters — plus the boundary patterns that let you integrate foreign and legacy systems without corrupting your domain."
 ---
 
-[← Prev: Messaging & Concurrency Patterns](c-06-messaging-and-concurrency.md) · **C · Design Patterns → Resilience & Integration Patterns** · [Next: What Is a Role Name? →](../part-d-lingo-concepts/d-00-what-is-a-role-name.md)
+[← Prev: Messaging & Concurrency Patterns](c-06-messaging-and-concurrency.md) · **C · Design Patterns → Resilience & Integration Patterns** · [Next: GoF Variants & Lesser-Known Patterns →](c-08-gof-variants-and-lesser-known.md)
 
 # 🛡️ Resilience & Integration Patterns
 
@@ -654,8 +654,8 @@ public sealed class CheckoutRouter(
 - **Resilience composes, and order encodes policy.** `Rate Limiter → Overall Timeout → Retry → Circuit Breaker → per-attempt Timeout → call`. Polly (C#) and tower (Rust) both build this onion, first-added = outermost. The [ordering](#composing-the-stability-patterns-order-matters) *is* the design.
 - **Integration is about place and translation.** ACL = translate so the foreign model never leaks; Sidecar/Ambassador = push infra out-of-process (Ambassador is the outbound-connectivity specialization, and the mesh's home for the whole stability stack); Strangler Fig = replace legacy **incrementally**, one flag at a time, until the old tree is gone.
 
-You now have the full pattern toolbox — creational, structural, behavioral, DDD, enterprise, messaging, and resilience. Patterns are the **tactics** (Lens 6). Next we change altitude: from "what tactic solves this micro-problem?" to "what *job title* does this whole component wear?" — the world of **role names** in [Part D](../part-d-lingo-concepts/d-00-what-is-a-role-name.md), where you'll see many of these patterns re-appear as the *guts* behind names like Gateway, Proxy, and Supervisor. 💼
+You now have the *core* pattern toolbox — creational, structural, behavioral, DDD, enterprise, messaging, and resilience. Patterns are the **tactics** (Lens 6). But the catalog runs deeper: the next six lessons are the **reference wing** — [GoF variants & lesser-known patterns](c-08-gof-variants-and-lesser-known.md), the [rest of the PoEAA catalog](c-09-enterprise-poeaa-remainder.md), [enterprise integration](c-10-enterprise-integration-patterns.md), [cloud & distributed](c-11-cloud-and-distributed.md), [concurrency](c-12-concurrency-patterns.md), and [functional & reactive](c-13-functional-and-reactive.md) — before we change altitude in Part D from "what tactic solves this?" to "what *job title* does this whole component wear?" 💼
 
 ---
 
-[← Prev: Messaging & Concurrency Patterns](c-06-messaging-and-concurrency.md) · **C · Design Patterns → Resilience & Integration Patterns** · [Next: What Is a Role Name? →](../part-d-lingo-concepts/d-00-what-is-a-role-name.md)
+[← Prev: Messaging & Concurrency Patterns](c-06-messaging-and-concurrency.md) · **C · Design Patterns → Resilience & Integration Patterns** · [Next: GoF Variants & Lesser-Known Patterns →](c-08-gof-variants-and-lesser-known.md)

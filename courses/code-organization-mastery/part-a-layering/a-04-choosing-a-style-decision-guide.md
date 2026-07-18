@@ -6,7 +6,7 @@ lesson: "a-04"
 summary: "A decision tree, a heuristics table, and a comparison chart for picking an architectural style from your forces — plus a blunt warning about cargo-culting microservices."
 ---
 
-[← Prev: The Dependency Rule & Boundaries](a-03-the-dependency-rule-and-boundaries.md) · **A · Layering → Choosing a Style** · [Next: Part B — OO Pillars in Practice →](../part-b-oo-foundations/b-00-oo-pillars-in-practice.md)
+[← Prev: The Dependency Rule & Boundaries](a-03-the-dependency-rule-and-boundaries.md) · **A · Layering → Choosing a Style** · [Next: More Architectural Styles →](a-05-more-architectural-styles.md)
 
 # 🧭 Choosing a Style — Decision Guide
 
@@ -137,8 +137,8 @@ Then loop. The design is *done* when it stops changing under the forces — not 
 - **Do not cargo-cult microservices.** Default to a **modular monolith** with clean boundaries; extract services only under measured organizational/scale pressure (Conway's Law, not code tidiness).
 - The decision is **iterative** — re-run the Forces Check and adjust until the shape stops moving.
 
-That's Part A. 🏢 You can now define a layer, *derive* layers from a requirement, name the shape they form, enforce the rule that keeps them honest, and *choose* a style on purpose. Next we go one floor deeper — into the OO principles that keep the code *inside* those boxes clean. 🧱
+You can now define a layer, *derive* layers from a requirement, name the shape they form, enforce the rule that keeps them honest, and *choose* a style on purpose. 🏢 The next four lessons round out Part A's reference shelf — [more architectural styles](a-05-more-architectural-styles.md), the [layering & dependency principles](a-06-layering-and-dependency-principles.md) that keep the shapes honest, [deployment topologies](a-07-deployment-topologies.md), and how to [frame and record the decision](a-08-architecture-decision-framing.md) — before we go one floor deeper into the OO principles that keep the code *inside* those boxes clean. 🧱
 
 ---
 
-[← Prev: The Dependency Rule & Boundaries](a-03-the-dependency-rule-and-boundaries.md) · **A · Layering → Choosing a Style** · [Next: Part B — OO Pillars in Practice →](../part-b-oo-foundations/b-00-oo-pillars-in-practice.md)
+[← Prev: The Dependency Rule & Boundaries](a-03-the-dependency-rule-and-boundaries.md) · **A · Layering → Choosing a Style** · [Next: More Architectural Styles →](a-05-more-architectural-styles.md)

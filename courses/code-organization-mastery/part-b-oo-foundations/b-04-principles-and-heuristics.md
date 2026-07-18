@@ -6,7 +6,7 @@ lesson: "b-04"
 summary: "The day-to-day heuristics — Composition over Inheritance, DRY/KISS/YAGNI, Law of Demeter, Tell-Don't-Ask, Value vs Entity, and Invariants — each with when it helps, when it's over-applied, and how to make illegal states unrepresentable in both C# and Rust."
 ---
 
-[← Prev: Cohesion, Coupling & Connascence](b-03-cohesion-coupling-connascence.md) · **B · OO Foundations → Principles & Heuristics** · [Next: How to Choose a Pattern →](../part-c-design-patterns/c-00-how-to-choose-a-pattern.md)
+[← Prev: Cohesion, Coupling & Connascence](b-03-cohesion-coupling-connascence.md) · **B · OO Foundations → Principles & Heuristics** · [Next: Cohesion, Coupling & Connascence — Complete Reference →](b-05-cohesion-coupling-and-connascence-complete.md)
 
 # 🧰 Principles & Heuristics That Keep Designs Honest
 
@@ -284,4 +284,4 @@ That's Part B. You walked in with the four pillars as trivia and walk out with a
 
 ---
 
-[← Prev: Cohesion, Coupling & Connascence](b-03-cohesion-coupling-connascence.md) · **B · OO Foundations → Principles & Heuristics** · [Next: How to Choose a Pattern →](../part-c-design-patterns/c-00-how-to-choose-a-pattern.md)
+[← Prev: Cohesion, Coupling & Connascence](b-03-cohesion-coupling-connascence.md) · **B · OO Foundations → Principles & Heuristics** · [Next: Cohesion, Coupling & Connascence — Complete Reference →](b-05-cohesion-coupling-and-connascence-complete.md)
