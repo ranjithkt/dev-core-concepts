@@ -344,6 +344,9 @@ The reasoning muscle is built by *watching the loop run* and *running it yoursel
 | Notification service | [e-05](../part-e-combinations/e-05-case-notification-service.md) |
 | Anti-patterns & smells | [e-06](../part-e-combinations/e-06-anti-patterns-and-smells.md) |
 | The playbook (quick reference) | [e-07](../part-e-combinations/e-07-the-playbook.md) |
+| *Advanced:* Real-time event-streaming analytics (EIP / Kappa) | [e-08](../part-e-combinations/e-08-case-realtime-streaming-analytics.md) |
+| *Advanced:* Multi-region API platform (cloud / gateway) | [e-09](../part-e-combinations/e-09-case-multi-region-api-platform.md) |
+| *Advanced:* Distributed job scheduler (concurrency / workers) | [e-10](../part-e-combinations/e-10-case-distributed-job-scheduler.md) |
 
 ---
 

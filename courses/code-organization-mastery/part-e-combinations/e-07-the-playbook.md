@@ -6,7 +6,7 @@ lesson: "e-07"
 summary: "The tear-out card: the whole course compressed to scannable tables — the 7-Lens checklist, force→pattern, responsibility→role-name, -ility→style, smell→lens, the worked-combo index, and the golden-rules creed — each cell linking back to the depth."
 ---
 
-[← Prev: Anti-Patterns & Smells](e-06-anti-patterns-and-smells.md) · **E · Combinations → The Playbook** · [Next: Course Home 🏠 →](../README.md)
+[← Prev: Anti-Patterns & Smells](e-06-anti-patterns-and-smells.md) · **E · Combinations → The Playbook** · [Next: Case: Real-Time Event-Streaming Analytics →](e-08-case-realtime-streaming-analytics.md)
 
 # 📋 The Playbook
 
@@ -289,6 +289,8 @@ The creed, in one breath — every rule is a lens or a force in disguise:
 
 You now have the workshop, the tools, the job-titles, five worked builds, a catalog of what goes wrong, and this one-page brain to tie it together. Go run the loop on a problem nobody has pre-solved for you. 🚀
 
+> 🎓 **Want extra reps on harder shapes?** Three **advanced case studies** follow — each stresses a different corner of the reference-grade catalog: [**e-08 · Real-Time Event-Streaming Analytics**](e-08-case-realtime-streaming-analytics.md) (Enterprise Integration Patterns on a Kappa stream), [**e-09 · Multi-Region API Platform**](e-09-case-multi-region-api-platform.md) (cloud/gateway patterns), and [**e-10 · Distributed Job Scheduler**](e-10-case-distributed-job-scheduler.md) (concurrency patterns + the worker/agent lingo). Same loop, bigger machines. 🏗️
+
 ---
 
-[← Prev: Anti-Patterns & Smells](e-06-anti-patterns-and-smells.md) · **E · Combinations → The Playbook** · [Next: Course Home 🏠 →](../README.md)
+[← Prev: Anti-Patterns & Smells](e-06-anti-patterns-and-smells.md) · **E · Combinations → The Playbook** · [Next: Case: Real-Time Event-Streaming Analytics →](e-08-case-realtime-streaming-analytics.md)
