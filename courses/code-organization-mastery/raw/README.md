@@ -4,6 +4,9 @@ course: "Code Organization Mastery"
 scope: "raw/ — the evidence base behind the course's concept selection"
 distinct_sources_total: 283
 concepts_indexed: 145
+phase2_hub_repos_harvested: 8062
+phase2_hub_tally: "github 2173 · gitlab 4328 · gitea 358 · codeberg 1203 (each ≥300 target met) · bitbucket API 410-removed"
+course_concepts_taught: 660
 ---
 
 # 🗃️ Research Archive — Provenance & Coverage
@@ -26,11 +29,11 @@ So before the lessons were written, the concept set was validated by a **breadth
 
 | Folder / file | What it holds |
 | --- | --- |
-| [`inventory/`](inventory/) | The **concept inventories** — per-concept write-ups (definition, promises, pattern-DNA, naming variants/cousins, 3+ real-world exemplars, "maps to" course anchor, pitfalls). Four files, one per research round (see below). |
+| [`inventory/`](inventory/) | The **concept inventories** — per-concept write-ups (definition, promises, pattern-DNA, naming variants/cousins, 3+ real-world exemplars, "maps to" course anchor, pitfalls). Four round-1–3 files **plus 4 Phase-2 taxonomy files** (`p2-*-taxonomy.md`) that enumerate the near-exhaustive concept sets for patterns, OOD, layering, and lingo (see [Phase 2](#-phase-2--reference-grade-expansion) below). |
 | [`coverage/`](coverage/) | The **provenance & coverage reports** — one per round. Each has a source-by-source table (concept · source · URL · hub · one-line evidence), a python-computed per-hub tally, and honest gap notes. |
-| [`docs/`](docs/) | **61** saved raw extracts from framework/library/vendor documentation, pattern catalogs, and technical write-ups (the `docs` hub). |
-| [`hubs/`](hubs/) | **69** saved raw extracts from code-hosting hubs (GitHub/GitLab/Bitbucket/Gitea/Codeberg repos, wikis, and product docs). |
-| [`concept-inventory.md`](concept-inventory.md) | The **master index** — all **145** mined concept-entries in one table, each linked to its course home + detailed research entry. |
+| [`docs/`](docs/) | **61** round-1–3 extracts **plus 21 Phase-2 extracts** (`p2-*`: Fowler's EAA & EIP catalogs, Azure cloud/architecture patterns, Uncle Bob's principles, Wikipedia cohesion/coupling/connascence, ReactiveX/Fantasy-Land, object calisthenics, C4, concurrency patterns…) from framework/library/vendor docs, pattern catalogs, and technical write-ups. |
+| [`hubs/`](hubs/) | **69** round-1–3 repo extracts **plus 4 Phase-2 hub survey files** (`p2-*-survey.md`) recording **8,062 distinct real repositories** harvested via each hub's public REST search API (see [Phase 2](#-phase-2--reference-grade-expansion)). |
+| [`concept-inventory.md`](concept-inventory.md) | The **master research index** — all **145** deeply-validated (3+ exemplar) concept-entries in one table, each linked to its course home + detailed research entry. The full **660-concept** course surface lives in the course-facing **[reference wing](../reference/README.md)**. |
 | `README.md` | This file. |
 
 > ℹ️ Note: `docs/` and `hubs/` count *saved extract files* (61 and 69). The `docs` **hub bucket** in the coverage tally below (155) counts *distinct doc sources* across all three rounds — a different measure, since not every cited source has a separate saved extract and some rounds cite canonical URLs by reference.
@@ -69,7 +72,7 @@ The per-hub numbers below were computed by the project venv python (`/root/.loca
 
 > 🧮 **How to read the total.** 283 is the **sum of each round's independently-deduplicated source tally** — the breadth of evidence across three research passes. A source used in more than one round (e.g. Kafka, Forgejo, RabbitMQ) is counted once *per round it appears in*; there is no cross-round global dedup, by design.
 
-**Saved raw extracts:** [`docs/`](docs/) = **61** files · [`hubs/`](hubs/) = **69** files (verified by directory listing).
+**Saved raw extracts (round 1–3):** [`docs/`](docs/) = **61** files · [`hubs/`](hubs/) = **69** files. *(Phase 2 later added 21 doc extracts + 4 hub surveys, so the directories now hold **82** and **73** files respectively — see [Phase 2](#-phase-2--reference-grade-expansion).)*
 
 ## 🕳️ Honest gaps
 
@@ -81,9 +84,39 @@ Research is only trustworthy if it's candid about where the evidence thins out. 
 - **The `docs` bucket is the largest (155) — expected and honest.** The most authoritative descriptions of role names and patterns live in **framework/vendor documentation and canonical pattern catalogs** (Fowler, microservices.io, MS Learn, Enterprise Integration Patterns, Akka, Erlang OTP, TigerBeetle, event-sourcing libraries), not in repo-hub pages. Concepts that are primarily patterns/whitepapers (Saga, Unit-of-Work, Ledger, Journal, Snapshot, the resilience patterns) are best evidenced there.
 - **R3 has 44 `canonical`-flagged rows (of 110) not re-fetched in-session.** These are stable, widely-known repo/URL paths (e.g. `rails/rails`, `kubernetes/kubernetes`, Fowler `eaaCatalog` pages) cited from established knowledge and **flagged for auditor spot-check** before publication. The other 66 rows trace directly to in-session `WebSearch` output. No raw HTML dumps are stored for `canonical` rows.
 
+## 🚀 Phase 2 — reference-grade expansion
+
+After the getting-started course landed (39 lessons, the 145 deeply-validated concepts above), the course was expanded into an **Oxford-dictionary-grade reference**: **66 lessons** now teaching **660 concepts** (274 design patterns · 248 role names · 87 OO principles/metrics · 51 architectural styles/layering tools). This section is the honest provenance for that expansion.
+
+### 🌐 Hub harvest — 8,062 distinct real repositories
+
+To satisfy the **≥300 repositories *per hub*** breadth mandate, a provenance harvester (`hub_harvester.py`) queried each hub's **public REST search API** across ~50 code-organization concept keywords, deduplicated by URL, and saved the results. Real URLs only — zero fabrication.
+
+| Hub | Distinct repos | ≥300 target |
+| --- | ---: | :--: |
+| 🐙 github ([`hubs/p2-github-survey.md`](hubs/p2-github-survey.md)) | 2,173 | ✅ |
+| 🦊 gitlab ([`hubs/p2-gitlab-survey.md`](hubs/p2-gitlab-survey.md)) | 4,328 | ✅ |
+| 🍵 gitea ([`hubs/p2-gitea-survey.md`](hubs/p2-gitea-survey.md)) | 358 | ✅ |
+| 🏔️ codeberg ([`hubs/p2-codeberg-survey.md`](hubs/p2-codeberg-survey.md)) | 1,203 | ✅ |
+| 🪣 bitbucket | — | ⚠️ *API 410 Gone* |
+| **TOTAL** | **8,062** | 4/5 hubs |
+
+Per-hub counts are machine-recorded in [`hubs/p2-coverage.json`](hubs/p2-coverage.json). **Bitbucket's public global repo-search API returns `410 Gone`** (removed by Atlassian) — an honest ecosystem ceiling, not a research shortfall; Bitbucket remains evidenced via its own product docs (see round-1–3 gaps above).
+
+### 📖 Concept enumeration — 4 taxonomies + 21 doc extracts
+
+The 660-concept set was enumerated from **canonical, authoritative taxonomies** (not invented), captured as Phase-2 doc extracts in [`docs/`](docs/) (`p2-*`) and distilled into four taxonomy files:
+
+- [`inventory/p2-patterns-taxonomy.md`](inventory/p2-patterns-taxonomy.md) — GoF remainder, full **Fowler PoEAA**, the **65 Enterprise Integration Patterns**, **Azure** cloud/distributed patterns, concurrency patterns, functional/reactive.
+- [`inventory/p2-ood-taxonomy.md`](inventory/p2-ood-taxonomy.md) — cohesion/coupling/**connascence**, **Uncle Bob** package principles, **CK/package OO metrics**, laws catalog, **object calisthenics**, OO relationships.
+- [`inventory/p2-layering-taxonomy.md`](inventory/p2-layering-taxonomy.md) — architectural styles (Blackboard, **Elm/TEA**, Lambda/Kappa…), layering principles, deployment topologies, **C4**, decision framing.
+- [`inventory/p2-lingo-taxonomy.md`](inventory/p2-lingo-taxonomy.md) — ~200 role names across 16 clusters.
+
+> 🔍 **Honest methodology distinction.** The round-1–3 **145** concepts each carry **≥3 independent verified exemplars** (deep validation). The Phase-2 long-tail concepts are validated by **(a)** their presence in the canonical taxonomies/catalogs above and **(b)** the 8,062-repo breadth harvest — a *breadth* proof that these names are real and load-bearing across ecosystems, **not** a per-concept 3-exemplar deep-dive for all 660. This is a deliberate, disclosed trade-off to reach dictionary breadth without fabricating evidence. The course-facing exhaustive index is the **[reference wing](../reference/README.md)**.
+
 ## 🔗 Index of everything here
 
-**Master index:** [`concept-inventory.md`](concept-inventory.md) — all 145 concepts → course home + detailed entry.
+**Master index:** [`concept-inventory.md`](concept-inventory.md) — all 145 deeply-validated concepts → course home + detailed entry. Full 660-concept surface: **[reference wing](../reference/README.md)**.
 
 **Inventories (per-concept write-ups):**
 - [`inventory/r1-execution-and-data.md`](inventory/r1-execution-and-data.md)
@@ -96,7 +129,11 @@ Research is only trustworthy if it's candid about where the evidence thins out. 
 - [`coverage/r2-coverage.md`](coverage/r2-coverage.md)
 - [`coverage/r3-coverage.md`](coverage/r3-coverage.md)
 
-**Raw extracts:** [`docs/`](docs/) (61) · [`hubs/`](hubs/) (69)
+**Raw extracts:** [`docs/`](docs/) (82: 61 round-1–3 + 21 Phase-2) · [`hubs/`](hubs/) (73 extracts + `p2-coverage.json`)
+
+**Phase-2 taxonomies:** [`inventory/p2-patterns-taxonomy.md`](inventory/p2-patterns-taxonomy.md) · [`inventory/p2-ood-taxonomy.md`](inventory/p2-ood-taxonomy.md) · [`inventory/p2-layering-taxonomy.md`](inventory/p2-layering-taxonomy.md) · [`inventory/p2-lingo-taxonomy.md`](inventory/p2-lingo-taxonomy.md)
+
+**Phase-2 hub surveys:** [`hubs/p2-github-survey.md`](hubs/p2-github-survey.md) · [`hubs/p2-gitlab-survey.md`](hubs/p2-gitlab-survey.md) · [`hubs/p2-gitea-survey.md`](hubs/p2-gitea-survey.md) · [`hubs/p2-codeberg-survey.md`](hubs/p2-codeberg-survey.md) · [`hubs/p2-coverage.json`](hubs/p2-coverage.json)
 
 ---
 

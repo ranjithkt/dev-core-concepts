@@ -14,7 +14,9 @@ Welcome to mission control. 🛰️ This lesson is the **navigational spine** of
 
 > 📌 **This page is the single source of truth for where each concept is taught.** If you ever wonder "which lesson covers the *Circuit Breaker*?" or "where do we explain *connascence*?" — start here. When you contribute a new concept, add it here *and* link it to its home file+anchor.
 
-Because the course is being built out part by part, **some links point to lessons that don't exist yet**. That's intentional and fine — the map is drawn before all the roads are paved. 🛣️ As each Part lands, its links light up.
+> 📚 **Looking for the exhaustive lookup?** This page is the *curated* map. For the full **Oxford-dictionary layer — every one of the 660 concepts, alphabetized and grouped** — head to the **[Reference wing](../reference/README.md)**: [A–Z Index](../reference/00-a-z-index.md) · [Patterns](../reference/patterns.md) · [OO](../reference/ood.md) · [Styles](../reference/styles.md) · [Lingo](../reference/lingo.md).
+
+This index below lists the **home lesson** for each concept family. Where a section grew into a deep reference catalog (the `c-08…c-13`, `b-05…b-11`, `a-05…a-08`, `d-07…d-16` lessons), we point you to the lesson and let the [Reference wing](../reference/README.md) carry the full per-concept A–Z.
 
 ## 🧭 How to read this index
 
@@ -136,6 +138,19 @@ The named tactics. Start with **[how to choose a pattern](../part-c-design-patte
 | Ambassador | out-of-process proxy for remote calls | [c-07 #ambassador](../part-c-design-patterns/c-07-resilience-and-integration.md#ambassador) |
 | Strangler Fig | incrementally replace a legacy system 🌳 | [c-07 #strangler-fig](../part-c-design-patterns/c-07-resilience-and-integration.md#strangler-fig) |
 
+### 📖 Extended pattern catalogs (reference-grade)
+
+The lessons above are the *teaching* set. These add near-exhaustive **reference** breadth — full per-pattern lists live in **[reference/patterns.md](../reference/patterns.md)**.
+
+| Lesson | Covers | Home |
+| --- | --- | --- |
+| GoF Variants & Lesser-Known | Multiton, RAII, Fluent Interface, Service Locator, Type Object, Extension Object, Marker, Balking… (19) | [`c-08`](../part-c-design-patterns/c-08-gof-variants-and-lesser-known.md) |
+| Enterprise / PoEAA (remainder) | Query Object, Layer Supertype, Front/Page Controller, Registry, Gateway family, Embedded Value, Serialized LOB… (38) | [`c-09`](../part-c-design-patterns/c-09-enterprise-poeaa-remainder.md) |
+| Enterprise Integration Patterns | Content-Based Router, Aggregator, Splitter, Message Filter, Normalizer, Wire Tap, Dead Letter… (59) | [`c-10`](../part-c-design-patterns/c-10-enterprise-integration-patterns.md) |
+| Cloud & Distributed | Cache-Aside, Leader Election, Materialized View, Health Endpoint, Sharding, Sidecar/Ambassador senses… (32) | [`c-11`](../part-c-design-patterns/c-11-cloud-and-distributed.md) |
+| Concurrency Patterns | Worker Pool, Read-Write Lock, Future/Promise, Active Object, Monitor Object, Thread-Local, Double-Checked… (29) | [`c-12`](../part-c-design-patterns/c-12-concurrency-patterns.md) |
+| Functional & Reactive | Either/Result, Function Composition, Currying, Observable/Reactive Streams, Backpressure, Lens, Trampoline… (31) | [`c-13`](../part-c-design-patterns/c-13-functional-and-reactive.md) |
+
 ---
 
 ## 🧱 OO Principles
@@ -157,6 +172,20 @@ The rules that keep designs honest — and the forces Lens 7 checks against.
 | Value vs Entity | identity-by-value vs identity-over-time | [b-04 #value-vs-entity](../part-b-oo-foundations/b-04-principles-and-heuristics.md#value-vs-entity) |
 | Invariants | truths a type must always uphold | [b-04 #invariants](../part-b-oo-foundations/b-04-principles-and-heuristics.md#invariants) |
 
+### 📖 Extended OO reference (reference-grade)
+
+Deeper catalogs behind the teaching set above — full per-concept lists in **[reference/ood.md](../reference/ood.md)**.
+
+| Lesson | Covers | Home |
+| --- | --- | --- |
+| Cohesion, Coupling & Connascence — Complete | the full cohesion & coupling ladders, all 9 connascence forms, contranascence | [`b-05`](../part-b-oo-foundations/b-05-cohesion-coupling-and-connascence-complete.md) |
+| Package & Module Principles | REP, CCP, CRP, ADP, SDP, SAP + the Main Sequence | [`b-06`](../part-b-oo-foundations/b-06-package-and-module-principles.md) |
+| OO Design Metrics | LCOM, CBO, DIT, NOC, RFC, WMC, instability/abstractness (I/A/D)… | [`b-07`](../part-b-oo-foundations/b-07-oo-design-metrics.md) |
+| Laws & Principles Catalog | CQS, DIP vs DI, Hollywood, Postel, LoD, Least Astonishment, Conway… | [`b-08`](../part-b-oo-foundations/b-08-laws-and-principles-catalog.md) |
+| Object Calisthenics | the 9 drills (one dot, no ELSE, wrap primitives, first-class collections…) | [`b-09`](../part-b-oo-foundations/b-09-object-calisthenics.md) |
+| OO Relationships | association, aggregation, composition, dependency, generalization, realization | [`b-10`](../part-b-oo-foundations/b-10-oo-relationships.md) |
+| Supporting OO Concepts | covariance/contravariance, value vs reference semantics, delegation, mixins/traits… | [`b-11`](../part-b-oo-foundations/b-11-supporting-oo-concepts.md) |
+
 ---
 
 ## 🏛️ Architectural Styles
@@ -177,6 +206,17 @@ The shapes a whole system's layers + slices can take. Catalog is [`a-02`](../par
 | Microservices / SOA | independently deployable services | [a-02 #microservices-soa](../part-a-layering/a-02-architectural-styles-catalog.md#microservices-soa) |
 | MVC / MVVM / MVP | presentation-layer separation flavors | [a-02 #mvc-mvvm-mvp](../part-a-layering/a-02-architectural-styles-catalog.md#mvc-mvvm-mvp) |
 | Space-Based | scale via in-memory data grid | [a-02 #space-based](../part-a-layering/a-02-architectural-styles-catalog.md#space-based) |
+
+### 📖 Extended layering & architecture reference (reference-grade)
+
+More styles, principles, topologies, and decision tooling — full lists in **[reference/styles.md](../reference/styles.md)**.
+
+| Lesson | Covers | Home |
+| --- | --- | --- |
+| More Architectural Styles | Blackboard, Model-View-Update (Elm), Lambda vs Kappa, Broker, Peer-to-Peer, C4-ish… (18) | [`a-05`](../part-a-layering/a-05-more-architectural-styles.md) |
+| Layering & Dependency Principles | dependency vs call vs data-flow direction, Stable Dependencies, acyclic layers | [`a-06`](../part-a-layering/a-06-layering-and-dependency-principles.md) |
+| Deployment Topologies | Modular Monolith, Serverless/FaaS, Cell-Based, Service Mesh, Sidecar deployment… (12) | [`a-07`](../part-a-layering/a-07-deployment-topologies.md) |
+| Architecture Decision Framing | ADRs (with template), fitness functions, trade-off sliders, the 7-Lens tie-in | [`a-08`](../part-a-layering/a-08-architecture-decision-framing.md) |
 
 ---
 
@@ -270,6 +310,23 @@ The job titles. What each name *promises*, and which patterns usually live behin
 [Notifier](../part-d-lingo-concepts/d-06-events-and-reactive.md#notifier) ·
 [Handler](../part-d-lingo-concepts/d-06-events-and-reactive.md#handler) ·
 [Stream](../part-d-lingo-concepts/d-06-events-and-reactive.md#stream)
+
+### 📖 Extended role-name clusters (reference-grade)
+
+Ten more clusters — the bulk of the ~200-name vocabulary. Full per-name lists in **[reference/lingo.md](../reference/lingo.md)**.
+
+| Cluster | A few of the names | Home |
+| --- | --- | --- |
+| Construction & Assembly | Builder-role, Factory-role, Injector, Loader, Composer, Provisioner… | [`d-07`](../part-d-lingo-concepts/d-07-construction-and-assembly.md) |
+| Parsing, Encoding & Formatting | Parser, Tokenizer, Lexer, Encoder/Decoder, Formatter, Marshaller, Renderer… | [`d-08`](../part-d-lingo-concepts/d-08-parsing-encoding-and-formatting.md) |
+| Analysis, Decision & Computation | Analyzer, Evaluator, Comparator, Calculator, Estimator, Classifier, Solver… | [`d-09`](../part-d-lingo-concepts/d-09-analysis-decision-and-computation.md) |
+| Collection, Buffering & Structure | Buffer, Ring Buffer, Accumulator, Batch, Window, Queue-role, Index… | [`d-10`](../part-d-lingo-concepts/d-10-collection-buffering-and-structure.md) |
+| Workers, Jobs & Agents | Worker, Job, Task, Agent, Daemon, Reaper, Poller, Cron… | [`d-11`](../part-d-lingo-concepts/d-11-workers-jobs-and-agents.md) |
+| Guarding, Access-Control & Policy | Guard, Authorizer, Validator-role, Policy, Sentinel-role, Filter-guard, Limiter… | [`d-12`](../part-d-lingo-concepts/d-12-guarding-access-control-and-policy.md) |
+| Wrapping, Indirection & Test Doubles | Wrapper, Shim, Surrogate, Decorator-role, Null Object, Dummy/Stub/Spy/Mock/Fake… | [`d-13`](../part-d-lingo-concepts/d-13-wrapping-indirection-and-test-doubles.md) |
+| Observation, Metrics & Reporting | Monitor-role, Meter, Gauge, Counter, Tracer, Reporter, Health Check… | [`d-14`](../part-d-lingo-concepts/d-14-observation-metrics-and-reporting.md) |
+| Movement, Sync & Traversal | Syncer, Pump, Mover, Replicator, Walker, Traverser, Crawler, Iterator-role… | [`d-15`](../part-d-lingo-concepts/d-15-movement-sync-and-traversal.md) |
+| Distribution & Routing | Load Balancer, Fan-Out/Fan-In, Sharder, Partitioner, Splitter-role, Multiplexer… | [`d-16`](../part-d-lingo-concepts/d-16-distribution-and-routing.md) |
 
 ---
 

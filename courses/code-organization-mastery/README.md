@@ -46,15 +46,16 @@ Full method with worked examples: [The Decomposition Method](00-start-here/00-03
 | **00 · Start Here** | [`00-start-here/`](00-start-here/00-01-welcome-and-how-to-use.md) | Orientation, the mental model, the 7-Lens Method, and the master index/glossary. |
 | **A · Layering** | [`part-a-layering/`](part-a-layering/a-00-what-layers-are-and-why.md) | What layers really are, requirements → layers, the styles catalog (hexagonal, onion, clean…), the Dependency Rule, and a decision guide. |
 | **B · OO Foundations** | [`part-b-oo-foundations/`](part-b-oo-foundations/b-00-oo-pillars-in-practice.md) | The pillars, SOLID, GRASP, cohesion/coupling/connascence, and the heuristics that keep designs honest. |
-| **C · Design Patterns** | [`part-c-design-patterns/`](part-c-design-patterns/c-00-how-to-choose-a-pattern.md) | How to *choose* a pattern, then creational, structural, behavioral, DDD tactical, enterprise, messaging/concurrency, and resilience patterns. |
-| **D · Lingo & Role Concepts** | [`part-d-lingo-concepts/`](part-d-lingo-concepts/d-00-what-is-a-role-name.md) | Engine, Pipeline, Gateway, Repository, Coordinator, Supervisor… what each role name *promises*, and which patterns it's usually made of. |
+| **C · Design Patterns** | [`part-c-design-patterns/`](part-c-design-patterns/c-00-how-to-choose-a-pattern.md) | How to *choose* a pattern, then creational, structural, behavioral, DDD tactical, enterprise, messaging/concurrency, and resilience patterns — **plus reference-grade catalogs**: GoF variants, the full PoEAA remainder, 59 Enterprise Integration Patterns, cloud/distributed, concurrency, and functional/reactive. |
+| **D · Lingo & Role Concepts** | [`part-d-lingo-concepts/`](part-d-lingo-concepts/d-00-what-is-a-role-name.md) | Engine, Pipeline, Gateway, Repository, Coordinator, Supervisor… what each role name *promises*, and which patterns it's usually made of — **~200 role names** across 16 clusters, from construction and parsing to guarding, observation, and distribution. |
 | **E · Combinations** | [`part-e-combinations/`](part-e-combinations/e-00-the-method-end-to-end.md) | The method applied end-to-end on real cases (URL shortener, checkout, market-data pipeline, signal engine, notifications), plus anti-patterns and a final playbook. |
+| **📚 Reference** | [`reference/`](reference/README.md) | The **Oxford-dictionary layer**: all **660 concepts** — patterns, OO principles, styles, and role names — indexed [A–Z](reference/00-a-z-index.md) and by domain, each linked to its home lesson. |
 
 ## 🚀 Recommended learning path
 
 1. **Start here, in order** → [Welcome & How to Use](00-start-here/00-01-welcome-and-how-to-use.md) → [The Big-Picture Map](00-start-here/00-02-the-big-picture-map.md) → [The Decomposition Method](00-start-here/00-03-the-decomposition-method.md) → skim [Master Index & Glossary](00-start-here/00-04-master-index-and-glossary.md) so you know where everything lives.
 2. **Build the foundation** → Part A (layers) then Part B (OO). These make Parts C and D make sense.
-3. **Stock the toolbox** → Part C (patterns) and Part D (role names). Read these as *reference you skim*, not cover-to-cover.
+3. **Stock the toolbox** → Part C (patterns) and Part D (role names). Read these as *reference you skim*, not cover-to-cover. When you just need to look a term up, the **[Reference wing](reference/README.md)** ([A–Z](reference/00-a-z-index.md)) is the fastest door.
 4. **Put it together** → Part E. This is where the reasoning becomes muscle memory. If you're impatient, read [`e-00`](part-e-combinations/e-00-the-method-end-to-end.md) early for a taste, then loop back.
 
 > 💡 **In a hurry?** Read 00-01 → 00-02 → 00-03, then jump straight to [`e-00`](part-e-combinations/e-00-the-method-end-to-end.md) to watch the whole method run. Come back for the catalog when you hit something you don't recognize.

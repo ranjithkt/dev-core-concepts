@@ -19,7 +19,7 @@ This is the **auditable, glance-able index of every concept mined during researc
 - **Course home** — the **canonical** `file#anchor` where the concept is (or will be) taught, per `00-04`. Anchors are GitHub-style slugs (`## Chain of Responsibility` → `#chain-of-responsibility`).
 - **Detailed entry** — the research inventory file holding the concept's full write-up.
 
-> 🚧 **Forward references:** Parts **C** (design patterns), **D** (lingo/role concepts), and **E** (combinations) are being authored; those lesson files may not exist yet. Course-home links follow `00-04`'s canonical paths so they resolve as each Part lands — exactly as `00-04` itself notes ("the map is drawn before all the roads are paved"). Parts **A** and **B** lessons are live today.
+> ✅ **All parts are now live.** Parts A–E are fully authored and every course-home link below resolves (verified by a fence-aware link sweep: 0 broken across the course). This inventory covers the **145 deeply-validated (≥3-exemplar)** concepts from research rounds 1–3; the course was later expanded to **660 concepts** total — for the exhaustive A–Z surface see the **[reference wing](../reference/README.md)** and the [Phase-2 provenance](README.md#-phase-2--reference-grade-expansion).
 
 > 🔁 **Intentional duplicates:** several names appear in more than one cluster/group because they are genuinely distinct there — e.g. **Saga** (role `d-01` vs pattern `c-06`), **Proxy** (`d-02` vs `c-02`), **Repository** (`d-03` vs `c-04`), **Unit of Work** (`d-03` vs `c-05`), **CQRS** (style `a-02` vs pattern `c-06`), and the role/pattern pairs Adapter, Facade, Observer, Pub/Sub. Each is listed under every category it belongs to.
 
