@@ -17,7 +17,11 @@ pub fn rnn_forward(x: &Matrix, w_x: &Matrix, w_h: &Matrix, b: &[f64]) -> Result<
     let mut states = Vec::with_capacity(x.rows());
     for t in 0..x.rows() {
         let x_t = x.slice_rows(t, t + 1)?;
-        h = x_t.matmul(w_x)?.add(&h.matmul(w_h)?)?.add_row(b)?.map(f64::tanh);
+        h = x_t
+            .matmul(w_x)?
+            .add(&h.matmul(w_h)?)?
+            .add_row(b)?
+            .map(f64::tanh);
         states.push(h.clone());
     }
     Matrix::vconcat(&states)

@@ -1045,7 +1045,10 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// negative when they point in opposite directions.</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">dot</span>(a: &amp;[f64], b: &amp;[f64]) -&gt; <span class="tk-ty">Result</span>&lt;f64&gt; {
     <span class="tk-kw">if</span> a.len() != b.len() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"dot"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"lengths {} and {} differ"</span>, a.len(), b.len())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"dot"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"lengths {} and {} differ"</span>, a.len(), b.len()),
+        ));
     }
     <span class="tk-ty">Ok</span>(a.iter().zip(b).map(|(x, y)| x * y).sum())
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code>a = torch.tensor([<span class="tk-num">1.0</span>, <span class="tk-num">2.0</span>, <span class="tk-num">3.0</span>])

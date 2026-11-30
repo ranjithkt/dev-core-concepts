@@ -25,13 +25,24 @@ pub struct Attention {
 /// * `k`: n_k x d_k   (what each position offers, used for matching)
 /// * `v`: n_k x d_v   (what each position hands over when matched)
 /// * result: n_q x d_v
-pub fn scaled_dot_product_attention(q: &Matrix, k: &Matrix, v: &Matrix, mask: Option<&Mask>) -> Result<Attention> {
+pub fn scaled_dot_product_attention(
+    q: &Matrix,
+    k: &Matrix,
+    v: &Matrix,
+    mask: Option<&Mask>,
+) -> Result<Attention> {
     let d_k = q.cols();
     if k.cols() != d_k {
-        return Err(shape("attention", format!("queries have d_k = {d_k} but keys have {}", k.cols())));
+        return Err(shape(
+            "attention",
+            format!("queries have d_k = {d_k} but keys have {}", k.cols()),
+        ));
     }
     if k.rows() != v.rows() {
-        return Err(shape("attention", format!("{} keys but {} values", k.rows(), v.rows())));
+        return Err(shape(
+            "attention",
+            format!("{} keys but {} values", k.rows(), v.rows()),
+        ));
     }
     // 1. Compatibility: one dot product per (query, key) pair, done as one matmul.
     let raw = q.matmul(&k.transpose())?;
@@ -46,7 +57,11 @@ pub fn scaled_dot_product_attention(q: &Matrix, k: &Matrix, v: &Matrix, mask: Op
     let weights = softmax_rows(&scores);
     // 5. Weighted sum of the values.
     let output = weights.matmul(v)?;
-    Ok(Attention { scores, weights, output })
+    Ok(Attention {
+        scores,
+        weights,
+        output,
+    })
 }
 // ANCHOR_END: scaled_dot_product_attention
 
@@ -69,14 +84,25 @@ pub fn dot_product_attention_unscaled(q: &Matrix, k: &Matrix, v: &Matrix) -> Res
 /// the reason the Transformer chose dot products (section 3.2.1).
 ///
 /// Shapes: `q` n_q x d, `k` n_k x d, `w_q` d x a, `w_k` d x a, `v` length a.
-pub fn additive_scores(q: &Matrix, k: &Matrix, w_q: &Matrix, w_k: &Matrix, v: &[f64]) -> Result<Matrix> {
+pub fn additive_scores(
+    q: &Matrix,
+    k: &Matrix,
+    w_q: &Matrix,
+    w_k: &Matrix,
+    v: &[f64],
+) -> Result<Matrix> {
     let qp = q.matmul(w_q)?; // n_q x a
     let kp = k.matmul(w_k)?; // n_k x a
     if qp.cols() != kp.cols() || qp.cols() != v.len() {
-        return Err(shape("additive_scores", format!("hidden sizes {} / {} / {}", qp.cols(), kp.cols(), v.len())));
+        return Err(shape(
+            "additive_scores",
+            format!("hidden sizes {} / {} / {}", qp.cols(), kp.cols(), v.len()),
+        ));
     }
     Ok(Matrix::from_fn(q.rows(), k.rows(), |i, j| {
-        (0..v.len()).map(|h| v[h] * (qp.get(i, h) + kp.get(j, h)).tanh()).sum()
+        (0..v.len())
+            .map(|h| v[h] * (qp.get(i, h) + kp.get(j, h)).tanh())
+            .sum()
     }))
 }
 // ANCHOR_END: additive_scores

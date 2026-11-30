@@ -1047,11 +1047,18 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// [`crate::Error::InvalidArgument`] when `d_model` is odd (sin/cos come in pairs).</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">sinusoidal</span>(max_len: usize, d_model: usize) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
     <span class="tk-kw">if</span> d_model % <span class="tk-num">2</span> != <span class="tk-num">0</span> {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"d_model"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{d_model} must be even: dimensions come in sin/cos pairs"</span>)));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(
+            <span class="tk-str">"d_model"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"{d_model} must be even: dimensions come in sin/cos pairs"</span>),
+        ));
     }
     <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span>::from_fn(max_len, d_model, |pos, dim| {
         <span class="tk-kw">let</span> angle = pos <span class="tk-kw">as</span> f64 * frequency(dim / <span class="tk-num">2</span>, d_model);
-        <span class="tk-kw">if</span> dim % <span class="tk-num">2</span> == <span class="tk-num">0</span> { angle.sin() } <span class="tk-kw">else</span> { angle.cos() }
+        <span class="tk-kw">if</span> dim % <span class="tk-num">2</span> == <span class="tk-num">0</span> {
+            angle.sin()
+        } <span class="tk-kw">else</span> {
+            angle.cos()
+        }
     }))
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/layers.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">sinusoidal</span>(max_len: int, d_model: int) -&gt; torch.<span class="tk-ty">Tensor</span>:
     <span class="tk-str">"""PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos(pos / 10000^(2i/d))."""</span>

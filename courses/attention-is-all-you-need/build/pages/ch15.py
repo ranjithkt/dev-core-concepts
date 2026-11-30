@@ -75,8 +75,8 @@ def build(N) -> dict:
         ),
         section(
             "schedule", "📈 Warmup, then decay", "Equation 3, also known as the “Noam” schedule",
-            eq(r"\text{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\left(\text{step}^{-0.5},\; \text{step} \cdot \text{warmup\_steps}^{-1.5}\right)", "(3)"),
-            p(r"Read the min as two regimes. While step < warmup_steps (4,000), the second term is smaller: the rate **grows linearly**. After that, the first term takes over: the rate **decays like** $1/\sqrt{\text{step}}$. The peak is at step 4,000. The $d_{\text{model}}^{-0.5}$ factor gives wider models smaller rates."),
+            eq(r"\text{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\left(\text{step\_num}^{-0.5},\; \text{step\_num} \cdot \text{warmup\_steps}^{-1.5}\right)", "(3)"),
+            p(r"Read the min as two regimes. While step_num < warmup_steps (4,000), the second term is smaller: the rate **grows linearly**. After that, the first term takes over: the rate **decays like** $1/\sqrt{\text{step\_num}}$. The peak is at step 4,000. The $d_{\text{model}}^{-0.5}$ factor gives wider models smaller rates."),
             figure(line_chart([
                 {"label": "base, d_model = 512", "points": c["lr_base"], "color": "teal"},
                 {"label": "big, d_model = 1024", "points": c["lr_big"], "color": "purple"},

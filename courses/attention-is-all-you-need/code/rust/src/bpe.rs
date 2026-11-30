@@ -9,7 +9,10 @@ pub const END_OF_WORD: &str = "</w>";
 
 /// Splits a word into characters plus the end-of-word marker.
 pub fn split_word(word: &str) -> Vec<String> {
-    word.chars().map(|c| c.to_string()).chain(std::iter::once(END_OF_WORD.to_string())).collect()
+    word.chars()
+        .map(|c| c.to_string())
+        .chain(std::iter::once(END_OF_WORD.to_string()))
+        .collect()
 }
 
 fn pair_counts(words: &[(Vec<String>, usize)]) -> BTreeMap<(String, String), usize> {
@@ -44,15 +47,19 @@ fn merge_pair(symbols: &[String], pair: &(String, String)) -> Vec<String> {
 /// merges the most frequent one everywhere. Ties go to the alphabetically smallest
 /// pair, so the result is deterministic (and identical in the Python version).
 pub fn learn_merges(corpus: &[(&str, usize)], num_merges: usize) -> Vec<(String, String)> {
-    let mut words: Vec<(Vec<String>, usize)> = corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
+    let mut words: Vec<(Vec<String>, usize)> =
+        corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
     let mut merges = Vec::new();
     for _ in 0..num_merges {
         let counts = pair_counts(&words);
         // BTreeMap iterates pairs in alphabetical order; keep the first maximum.
-        let Some((best, _)) = counts.iter().fold(None, |acc: Option<(&(String, String), usize)>, (p, &c)| match acc {
-            Some((_, bc)) if bc >= c => acc,
-            _ => Some((p, c)),
-        }) else {
+        let Some((best, _)) = counts.iter().fold(
+            None,
+            |acc: Option<(&(String, String), usize)>, (p, &c)| match acc {
+                Some((_, bc)) if bc >= c => acc,
+                _ => Some((p, c)),
+            },
+        ) else {
             break; // every word is a single symbol: nothing left to merge
         };
         let best = best.clone();

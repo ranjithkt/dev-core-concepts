@@ -47,18 +47,40 @@ impl MultiHeadAttention {
         }
         let d_model = w_q.rows();
         if w_k.rows() != d_model || w_v.rows() != d_model || w_o.cols() != d_model {
-            return Err(shape("MultiHeadAttention::new", "all projections must start or end at d_model"));
+            return Err(shape(
+                "MultiHeadAttention::new",
+                "all projections must start or end at d_model",
+            ));
         }
         if w_q.shape() != w_k.shape() {
-            return Err(shape("MultiHeadAttention::new", format!("W_Q {:?} vs W_K {:?}", w_q.shape(), w_k.shape())));
+            return Err(shape(
+                "MultiHeadAttention::new",
+                format!("W_Q {:?} vs W_K {:?}", w_q.shape(), w_k.shape()),
+            ));
         }
         if w_q.cols() % heads != 0 || w_v.cols() % heads != 0 {
-            return Err(invalid("heads", format!("{} and {} columns do not split into {heads} heads", w_q.cols(), w_v.cols())));
+            return Err(invalid(
+                "heads",
+                format!(
+                    "{} and {} columns do not split into {heads} heads",
+                    w_q.cols(),
+                    w_v.cols()
+                ),
+            ));
         }
         if w_o.rows() != w_v.cols() {
-            return Err(shape("MultiHeadAttention::new", format!("W_O has {} rows but heads give {}", w_o.rows(), w_v.cols())));
+            return Err(shape(
+                "MultiHeadAttention::new",
+                format!("W_O has {} rows but heads give {}", w_o.rows(), w_v.cols()),
+            ));
         }
-        Ok(Self { heads, w_q, w_k, w_v, w_o })
+        Ok(Self {
+            heads,
+            w_q,
+            w_k,
+            w_v,
+            w_o,
+        })
     }
 
     /// Random (Xavier) weights with the paper's choice `d_k = d_v = d_model / h`.
@@ -67,7 +89,10 @@ impl MultiHeadAttention {
     /// [`crate::Error::InvalidArgument`] when `d_model` is not divisible by `heads`.
     pub fn random(d_model: usize, heads: usize, rng: &mut SplitMix64) -> Result<Self> {
         if heads == 0 || d_model % heads != 0 {
-            return Err(invalid("heads", format!("d_model = {d_model} must split evenly into {heads} heads")));
+            return Err(invalid(
+                "heads",
+                format!("d_model = {d_model} must split evenly into {heads} heads"),
+            ));
         }
         let w_q = rng.xavier(d_model, d_model);
         let w_k = rng.xavier(d_model, d_model);
@@ -104,7 +129,12 @@ impl MultiHeadAttention {
     ///
     /// # Errors
     /// [`crate::Error::Shape`] when the inputs are not `* x d_model`.
-    pub fn forward(&self, x_q: &Matrix, x_kv: &Matrix, mask: Option<&Mask>) -> Result<MultiHeadOutput> {
+    pub fn forward(
+        &self,
+        x_q: &Matrix,
+        x_kv: &Matrix,
+        mask: Option<&Mask>,
+    ) -> Result<MultiHeadOutput> {
         // Project once with the big matrices: Q = X W_Q, K = X W_K, V = X W_V.
         let q = x_q.matmul(&self.w_q)?;
         let k = x_kv.matmul(&self.w_k)?;
@@ -124,7 +154,10 @@ impl MultiHeadAttention {
         }
         // Concat(head_1, ..., head_h) W_O
         let output = Matrix::hconcat(&head_outputs)?.matmul(&self.w_o)?;
-        Ok(MultiHeadOutput { output, head_weights })
+        Ok(MultiHeadOutput {
+            output,
+            head_weights,
+        })
     }
     // ANCHOR_END: multi_head_forward
 }
@@ -154,10 +187,20 @@ mod tests {
         let (wq, wk, wv, wo) = mha.weights();
         let mut heads = Vec::new();
         for i in 0..2 {
-            let qi = x.matmul(&wq.select_cols(2 * i, 2 * i + 2).unwrap()).unwrap();
-            let ki = x.matmul(&wk.select_cols(2 * i, 2 * i + 2).unwrap()).unwrap();
-            let vi = x.matmul(&wv.select_cols(2 * i, 2 * i + 2).unwrap()).unwrap();
-            heads.push(scaled_dot_product_attention(&qi, &ki, &vi, None).unwrap().output);
+            let qi = x
+                .matmul(&wq.select_cols(2 * i, 2 * i + 2).unwrap())
+                .unwrap();
+            let ki = x
+                .matmul(&wk.select_cols(2 * i, 2 * i + 2).unwrap())
+                .unwrap();
+            let vi = x
+                .matmul(&wv.select_cols(2 * i, 2 * i + 2).unwrap())
+                .unwrap();
+            heads.push(
+                scaled_dot_product_attention(&qi, &ki, &vi, None)
+                    .unwrap()
+                    .output,
+            );
         }
         let slow = Matrix::hconcat(&heads).unwrap().matmul(wo).unwrap();
         assert!(fast.output.max_abs_diff(&slow).unwrap() < 1e-12);

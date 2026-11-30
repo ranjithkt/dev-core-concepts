@@ -1048,7 +1048,10 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// [`crate::Error::Shape`] when `gamma` does not match the row width.</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">rms_norm</span>(x: &amp;<span class="tk-ty">Matrix</span>, gamma: &amp;[f64], eps: f64) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
     <span class="tk-kw">if</span> gamma.len() != x.cols() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"rms_norm"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"gamma of {} for {} features"</span>, gamma.len(), x.cols())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"rms_norm"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"gamma of {} for {} features"</span>, gamma.len(), x.cols()),
+        ));
     }
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> out = <span class="tk-ty">Vec</span>::with_capacity(x.rows() * x.cols());
     <span class="tk-kw">for</span> r <span class="tk-kw">in</span> <span class="tk-num">0</span>..x.rows() {
@@ -1068,9 +1071,14 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-kw">let</span> gate = x.matmul(w_gate)?.map(silu);
     <span class="tk-kw">let</span> up = x.matmul(w_up)?;
     <span class="tk-kw">if</span> gate.shape() != up.shape() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"swiglu_ffn"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"gate {:?} vs up {:?}"</span>, gate.shape(), up.shape())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"swiglu_ffn"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"gate {:?} vs up {:?}"</span>, gate.shape(), up.shape()),
+        ));
     }
-    <span class="tk-kw">let</span> gated = <span class="tk-ty">Matrix</span>::from_fn(gate.rows(), gate.cols(), |r, c| gate.get(r, c) * up.get(r, c));
+    <span class="tk-kw">let</span> gated = <span class="tk-ty">Matrix</span>::from_fn(gate.rows(), gate.cols(), |r, c| {
+        gate.get(r, c) * up.get(r, c)
+    });
     gated.matmul(w_down)
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/modern.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">swiglu_ffn</span>(x, w_gate, w_up, w_down):
     <span class="tk-kw">return</span> (<span class="tk-ty">F</span>.silu(x @ w_gate) * (x @ w_up)) @ w_down</code></pre></figure></div></section><section id="rope" aria-labelledby="rope-h"><p class=section-kicker><span aria-hidden="true">🌀</span> RoPE</p><h2 id="rope-h">Rotary position embeddings: Chapter 12's rotation, moved inside attention</h2><p>Remember Chapter 12's discovery: shifting a sinusoidal encoding by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math> positions is a rotation. <strong>RoPE</strong> (Su et al. 2021) uses that directly. Instead of adding a position vector to the input, it rotates each (pair of) query and key coordinates by an angle proportional to the token's position, just before the dot product. A rotation preserves length, and the dot product of two rotated vectors depends only on the <strong>difference</strong> of their rotation angles. So attention scores see relative positions, automatically.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>RoPE</mtext><mo stretchy="false">&#x00028;</mo><mi>q</mi><mo>&#x0002C;</mo><mi>m</mi><mo stretchy="false">&#x00029;</mo><mo>&#x000B7;</mo><mtext>RoPE</mtext><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo>&#x0002C;</mo><mi>n</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>f</mi><mo stretchy="false">&#x00028;</mo><mi>q</mi><mo>&#x0002C;</mo><mi>k</mi><mo>&#x0002C;</mo><mi>m</mi><mo>&#x02212;</mo><mi>n</mi><mo stretchy="false">&#x00029;</mo></mrow></math></div><p class="eq-note">Rotate the query at position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi></mrow></math> and the key at position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math>; the score depends on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi><mo>&#x02212;</mo><mi>n</mi></mrow></math> only.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Query position m</th><th>Key position n</th><th>m − n</th><th>Score after RoPE</th></tr></thead><tbody><tr><td>5</td><td>2</td><td>3</td><td>0.273856</td></tr><tr><td>13</td><td>10</td><td>3</td><td>0.273856</td></tr><tr><td>105</td><td>102</td><td>3</td><td>0.273856</td></tr><tr><td>5</td><td>3</td><td>2</td><td>1.283231</td></tr><tr><td>2</td><td>5</td><td>-3</td><td>-0.196760</td></tr></tbody></table></div><p class="section-intro">Pairs with the same offset (5,2), (13,10), (105,102) score identically; change the offset and the score changes. Computed by <code>modern::rope</code> and confirmed by PyTorch.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/modern.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Rotary position embedding (Su et al. 2021), "interleaved" pairing.</span>
@@ -1088,7 +1096,10 @@ p math, li math, td math { font-size: 1.08em; }
         <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"width"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{d} must be even for RoPE"</span>)));
     }
     <span class="tk-kw">if</span> positions.len() != x.rows() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"positions"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{} positions for {} rows"</span>, positions.len(), x.rows())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(
+            <span class="tk-str">"positions"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"{} positions for {} rows"</span>, positions.len(), x.rows()),
+        ));
     }
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> out = x.as_slice().to_vec();
     <span class="tk-kw">for</span> (r, &amp;pos) <span class="tk-kw">in</span> positions.iter().enumerate() {

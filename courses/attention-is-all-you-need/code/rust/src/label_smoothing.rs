@@ -11,13 +11,24 @@ use crate::error::{Result, invalid};
 /// [`crate::Error::InvalidArgument`] for a bad `target` or `eps` outside `[0, 1]`.
 pub fn smoothed_targets(vocab: usize, target: usize, eps: f64) -> Result<Vec<f64>> {
     if target >= vocab {
-        return Err(invalid("target", format!("{target} not in a vocabulary of {vocab}")));
+        return Err(invalid(
+            "target",
+            format!("{target} not in a vocabulary of {vocab}"),
+        ));
     }
     if !(0.0..=1.0).contains(&eps) {
         return Err(invalid("eps", format!("{eps} must be in [0, 1]")));
     }
     let share = eps / vocab as f64;
-    Ok((0..vocab).map(|i| if i == target { 1.0 - eps + share } else { share }).collect())
+    Ok((0..vocab)
+        .map(|i| {
+            if i == target {
+                1.0 - eps + share
+            } else {
+                share
+            }
+        })
+        .collect())
 }
 // ANCHOR_END: smoothed_targets
 

@@ -12,7 +12,10 @@ use crate::rng::SplitMix64;
 /// [`crate::Error::InvalidArgument`] when `xs` and `ys` differ in length or are empty.
 pub fn line_fit_step(w: f64, b: f64, xs: &[f64], ys: &[f64], lr: f64) -> Result<(f64, f64, f64)> {
     if xs.len() != ys.len() || xs.is_empty() {
-        return Err(invalid("data", format!("{} inputs and {} targets", xs.len(), ys.len())));
+        return Err(invalid(
+            "data",
+            format!("{} inputs and {} targets", xs.len(), ys.len()),
+        ));
     }
     let n = xs.len() as f64;
     // ANCHOR: line_fit_step
@@ -63,14 +66,22 @@ pub struct MlpGrads {
 
 /// The four XOR examples: inputs and targets.
 pub fn xor_data() -> (Matrix, Vec<f64>) {
-    (Matrix::from_rows(&[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]), vec![0.0, 1.0, 1.0, 0.0])
+    (
+        Matrix::from_rows(&[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]),
+        vec![0.0, 1.0, 1.0, 0.0],
+    )
 }
 
 impl TinyMlp {
     /// Random (Xavier) weights, zero biases.
     pub fn random(inputs: usize, hidden: usize, seed: u64) -> Self {
         let mut rng = SplitMix64::new(seed);
-        Self { w1: rng.xavier(inputs, hidden), b1: vec![0.0; hidden], w2: rng.xavier(hidden, 1), b2: 0.0 }
+        Self {
+            w1: rng.xavier(inputs, hidden),
+            b1: vec![0.0; hidden],
+            w2: rng.xavier(hidden, 1),
+            b2: 0.0,
+        }
     }
 
     /// Hidden activations `h` and output probabilities `p`, one row per example.
@@ -80,7 +91,9 @@ impl TinyMlp {
     pub fn forward(&self, x: &Matrix) -> Result<(Matrix, Vec<f64>)> {
         let h = x.matmul(&self.w1)?.add_row(&self.b1)?.map(f64::tanh);
         let z = h.matmul(&self.w2)?;
-        let p = (0..z.rows()).map(|r| sigmoid(z.get(r, 0) + self.b2)).collect();
+        let p = (0..z.rows())
+            .map(|r| sigmoid(z.get(r, 0) + self.b2))
+            .collect();
         Ok((h, p))
     }
 
@@ -90,7 +103,12 @@ impl TinyMlp {
     /// See [`TinyMlp::forward`].
     pub fn loss(&self, x: &Matrix, y: &[f64]) -> Result<f64> {
         let (_, p) = self.forward(x)?;
-        Ok(-p.iter().zip(y).map(|(p, y)| y * p.ln() + (1.0 - y) * (1.0 - p).ln()).sum::<f64>() / y.len() as f64)
+        Ok(-p
+            .iter()
+            .zip(y)
+            .map(|(p, y)| y * p.ln() + (1.0 - y) * (1.0 - p).ln())
+            .sum::<f64>()
+            / y.len() as f64)
     }
 
     // ANCHOR: backprop
@@ -103,14 +121,22 @@ impl TinyMlp {
         let n = y.len() as f64;
         let (h, p) = self.forward(x)?;
         // Sigmoid + binary cross-entropy have a famously simple joint slope: (p - y).
-        let dz2 = Matrix::new(p.len(), 1, p.iter().zip(y).map(|(p, y)| (p - y) / n).collect())?;
+        let dz2 = Matrix::new(
+            p.len(),
+            1,
+            p.iter().zip(y).map(|(p, y)| (p - y) / n).collect(),
+        )?;
         let w2 = h.transpose().matmul(&dz2)?; // dL/dW2 = hᵀ dz2
         let b2 = dz2.as_slice().iter().sum(); // dL/db2 = sum of dz2
         let dh = dz2.matmul(&self.w2.transpose())?; // send the error back through W2
         // tanh'(z) = 1 - tanh(z)^2 = 1 - h^2
-        let dz1 = Matrix::from_fn(h.rows(), h.cols(), |r, c| dh.get(r, c) * (1.0 - h.get(r, c).powi(2)));
+        let dz1 = Matrix::from_fn(h.rows(), h.cols(), |r, c| {
+            dh.get(r, c) * (1.0 - h.get(r, c).powi(2))
+        });
         let w1 = x.transpose().matmul(&dz1)?; // dL/dW1 = Xᵀ dz1
-        let b1 = (0..dz1.cols()).map(|c| (0..dz1.rows()).map(|r| dz1.get(r, c)).sum()).collect();
+        let b1 = (0..dz1.cols())
+            .map(|c| (0..dz1.rows()).map(|r| dz1.get(r, c)).sum())
+            .collect();
         Ok(MlpGrads { w1, b1, w2, b2 })
     }
     // ANCHOR_END: backprop
@@ -143,7 +169,10 @@ mod tests {
             w = nw;
             b = nb;
         }
-        assert!((w - 2.0).abs() < 1e-6 && (b - 1.0).abs() < 1e-6, "w = {w}, b = {b}");
+        assert!(
+            (w - 2.0).abs() < 1e-6 && (b - 1.0).abs() < 1e-6,
+            "w = {w}, b = {b}"
+        );
     }
 
     #[test]
@@ -154,16 +183,25 @@ mod tests {
         let g = net.gradients(&x, &y).unwrap();
         let eps = 1e-6;
         let mut up = net.clone();
-        up.w1 = Matrix::from_fn(2, 4, |r, c| net.w1.get(r, c) + if (r, c) == (1, 2) { eps } else { 0.0 });
+        up.w1 = Matrix::from_fn(2, 4, |r, c| {
+            net.w1.get(r, c) + if (r, c) == (1, 2) { eps } else { 0.0 }
+        });
         let mut down = net.clone();
-        down.w1 = Matrix::from_fn(2, 4, |r, c| net.w1.get(r, c) - if (r, c) == (1, 2) { eps } else { 0.0 });
+        down.w1 = Matrix::from_fn(2, 4, |r, c| {
+            net.w1.get(r, c) - if (r, c) == (1, 2) { eps } else { 0.0 }
+        });
         let numeric = (up.loss(&x, &y).unwrap() - down.loss(&x, &y).unwrap()) / (2.0 * eps);
-        assert!((numeric - g.w1.get(1, 2)).abs() < 1e-8, "numeric {numeric} vs backprop {}", g.w1.get(1, 2));
+        assert!(
+            (numeric - g.w1.get(1, 2)).abs() < 1e-8,
+            "numeric {numeric} vs backprop {}",
+            g.w1.get(1, 2)
+        );
         let mut up_b2 = net.clone();
         up_b2.b2 += eps;
         let mut down_b2 = net.clone();
         down_b2.b2 -= eps;
-        let numeric_b2 = (up_b2.loss(&x, &y).unwrap() - down_b2.loss(&x, &y).unwrap()) / (2.0 * eps);
+        let numeric_b2 =
+            (up_b2.loss(&x, &y).unwrap() - down_b2.loss(&x, &y).unwrap()) / (2.0 * eps);
         assert!((numeric_b2 - g.b2).abs() < 1e-8);
     }
 

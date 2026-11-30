@@ -19,11 +19,18 @@ pub fn frequency(i: usize, d_model: usize) -> f64 {
 /// [`crate::Error::InvalidArgument`] when `d_model` is odd (sin/cos come in pairs).
 pub fn sinusoidal(max_len: usize, d_model: usize) -> Result<Matrix> {
     if d_model % 2 != 0 {
-        return Err(invalid("d_model", format!("{d_model} must be even: dimensions come in sin/cos pairs")));
+        return Err(invalid(
+            "d_model",
+            format!("{d_model} must be even: dimensions come in sin/cos pairs"),
+        ));
     }
     Ok(Matrix::from_fn(max_len, d_model, |pos, dim| {
         let angle = pos as f64 * frequency(dim / 2, d_model);
-        if dim % 2 == 0 { angle.sin() } else { angle.cos() }
+        if dim % 2 == 0 {
+            angle.sin()
+        } else {
+            angle.cos()
+        }
     }))
 }
 // ANCHOR_END: sinusoidal
@@ -90,7 +97,10 @@ mod tests {
                 let here = pe.slice_rows(pos, pos + 1).unwrap();
                 let there = pe.slice_rows(pos + k, pos + k + 1).unwrap();
                 let moved = here.matmul(&m).unwrap();
-                assert!(moved.max_abs_diff(&there).unwrap() < 1e-9, "k = {k}, pos = {pos}");
+                assert!(
+                    moved.max_abs_diff(&there).unwrap() < 1e-9,
+                    "k = {k}, pos = {pos}"
+                );
             }
         }
     }
@@ -100,7 +110,10 @@ mod tests {
         let d = 512;
         assert!((wavelength(0, d) - 2.0 * std::f64::consts::PI).abs() < 1e-9);
         let last = wavelength(d / 2 - 1, d);
-        assert!(last < 10000.0 * 2.0 * std::f64::consts::PI && last > 9000.0 * 2.0 * std::f64::consts::PI);
+        assert!(
+            last < 10000.0 * 2.0 * std::f64::consts::PI
+                && last > 9000.0 * 2.0 * std::f64::consts::PI
+        );
     }
 
     #[test]

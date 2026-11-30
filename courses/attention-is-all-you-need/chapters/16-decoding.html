@@ -1046,8 +1046,16 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// `beam` most likely extensions overall, and retires those that ended with `&lt;eos&gt;`.</span>
 <span class="tk-com">/// The winner is the finished hypothesis with the best length-normalised score.</span>
 <span class="tk-com">/// Greedy search is the special case `beam = 1`.</span>
-<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">beam_search</span>(lm: <span class="tk-kw">impl</span> <span class="tk-ty">Fn</span>(&amp;[usize]) -&gt; <span class="tk-ty">Vec</span>&lt;f64&gt;, beam: usize, max_len: usize, alpha: f64) -&gt; <span class="tk-ty">Option</span>&lt;<span class="tk-ty">Hypothesis</span>&gt; {
-    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> live = <span class="tk-mac">vec!</span>[<span class="tk-ty">Hypothesis</span> { tokens: <span class="tk-mac">vec!</span>[], log_prob: <span class="tk-num">0.0</span> }];
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">beam_search</span>(
+    lm: <span class="tk-kw">impl</span> <span class="tk-ty">Fn</span>(&amp;[usize]) -&gt; <span class="tk-ty">Vec</span>&lt;f64&gt;,
+    beam: usize,
+    max_len: usize,
+    alpha: f64,
+) -&gt; <span class="tk-ty">Option</span>&lt;<span class="tk-ty">Hypothesis</span>&gt; {
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> live = <span class="tk-mac">vec!</span>[<span class="tk-ty">Hypothesis</span> {
+        tokens: <span class="tk-mac">vec!</span>[],
+        log_prob: <span class="tk-num">0.0</span>,
+    }];
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> finished: <span class="tk-ty">Vec</span>&lt;<span class="tk-ty">Hypothesis</span>&gt; = <span class="tk-ty">Vec</span>::new();
     <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-num">0</span>..max_len {
         <span class="tk-kw">let</span> <span class="tk-kw">mut</span> candidates = <span class="tk-ty">Vec</span>::new();
@@ -1056,22 +1064,35 @@ p math, li math, td math { font-size: 1.08em; }
                 <span class="tk-kw">if</span> p &gt; <span class="tk-num">0.0</span> {
                     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> tokens = h.tokens.clone();
                     tokens.push(tok);
-                    candidates.push(<span class="tk-ty">Hypothesis</span> { tokens, log_prob: h.log_prob + p.ln() });
+                    candidates.push(<span class="tk-ty">Hypothesis</span> {
+                        tokens,
+                        log_prob: h.log_prob + p.ln(),
+                    });
                 }
             }
         }
         <span class="tk-com">// Most likely first; ties broken by token ids so the order is deterministic.</span>
-        candidates.sort_by(|a, b| b.log_prob.total_cmp(&amp;a.log_prob).then_with(|| a.tokens.cmp(&amp;b.tokens)));
+        candidates.sort_by(|a, b| {
+            b.log_prob
+                .total_cmp(&amp;a.log_prob)
+                .then_with(|| a.tokens.cmp(&amp;b.tokens))
+        });
         candidates.truncate(beam);
         live.clear();
         <span class="tk-kw">for</span> c <span class="tk-kw">in</span> candidates {
-            <span class="tk-kw">if</span> c.tokens.last() == <span class="tk-ty">Some</span>(&amp;<span class="tk-ty">EOS</span>) { finished.push(c) } <span class="tk-kw">else</span> { live.push(c) }
+            <span class="tk-kw">if</span> c.tokens.last() == <span class="tk-ty">Some</span>(&amp;<span class="tk-ty">EOS</span>) {
+                finished.push(c)
+            } <span class="tk-kw">else</span> {
+                live.push(c)
+            }
         }
         <span class="tk-kw">if</span> live.is_empty() {
             <span class="tk-kw">break</span>;
         }
     }
-    finished.into_iter().max_by(|a, b| normalized_score(a, alpha).total_cmp(&amp;normalized_score(b, alpha)))
+    finished
+        .into_iter()
+        .max_by(|a, b| normalized_score(a, alpha).total_cmp(&amp;normalized_score(b, alpha)))
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/decoding.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">beam_search</span>(lm, beam: int, max_len: int, alpha: float):
     live = [((), <span class="tk-num">0.0</span>)]  <span class="tk-com"># (tokens, log-probability)</span>
     finished = []

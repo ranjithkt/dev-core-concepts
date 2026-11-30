@@ -52,8 +52,16 @@ pub fn normalized_score(h: &Hypothesis, alpha: f64) -> f64 {
 /// `beam` most likely extensions overall, and retires those that ended with `<eos>`.
 /// The winner is the finished hypothesis with the best length-normalised score.
 /// Greedy search is the special case `beam = 1`.
-pub fn beam_search(lm: impl Fn(&[usize]) -> Vec<f64>, beam: usize, max_len: usize, alpha: f64) -> Option<Hypothesis> {
-    let mut live = vec![Hypothesis { tokens: vec![], log_prob: 0.0 }];
+pub fn beam_search(
+    lm: impl Fn(&[usize]) -> Vec<f64>,
+    beam: usize,
+    max_len: usize,
+    alpha: f64,
+) -> Option<Hypothesis> {
+    let mut live = vec![Hypothesis {
+        tokens: vec![],
+        log_prob: 0.0,
+    }];
     let mut finished: Vec<Hypothesis> = Vec::new();
     for _ in 0..max_len {
         let mut candidates = Vec::new();
@@ -62,28 +70,45 @@ pub fn beam_search(lm: impl Fn(&[usize]) -> Vec<f64>, beam: usize, max_len: usiz
                 if p > 0.0 {
                     let mut tokens = h.tokens.clone();
                     tokens.push(tok);
-                    candidates.push(Hypothesis { tokens, log_prob: h.log_prob + p.ln() });
+                    candidates.push(Hypothesis {
+                        tokens,
+                        log_prob: h.log_prob + p.ln(),
+                    });
                 }
             }
         }
         // Most likely first; ties broken by token ids so the order is deterministic.
-        candidates.sort_by(|a, b| b.log_prob.total_cmp(&a.log_prob).then_with(|| a.tokens.cmp(&b.tokens)));
+        candidates.sort_by(|a, b| {
+            b.log_prob
+                .total_cmp(&a.log_prob)
+                .then_with(|| a.tokens.cmp(&b.tokens))
+        });
         candidates.truncate(beam);
         live.clear();
         for c in candidates {
-            if c.tokens.last() == Some(&EOS) { finished.push(c) } else { live.push(c) }
+            if c.tokens.last() == Some(&EOS) {
+                finished.push(c)
+            } else {
+                live.push(c)
+            }
         }
         if live.is_empty() {
             break;
         }
     }
-    finished.into_iter().max_by(|a, b| normalized_score(a, alpha).total_cmp(&normalized_score(b, alpha)))
+    finished
+        .into_iter()
+        .max_by(|a, b| normalized_score(a, alpha).total_cmp(&normalized_score(b, alpha)))
 }
 // ANCHOR_END: beam_search
 
 /// Token ids to words for the toy vocabulary.
 pub fn words(tokens: &[usize]) -> String {
-    tokens.iter().map(|&t| TOY_VOCAB.get(t).copied().unwrap_or("?")).collect::<Vec<_>>().join(" ")
+    tokens
+        .iter()
+        .map(|&t| TOY_VOCAB.get(t).copied().unwrap_or("?"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[cfg(test)]
@@ -106,8 +131,14 @@ mod tests {
 
     #[test]
     fn length_penalty_can_flip_a_ranking() {
-        let short = Hypothesis { tokens: vec![1, 0], log_prob: -2.0 };
-        let long = Hypothesis { tokens: vec![1, 2, 3, 4, 5, 0], log_prob: -2.6 };
+        let short = Hypothesis {
+            tokens: vec![1, 0],
+            log_prob: -2.0,
+        };
+        let long = Hypothesis {
+            tokens: vec![1, 2, 3, 4, 5, 0],
+            log_prob: -2.6,
+        };
         assert!(normalized_score(&short, 0.0) > normalized_score(&long, 0.0));
         assert!(normalized_score(&short, 0.6) < normalized_score(&long, 0.6));
     }

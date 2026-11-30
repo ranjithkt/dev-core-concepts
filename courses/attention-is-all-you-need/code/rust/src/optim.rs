@@ -4,7 +4,10 @@ use crate::error::{Result, invalid};
 
 fn check(params: &[f64], grads: &[f64]) -> Result<()> {
     if params.len() != grads.len() {
-        return Err(invalid("gradients", format!("{} gradients for {} parameters", grads.len(), params.len())));
+        return Err(invalid(
+            "gradients",
+            format!("{} gradients for {} parameters", grads.len(), params.len()),
+        ));
     }
     Ok(())
 }
@@ -32,7 +35,11 @@ pub struct Momentum {
 impl Momentum {
     /// A momentum optimizer for `n` parameters.
     pub fn new(n: usize, lr: f64, mu: f64) -> Self {
-        Self { lr, mu, velocity: vec![0.0; n] }
+        Self {
+            lr,
+            mu,
+            velocity: vec![0.0; n],
+        }
     }
 
     /// One update.
@@ -66,7 +73,15 @@ pub struct Adam {
 impl Adam {
     /// Adam for `n` parameters. The paper: `beta1 = 0.9, beta2 = 0.98, eps = 1e-9`.
     pub fn new(n: usize, lr: f64, beta1: f64, beta2: f64, eps: f64) -> Self {
-        Self { lr, beta1, beta2, eps, m: vec![0.0; n], v: vec![0.0; n], t: 0 }
+        Self {
+            lr,
+            beta1,
+            beta2,
+            eps,
+            m: vec![0.0; n],
+            v: vec![0.0; n],
+            t: 0,
+        }
     }
 
     /// The paper's settings with learning rate `lr`.

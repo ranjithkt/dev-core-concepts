@@ -1047,13 +1047,24 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// * `k`: n_k x d_k   (what each position offers, used for matching)</span>
 <span class="tk-com">/// * `v`: n_k x d_v   (what each position hands over when matched)</span>
 <span class="tk-com">/// * result: n_q x d_v</span>
-<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">scaled_dot_product_attention</span>(q: &amp;<span class="tk-ty">Matrix</span>, k: &amp;<span class="tk-ty">Matrix</span>, v: &amp;<span class="tk-ty">Matrix</span>, mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Attention</span>&gt; {
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">scaled_dot_product_attention</span>(
+    q: &amp;<span class="tk-ty">Matrix</span>,
+    k: &amp;<span class="tk-ty">Matrix</span>,
+    v: &amp;<span class="tk-ty">Matrix</span>,
+    mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;,
+) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Attention</span>&gt; {
     <span class="tk-kw">let</span> d_k = q.cols();
     <span class="tk-kw">if</span> k.cols() != d_k {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"attention"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"queries have d_k = {d_k} but keys have {}"</span>, k.cols())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"attention"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"queries have d_k = {d_k} but keys have {}"</span>, k.cols()),
+        ));
     }
     <span class="tk-kw">if</span> k.rows() != v.rows() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"attention"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{} keys but {} values"</span>, k.rows(), v.rows())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"attention"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"{} keys but {} values"</span>, k.rows(), v.rows()),
+        ));
     }
     <span class="tk-com">// 1. Compatibility: one dot product per (query, key) pair, done as one matmul.</span>
     <span class="tk-kw">let</span> raw = q.matmul(&amp;k.transpose())?;
@@ -1068,7 +1079,11 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-kw">let</span> weights = softmax_rows(&amp;scores);
     <span class="tk-com">// 5. Weighted sum of the values.</span>
     <span class="tk-kw">let</span> output = weights.matmul(v)?;
-    <span class="tk-ty">Ok</span>(<span class="tk-ty">Attention</span> { scores, weights, output })
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Attention</span> {
+        scores,
+        weights,
+        output,
+    })
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/attention.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">attention</span>(q, k, v, mask=<span class="tk-kw">None</span>):
     <span class="tk-str">"""softmax(Q K^T / sqrt(d_k)) V  (paper, equation 1). mask: True = allowed."""</span>
     d_k = q.shape[-<span class="tk-num">1</span>]

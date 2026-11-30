@@ -56,7 +56,9 @@ mod tests {
     #[test]
     fn king_minus_man_plus_woman_is_closest_to_queen() {
         let v = |w: &str| TOY_WORDS.iter().find(|(n, _)| *n == w).unwrap().1;
-        let q: Vec<f64> = (0..4).map(|i| v("king")[i] - v("man")[i] + v("woman")[i]).collect();
+        let q: Vec<f64> = (0..4)
+            .map(|i| v("king")[i] - v("man")[i] + v("woman")[i])
+            .collect();
         let (word, _) = nearest(&q, &["king", "man", "woman"]).unwrap();
         assert_eq!(word, "queen");
     }

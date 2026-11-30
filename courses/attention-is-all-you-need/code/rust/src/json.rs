@@ -54,7 +54,11 @@ impl Json {
                 if x.is_nan() {
                     s.push_str("\"NaN\"");
                 } else if x.is_infinite() {
-                    s.push_str(if *x > 0.0 { "\"Infinity\"" } else { "\"-Infinity\"" });
+                    s.push_str(if *x > 0.0 {
+                        "\"Infinity\""
+                    } else {
+                        "\"-Infinity\""
+                    });
                 } else {
                     // Debug prints the shortest text that reads back to the same f64.
                     let _ = write!(s, "{x:?}");

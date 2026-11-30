@@ -26,9 +26,15 @@ mod tests {
     fn rises_linearly_then_decays() {
         let lr = |s| transformer_lr(s, 512, 4000);
         assert_eq!(lr(0), 0.0);
-        assert!((lr(2000) - lr(1000) * 2.0).abs() < 1e-15, "linear during warmup");
+        assert!(
+            (lr(2000) - lr(1000) * 2.0).abs() < 1e-15,
+            "linear during warmup"
+        );
         assert!(lr(4000) > lr(3999) && lr(4000) > lr(4001));
-        assert!((lr(16000) - lr(4000) / 2.0).abs() < 1e-15, "4x the steps, half the rate");
+        assert!(
+            (lr(16000) - lr(4000) / 2.0).abs() < 1e-15,
+            "4x the steps, half the rate"
+        );
     }
 
     #[test]

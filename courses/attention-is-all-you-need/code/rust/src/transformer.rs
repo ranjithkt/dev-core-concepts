@@ -140,7 +140,13 @@ impl Transformer {
                 norm3: LayerNorm::new(d),
             });
         }
-        Ok(Self { config, embedding, positional, encoder, decoder })
+        Ok(Self {
+            config,
+            embedding,
+            positional,
+            encoder,
+            decoder,
+        })
     }
 
     /// The configuration this model was built with.
@@ -171,7 +177,10 @@ impl Transformer {
     /// for empty or too-long sequences.
     pub fn embed(&self, ids: &[usize]) -> Result<Matrix> {
         if ids.is_empty() || ids.len() > self.config.max_len {
-            return Err(invalid("sequence", format!("length {} not in 1..={}", ids.len(), self.config.max_len)));
+            return Err(invalid(
+                "sequence",
+                format!("length {} not in 1..={}", ids.len(), self.config.max_len),
+            ));
         }
         let scale = (self.config.d_model as f64).sqrt();
         let tokens = self.embedding.gather_rows(ids)?.scale(scale);
@@ -232,7 +241,13 @@ impl Transformer {
     ///
     /// # Errors
     /// See [`Transformer::embed`].
-    pub fn greedy_decode(&self, src: &[usize], bos: usize, eos: usize, max_new: usize) -> Result<Vec<usize>> {
+    pub fn greedy_decode(
+        &self,
+        src: &[usize],
+        bos: usize,
+        eos: usize,
+        max_new: usize,
+    ) -> Result<Vec<usize>> {
         let memory = self.encode(src)?; // the encoder runs once
         let mut out = vec![bos];
         for _ in 0..max_new {
@@ -265,7 +280,14 @@ mod tests {
     use super::*;
 
     fn tiny() -> Transformer {
-        let cfg = Config { vocab: 12, d_model: 8, heads: 2, d_ff: 16, layers: 2, max_len: 16 };
+        let cfg = Config {
+            vocab: 12,
+            d_model: 8,
+            heads: 2,
+            d_ff: 16,
+            layers: 2,
+            max_len: 16,
+        };
         Transformer::random(cfg, 2017).unwrap()
     }
 
@@ -282,8 +304,20 @@ mod tests {
         let m = tiny();
         let a = m.forward(&[3, 4, 5], &[1, 6, 7]).unwrap();
         let b = m.forward(&[3, 4, 5], &[1, 6, 9]).unwrap();
-        assert!(a.slice_rows(0, 2).unwrap().max_abs_diff(&b.slice_rows(0, 2).unwrap()).unwrap() < 1e-12);
-        assert!(a.slice_rows(2, 3).unwrap().max_abs_diff(&b.slice_rows(2, 3).unwrap()).unwrap() > 1e-6);
+        assert!(
+            a.slice_rows(0, 2)
+                .unwrap()
+                .max_abs_diff(&b.slice_rows(0, 2).unwrap())
+                .unwrap()
+                < 1e-12
+        );
+        assert!(
+            a.slice_rows(2, 3)
+                .unwrap()
+                .max_abs_diff(&b.slice_rows(2, 3).unwrap())
+                .unwrap()
+                > 1e-6
+        );
     }
 
     #[test]
@@ -291,7 +325,13 @@ mod tests {
         let m = tiny();
         let a = m.forward(&[3, 4, 5], &[1, 6]).unwrap();
         let b = m.forward(&[3, 4, 8], &[1, 6]).unwrap();
-        assert!(a.slice_rows(0, 1).unwrap().max_abs_diff(&b.slice_rows(0, 1).unwrap()).unwrap() > 1e-6);
+        assert!(
+            a.slice_rows(0, 1)
+                .unwrap()
+                .max_abs_diff(&b.slice_rows(0, 1).unwrap())
+                .unwrap()
+                > 1e-6
+        );
     }
 
     #[test]

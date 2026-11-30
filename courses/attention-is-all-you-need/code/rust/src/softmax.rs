@@ -49,7 +49,10 @@ pub fn softmax_rows(m: &Matrix) -> Matrix {
 /// [`crate::Error::InvalidArgument`] when `t` is not a positive finite number.
 pub fn softmax_with_temperature(xs: &[f64], t: f64) -> Result<Vec<f64>> {
     if !(t.is_finite() && t > 0.0) {
-        return Err(invalid("temperature", format!("{t} must be positive and finite")));
+        return Err(invalid(
+            "temperature",
+            format!("{t} must be positive and finite"),
+        ));
     }
     Ok(softmax(&xs.iter().map(|x| x / t).collect::<Vec<_>>()))
 }
@@ -71,7 +74,10 @@ pub fn log_softmax(xs: &[f64]) -> Vec<f64> {
 /// [`crate::Error::InvalidArgument`] when `target` is not an index into `logits`.
 pub fn cross_entropy(logits: &[f64], target: usize) -> Result<f64> {
     if target >= logits.len() {
-        return Err(invalid("target", format!("{target} is not one of {} classes", logits.len())));
+        return Err(invalid(
+            "target",
+            format!("{target} is not one of {} classes", logits.len()),
+        ));
     }
     Ok(-log_softmax(logits)[target])
 }
@@ -84,9 +90,16 @@ pub fn cross_entropy(logits: &[f64], target: usize) -> Result<f64> {
 /// [`crate::Error::InvalidArgument`] when the lengths differ.
 pub fn cross_entropy_soft(logits: &[f64], target: &[f64]) -> Result<f64> {
     if logits.len() != target.len() {
-        return Err(invalid("target", format!("{} probabilities for {} logits", target.len(), logits.len())));
+        return Err(invalid(
+            "target",
+            format!("{} probabilities for {} logits", target.len(), logits.len()),
+        ));
     }
-    Ok(-log_softmax(logits).iter().zip(target).map(|(lp, t)| t * lp).sum::<f64>())
+    Ok(-log_softmax(logits)
+        .iter()
+        .zip(target)
+        .map(|(lp, t)| t * lp)
+        .sum::<f64>())
 }
 
 /// Perplexity: `exp(average cross-entropy)`. Reads as "the model is as unsure as if it

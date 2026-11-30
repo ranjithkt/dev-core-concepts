@@ -1047,7 +1047,10 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// for empty or too-long sequences.</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">embed</span>(&amp;<span class="tk-kw">self</span>, ids: &amp;[usize]) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
     <span class="tk-kw">if</span> ids.is_empty() || ids.len() &gt; <span class="tk-kw">self</span>.config.max_len {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"sequence"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"length {} not in 1..={}"</span>, ids.len(), <span class="tk-kw">self</span>.config.max_len)));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(
+            <span class="tk-str">"sequence"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"length {} not in 1..={}"</span>, ids.len(), <span class="tk-kw">self</span>.config.max_len),
+        ));
     }
     <span class="tk-kw">let</span> scale = (<span class="tk-kw">self</span>.config.d_model <span class="tk-kw">as</span> f64).sqrt();
     <span class="tk-kw">let</span> tokens = <span class="tk-kw">self</span>.embedding.gather_rows(ids)?.scale(scale);
@@ -1106,7 +1109,13 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">///</span>
 <span class="tk-com">/// # Errors</span>
 <span class="tk-com">/// See [`Transformer::embed`].</span>
-<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">greedy_decode</span>(&amp;<span class="tk-kw">self</span>, src: &amp;[usize], bos: usize, eos: usize, max_new: usize) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Vec</span>&lt;usize&gt;&gt; {
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">greedy_decode</span>(
+    &amp;<span class="tk-kw">self</span>,
+    src: &amp;[usize],
+    bos: usize,
+    eos: usize,
+    max_new: usize,
+) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Vec</span>&lt;usize&gt;&gt; {
     <span class="tk-kw">let</span> memory = <span class="tk-kw">self</span>.encode(src)?; <span class="tk-com">// the encoder runs once</span>
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> out = <span class="tk-mac">vec!</span>[bos];
     <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-num">0</span>..max_new {
@@ -1124,7 +1133,11 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">count</span>(c: &amp;<span class="tk-ty">ParamConfig</span>) -&gt; <span class="tk-ty">ParamBreakdown</span> {
     <span class="tk-kw">let</span> (d, h) = (c.d_model, c.heads);
     <span class="tk-kw">let</span> attention_weights = d * h * c.d_k * <span class="tk-num">2</span> + d * h * c.d_v + h * c.d_v * d; <span class="tk-com">// W_Q, W_K, W_V, W_O</span>
-    <span class="tk-kw">let</span> attention_biases = <span class="tk-kw">if</span> c.attention_bias { h * c.d_k * <span class="tk-num">2</span> + h * c.d_v + d } <span class="tk-kw">else</span> { <span class="tk-num">0</span> };
+    <span class="tk-kw">let</span> attention_biases = <span class="tk-kw">if</span> c.attention_bias {
+        h * c.d_k * <span class="tk-num">2</span> + h * c.d_v + d
+    } <span class="tk-kw">else</span> {
+        <span class="tk-num">0</span>
+    };
     <span class="tk-kw">let</span> attention_block = attention_weights + attention_biases;
     <span class="tk-kw">let</span> feed_forward = d * c.d_ff + c.d_ff + c.d_ff * d + d; <span class="tk-com">// W1, b1, W2, b2</span>
     <span class="tk-kw">let</span> layer_norm = <span class="tk-num">2</span> * d; <span class="tk-com">// gamma, beta</span>
@@ -1133,7 +1146,15 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-kw">let</span> tables = <span class="tk-kw">if</span> c.tied_embeddings { <span class="tk-num">1</span> } <span class="tk-kw">else</span> { <span class="tk-num">3</span> }; <span class="tk-com">// source, target, output layer</span>
     <span class="tk-kw">let</span> embeddings = tables * c.vocab * d;
     <span class="tk-kw">let</span> total = embeddings + c.layers * (encoder_layer + decoder_layer);
-    <span class="tk-ty">ParamBreakdown</span> { embeddings, attention_block, feed_forward, layer_norm, encoder_layer, decoder_layer, total }
+    <span class="tk-ty">ParamBreakdown</span> {
+        embeddings,
+        attention_block,
+        feed_forward,
+        layer_norm,
+        encoder_layer,
+        decoder_layer,
+        total,
+    }
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/transformer.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">count_params</span>(vocab=<span class="tk-num">37000</span>, d_model=<span class="tk-num">512</span>, d_ff=<span class="tk-num">2048</span>, heads=<span class="tk-num">8</span>, d_k=<span class="tk-num">64</span>, d_v=<span class="tk-num">64</span>, layers=<span class="tk-num">6</span>, tied=<span class="tk-kw">True</span>):
     attention = d_model * heads * d_k * <span class="tk-num">2</span> + d_model * heads * d_v + heads * d_v * d_model
     ffn = d_model * d_ff + d_ff + d_ff * d_model + d_model

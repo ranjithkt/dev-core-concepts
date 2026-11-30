@@ -38,8 +38,14 @@ impl ParamConfig {
     };
 
     /// The big model of Table 3.
-    pub const BIG: ParamConfig =
-        ParamConfig { d_model: 1024, d_ff: 4096, heads: 16, d_k: 64, d_v: 64, ..ParamConfig::BASE };
+    pub const BIG: ParamConfig = ParamConfig {
+        d_model: 1024,
+        d_ff: 4096,
+        heads: 16,
+        d_k: 64,
+        d_v: 64,
+        ..ParamConfig::BASE
+    };
 }
 
 /// Where the parameters live.
@@ -67,7 +73,11 @@ pub struct ParamBreakdown {
 pub fn count(c: &ParamConfig) -> ParamBreakdown {
     let (d, h) = (c.d_model, c.heads);
     let attention_weights = d * h * c.d_k * 2 + d * h * c.d_v + h * c.d_v * d; // W_Q, W_K, W_V, W_O
-    let attention_biases = if c.attention_bias { h * c.d_k * 2 + h * c.d_v + d } else { 0 };
+    let attention_biases = if c.attention_bias {
+        h * c.d_k * 2 + h * c.d_v + d
+    } else {
+        0
+    };
     let attention_block = attention_weights + attention_biases;
     let feed_forward = d * c.d_ff + c.d_ff + c.d_ff * d + d; // W1, b1, W2, b2
     let layer_norm = 2 * d; // gamma, beta
@@ -76,7 +86,15 @@ pub fn count(c: &ParamConfig) -> ParamBreakdown {
     let tables = if c.tied_embeddings { 1 } else { 3 }; // source, target, output layer
     let embeddings = tables * c.vocab * d;
     let total = embeddings + c.layers * (encoder_layer + decoder_layer);
-    ParamBreakdown { embeddings, attention_block, feed_forward, layer_norm, encoder_layer, decoder_layer, total }
+    ParamBreakdown {
+        embeddings,
+        attention_block,
+        feed_forward,
+        layer_norm,
+        encoder_layer,
+        decoder_layer,
+        total,
+    }
 }
 // ANCHOR_END: count_params
 
@@ -91,7 +109,10 @@ mod tests {
 
     #[test]
     fn base_feed_forward_by_hand() {
-        assert_eq!(count(&ParamConfig::BASE).feed_forward, 512 * 2048 + 2048 + 2048 * 512 + 512);
+        assert_eq!(
+            count(&ParamConfig::BASE).feed_forward,
+            512 * 2048 + 2048 + 2048 * 512 + 512
+        );
     }
 
     #[test]
@@ -103,7 +124,10 @@ mod tests {
     #[test]
     fn untied_embeddings_triple_the_table() {
         let tied = count(&ParamConfig::BASE);
-        let untied = count(&ParamConfig { tied_embeddings: false, ..ParamConfig::BASE });
+        let untied = count(&ParamConfig {
+            tied_embeddings: false,
+            ..ParamConfig::BASE
+        });
         assert_eq!(untied.total - tied.total, 2 * 37000 * 512);
     }
 }

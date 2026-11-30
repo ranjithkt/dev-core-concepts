@@ -1056,13 +1056,25 @@ p math, li math, td math { font-size: 1.08em; }
     }
     <span class="tk-kw">let</span> c: usize = pairs.iter().map(|(cand, _)| cand.len()).sum();
     <span class="tk-kw">let</span> r: usize = pairs.iter().map(|(_, refr)| refr.len()).sum();
-    <span class="tk-kw">let</span> brevity_penalty = <span class="tk-kw">if</span> c &gt; r { <span class="tk-num">1.0</span> } <span class="tk-kw">else</span> <span class="tk-kw">if</span> c == <span class="tk-num">0</span> { <span class="tk-num">0.0</span> } <span class="tk-kw">else</span> { (<span class="tk-num">1.0</span> - r <span class="tk-kw">as</span> f64 / c <span class="tk-kw">as</span> f64).exp() };
+    <span class="tk-kw">let</span> brevity_penalty = <span class="tk-kw">if</span> c &gt; r {
+        <span class="tk-num">1.0</span>
+    } <span class="tk-kw">else</span> <span class="tk-kw">if</span> c == <span class="tk-num">0</span> {
+        <span class="tk-num">0.0</span>
+    } <span class="tk-kw">else</span> {
+        (<span class="tk-num">1.0</span> - r <span class="tk-kw">as</span> f64 / c <span class="tk-kw">as</span> f64).exp()
+    };
     <span class="tk-kw">let</span> score = <span class="tk-kw">if</span> precisions.contains(&amp;<span class="tk-num">0.0</span>) {
         <span class="tk-num">0.0</span> <span class="tk-com">// one empty n-gram level zeroes the geometric mean</span>
     } <span class="tk-kw">else</span> {
         brevity_penalty * (precisions.iter().map(|p| p.ln()).sum::&lt;f64&gt;() / <span class="tk-num">4.0</span>).exp()
     };
-    <span class="tk-ty">Bleu</span> { precisions, brevity_penalty, candidate_len: c, reference_len: r, score }
+    <span class="tk-ty">Bleu</span> {
+        precisions,
+        brevity_penalty,
+        candidate_len: c,
+        reference_len: r,
+        score,
+    }
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/bleu.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">corpus_bleu</span>(pairs):
     <span class="tk-str">"""pairs: [(candidate_tokens, reference_tokens), ...] -&gt; (score, precisions, bp)."""</span>
     precisions = []

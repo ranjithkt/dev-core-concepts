@@ -10,7 +10,12 @@ use crate::matrix::Matrix;
 ///
 /// # Errors
 /// [`crate::Error::Shape`] on mismatched weights.
-pub fn causal_self_attention(x: &Matrix, w_q: &Matrix, w_k: &Matrix, w_v: &Matrix) -> Result<Matrix> {
+pub fn causal_self_attention(
+    x: &Matrix,
+    w_q: &Matrix,
+    w_k: &Matrix,
+    w_v: &Matrix,
+) -> Result<Matrix> {
     let (q, k, v) = (x.matmul(w_q)?, x.matmul(w_k)?, x.matmul(w_v)?);
     Ok(scaled_dot_product_attention(&q, &k, &v, Some(&Mask::causal(x.rows())))?.output)
 }
@@ -41,7 +46,13 @@ impl KvCache {
 ///
 /// # Errors
 /// [`crate::Error::Shape`] on mismatched weights.
-pub fn attend_next(x_t: &Matrix, w_q: &Matrix, w_k: &Matrix, w_v: &Matrix, cache: &mut KvCache) -> Result<Matrix> {
+pub fn attend_next(
+    x_t: &Matrix,
+    w_q: &Matrix,
+    w_k: &Matrix,
+    w_v: &Matrix,
+    cache: &mut KvCache,
+) -> Result<Matrix> {
     let (q, k, v) = (x_t.matmul(w_q)?, x_t.matmul(w_k)?, x_t.matmul(w_v)?);
     let keys = match cache.keys.take() {
         Some(old) => Matrix::vconcat(&[old, k])?,
@@ -61,7 +72,13 @@ pub fn attend_next(x_t: &Matrix, w_q: &Matrix, w_k: &Matrix, w_v: &Matrix, cache
 // ANCHOR: kv_bytes
 /// Memory for a KV cache: 2 (keys and values) x layers x KV heads x head width x
 /// tokens x bytes per number. Grows linearly with the context length.
-pub fn kv_cache_bytes(layers: f64, kv_heads: f64, head_dim: f64, tokens: f64, bytes_per_value: f64) -> f64 {
+pub fn kv_cache_bytes(
+    layers: f64,
+    kv_heads: f64,
+    head_dim: f64,
+    tokens: f64,
+    bytes_per_value: f64,
+) -> f64 {
     2.0 * layers * kv_heads * head_dim * tokens * bytes_per_value
 }
 // ANCHOR_END: kv_bytes
@@ -82,13 +99,19 @@ mod tests {
     #[test]
     fn cached_generation_equals_full_causal_attention() {
         let mut rng = SplitMix64::new(21);
-        let (wq, wk, wv) = (rng.matrix(4, 4, 0.8), rng.matrix(4, 4, 0.8), rng.matrix(4, 4, 0.8));
+        let (wq, wk, wv) = (
+            rng.matrix(4, 4, 0.8),
+            rng.matrix(4, 4, 0.8),
+            rng.matrix(4, 4, 0.8),
+        );
         let x = rng.matrix(5, 4, 1.0);
         let full = causal_self_attention(&x, &wq, &wk, &wv).unwrap();
         let mut cache = KvCache::default();
         let mut rows = Vec::new();
         for t in 0..5 {
-            rows.push(attend_next(&x.slice_rows(t, t + 1).unwrap(), &wq, &wk, &wv, &mut cache).unwrap());
+            rows.push(
+                attend_next(&x.slice_rows(t, t + 1).unwrap(), &wq, &wk, &wv, &mut cache).unwrap(),
+            );
         }
         assert_eq!(cache.len(), 5);
         assert!(Matrix::vconcat(&rows).unwrap().max_abs_diff(&full).unwrap() < 1e-12);

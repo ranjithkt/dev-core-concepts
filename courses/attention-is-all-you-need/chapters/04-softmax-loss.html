@@ -1066,7 +1066,10 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// [`crate::Error::InvalidArgument`] when `target` is not an index into `logits`.</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">cross_entropy</span>(logits: &amp;[f64], target: usize) -&gt; <span class="tk-ty">Result</span>&lt;f64&gt; {
     <span class="tk-kw">if</span> target &gt;= logits.len() {
-        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"target"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{target} is not one of {} classes"</span>, logits.len())));
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(
+            <span class="tk-str">"target"</span>,
+            <span class="tk-mac">format!</span>(<span class="tk-str">"{target} is not one of {} classes"</span>, logits.len()),
+        ));
     }
     <span class="tk-ty">Ok</span>(-log_softmax(logits)[target])
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">cross_entropy</span>(logits: torch.<span class="tk-ty">Tensor</span>, target: int) -&gt; torch.<span class="tk-ty">Tensor</span>:

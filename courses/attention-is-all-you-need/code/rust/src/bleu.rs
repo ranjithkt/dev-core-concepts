@@ -6,7 +6,9 @@ fn ngrams(tokens: &[&str], n: usize) -> BTreeMap<Vec<String>, usize> {
     let mut counts = BTreeMap::new();
     if tokens.len() >= n {
         for w in tokens.windows(n) {
-            *counts.entry(w.iter().map(|s| s.to_string()).collect()).or_insert(0) += 1;
+            *counts
+                .entry(w.iter().map(|s| s.to_string()).collect())
+                .or_insert(0) += 1;
         }
     }
     counts
@@ -18,7 +20,10 @@ fn ngrams(tokens: &[&str], n: usize) -> BTreeMap<Vec<String>, usize> {
 pub fn clipped_counts(candidate: &[&str], reference: &[&str], n: usize) -> (usize, usize) {
     let cand = ngrams(candidate, n);
     let refr = ngrams(reference, n);
-    let matched = cand.iter().map(|(g, c)| (*c).min(*refr.get(g).unwrap_or(&0))).sum();
+    let matched = cand
+        .iter()
+        .map(|(g, c)| (*c).min(*refr.get(g).unwrap_or(&0)))
+        .sum();
     let total = cand.values().sum();
     (matched, total)
 }
@@ -55,13 +60,25 @@ pub fn corpus_bleu(pairs: &[(Vec<&str>, Vec<&str>)]) -> Bleu {
     }
     let c: usize = pairs.iter().map(|(cand, _)| cand.len()).sum();
     let r: usize = pairs.iter().map(|(_, refr)| refr.len()).sum();
-    let brevity_penalty = if c > r { 1.0 } else if c == 0 { 0.0 } else { (1.0 - r as f64 / c as f64).exp() };
+    let brevity_penalty = if c > r {
+        1.0
+    } else if c == 0 {
+        0.0
+    } else {
+        (1.0 - r as f64 / c as f64).exp()
+    };
     let score = if precisions.contains(&0.0) {
         0.0 // one empty n-gram level zeroes the geometric mean
     } else {
         brevity_penalty * (precisions.iter().map(|p| p.ln()).sum::<f64>() / 4.0).exp()
     };
-    Bleu { precisions, brevity_penalty, candidate_len: c, reference_len: r, score }
+    Bleu {
+        precisions,
+        brevity_penalty,
+        candidate_len: c,
+        reference_len: r,
+        score,
+    }
 }
 // ANCHOR_END: corpus_bleu
 
@@ -85,7 +102,10 @@ mod tests {
 
     #[test]
     fn short_output_pays_the_brevity_penalty() {
-        let b = corpus_bleu(&[(vec!["a", "b", "c", "d"], vec!["a", "b", "c", "d", "e", "f", "g", "h"])]);
+        let b = corpus_bleu(&[(
+            vec!["a", "b", "c", "d"],
+            vec!["a", "b", "c", "d", "e", "f", "g", "h"],
+        )]);
         assert!((b.brevity_penalty - (1.0f64 - 2.0).exp()).abs() < 1e-12);
     }
 }

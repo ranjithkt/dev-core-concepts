@@ -16,7 +16,13 @@ pub fn relu(x: f64) -> f64 {
 /// every entry is unchanged. At inference time dropout does nothing.
 pub fn dropout(x: &Matrix, p: f64, rng: &mut SplitMix64) -> Matrix {
     let keep = 1.0 - p;
-    Matrix::from_fn(x.rows(), x.cols(), |r, c| if rng.next_f64() < p { 0.0 } else { x.get(r, c) / keep })
+    Matrix::from_fn(x.rows(), x.cols(), |r, c| {
+        if rng.next_f64() < p {
+            0.0
+        } else {
+            x.get(r, c) / keep
+        }
+    })
 }
 // ANCHOR_END: dropout
 
@@ -35,10 +41,20 @@ impl FeedForward {
     /// # Errors
     /// [`crate::Error::Shape`] when the pieces do not fit together.
     pub fn new(w1: Matrix, b1: Vec<f64>, w2: Matrix, b2: Vec<f64>) -> Result<Self> {
-        if w1.cols() != w2.rows() || w1.rows() != w2.cols() || b1.len() != w1.cols() || b2.len() != w2.cols() {
+        if w1.cols() != w2.rows()
+            || w1.rows() != w2.cols()
+            || b1.len() != w1.cols()
+            || b2.len() != w2.cols()
+        {
             return Err(shape(
                 "FeedForward::new",
-                format!("W1 {:?}, b1 {}, W2 {:?}, b2 {}", w1.shape(), b1.len(), w2.shape(), b2.len()),
+                format!(
+                    "W1 {:?}, b1 {}, W2 {:?}, b2 {}",
+                    w1.shape(),
+                    b1.len(),
+                    w2.shape(),
+                    b2.len()
+                ),
             ));
         }
         Ok(Self { w1, b1, w2, b2 })
@@ -46,7 +62,12 @@ impl FeedForward {
 
     /// Random (Xavier) weights and zero biases.
     pub fn random(d_model: usize, d_ff: usize, rng: &mut SplitMix64) -> Self {
-        Self { w1: rng.xavier(d_model, d_ff), b1: vec![0.0; d_ff], w2: rng.xavier(d_ff, d_model), b2: vec![0.0; d_model] }
+        Self {
+            w1: rng.xavier(d_model, d_ff),
+            b1: vec![0.0; d_ff],
+            w2: rng.xavier(d_ff, d_model),
+            b2: vec![0.0; d_model],
+        }
     }
 
     /// `(W1, b1, W2, b2)` for export and inspection.
@@ -79,7 +100,11 @@ impl LayerNorm {
     /// `gamma = 1`, `beta = 0`: the usual starting point. The paper does not give `eps`;
     /// we use PyTorch's default `1e-5` so both versions of the course code agree.
     pub fn new(d_model: usize) -> Self {
-        Self { gamma: vec![1.0; d_model], beta: vec![0.0; d_model], eps: 1e-5 }
+        Self {
+            gamma: vec![1.0; d_model],
+            beta: vec![0.0; d_model],
+            eps: 1e-5,
+        }
     }
 
     /// Learned scale and shift with an explicit epsilon.
@@ -88,7 +113,10 @@ impl LayerNorm {
     /// [`crate::Error::Shape`] when `gamma` and `beta` differ in length.
     pub fn with_params(gamma: Vec<f64>, beta: Vec<f64>, eps: f64) -> Result<Self> {
         if gamma.len() != beta.len() {
-            return Err(shape("LayerNorm::with_params", format!("gamma {} vs beta {}", gamma.len(), beta.len())));
+            return Err(shape(
+                "LayerNorm::with_params",
+                format!("gamma {} vs beta {}", gamma.len(), beta.len()),
+            ));
         }
         Ok(Self { gamma, beta, eps })
     }
@@ -107,7 +135,10 @@ impl LayerNorm {
     pub fn forward(&self, x: &Matrix) -> Result<Matrix> {
         let d = self.gamma.len();
         if x.cols() != d {
-            return Err(shape("LayerNorm::forward", format!("{} features, expected {d}", x.cols())));
+            return Err(shape(
+                "LayerNorm::forward",
+                format!("{} features, expected {d}", x.cols()),
+            ));
         }
         let mut out = Vec::with_capacity(x.rows() * d);
         for r in 0..x.rows() {
@@ -139,7 +170,13 @@ mod tests {
         let x = rng.matrix(3, 4, 1.0);
         let all = ffn.forward(&x).unwrap();
         let only_row_1 = ffn.forward(&x.slice_rows(1, 2).unwrap()).unwrap();
-        assert!(all.slice_rows(1, 2).unwrap().max_abs_diff(&only_row_1).unwrap() < 1e-12);
+        assert!(
+            all.slice_rows(1, 2)
+                .unwrap()
+                .max_abs_diff(&only_row_1)
+                .unwrap()
+                < 1e-12
+        );
     }
 
     #[test]
@@ -160,7 +197,12 @@ mod tests {
     #[test]
     fn layer_norm_gives_zero_mean_unit_variance_rows() {
         let ln = LayerNorm::new(4);
-        let y = ln.forward(&Matrix::from_rows(&[[1.0, 2.0, 3.0, 4.0], [10.0, 10.0, 10.0, 14.0]])).unwrap();
+        let y = ln
+            .forward(&Matrix::from_rows(&[
+                [1.0, 2.0, 3.0, 4.0],
+                [10.0, 10.0, 10.0, 14.0],
+            ]))
+            .unwrap();
         for r in 0..2 {
             let row = y.row(r);
             let mean = row.iter().sum::<f64>() / 4.0;
@@ -173,7 +215,9 @@ mod tests {
     #[test]
     fn layer_norm_hand_example() {
         // Row [1, 3]: mean 2, variance 1, so (x - 2) / sqrt(1 + eps) ~ [-1, 1].
-        let y = LayerNorm::new(2).forward(&Matrix::from_rows(&[[1.0, 3.0]])).unwrap();
+        let y = LayerNorm::new(2)
+            .forward(&Matrix::from_rows(&[[1.0, 3.0]]))
+            .unwrap();
         assert!((y.get(0, 0) + 1.0).abs() < 1e-5);
         assert!((y.get(0, 1) - 1.0).abs() < 1e-5);
     }

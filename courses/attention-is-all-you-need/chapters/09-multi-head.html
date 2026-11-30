@@ -1047,7 +1047,12 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">///</span>
 <span class="tk-com">/// # Errors</span>
 <span class="tk-com">/// [`crate::Error::Shape`] when the inputs are not `* x d_model`.</span>
-<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(&amp;<span class="tk-kw">self</span>, x_q: &amp;<span class="tk-ty">Matrix</span>, x_kv: &amp;<span class="tk-ty">Matrix</span>, mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">MultiHeadOutput</span>&gt; {
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(
+    &amp;<span class="tk-kw">self</span>,
+    x_q: &amp;<span class="tk-ty">Matrix</span>,
+    x_kv: &amp;<span class="tk-ty">Matrix</span>,
+    mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;,
+) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">MultiHeadOutput</span>&gt; {
     <span class="tk-com">// Project once with the big matrices: Q = X W_Q, K = X W_K, V = X W_V.</span>
     <span class="tk-kw">let</span> q = x_q.matmul(&amp;<span class="tk-kw">self</span>.w_q)?;
     <span class="tk-kw">let</span> k = x_kv.matmul(&amp;<span class="tk-kw">self</span>.w_k)?;
@@ -1067,7 +1072,10 @@ p math, li math, td math { font-size: 1.08em; }
     }
     <span class="tk-com">// Concat(head_1, ..., head_h) W_O</span>
     <span class="tk-kw">let</span> output = <span class="tk-ty">Matrix</span>::hconcat(&amp;head_outputs)?.matmul(&amp;<span class="tk-kw">self</span>.w_o)?;
-    <span class="tk-ty">Ok</span>(<span class="tk-ty">MultiHeadOutput</span> { output, head_weights })
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">MultiHeadOutput</span> {
+        output,
+        head_weights,
+    })
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/attention.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">multi_head</span>(x_q, x_kv, w_q, w_k, w_v, w_o, heads, mask=<span class="tk-kw">None</span>):
     <span class="tk-str">"""MultiHead(Q, K, V) = Concat(head_1..head_h) W_O, with one big matmul per projection.
 

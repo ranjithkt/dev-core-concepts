@@ -1046,15 +1046,19 @@ p math, li math, td math { font-size: 1.08em; }
 <span class="tk-com">/// merges the most frequent one everywhere. Ties go to the alphabetically smallest</span>
 <span class="tk-com">/// pair, so the result is deterministic (and identical in the Python version).</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">learn_merges</span>(corpus: &amp;[(&amp;str, usize)], num_merges: usize) -&gt; <span class="tk-ty">Vec</span>&lt;(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>)&gt; {
-    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> words: <span class="tk-ty">Vec</span>&lt;(<span class="tk-ty">Vec</span>&lt;<span class="tk-ty">String</span>&gt;, usize)&gt; = corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> words: <span class="tk-ty">Vec</span>&lt;(<span class="tk-ty">Vec</span>&lt;<span class="tk-ty">String</span>&gt;, usize)&gt; =
+        corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> merges = <span class="tk-ty">Vec</span>::new();
     <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-num">0</span>..num_merges {
         <span class="tk-kw">let</span> counts = pair_counts(&amp;words);
         <span class="tk-com">// BTreeMap iterates pairs in alphabetical order; keep the first maximum.</span>
-        <span class="tk-kw">let</span> <span class="tk-ty">Some</span>((best, _)) = counts.iter().fold(<span class="tk-ty">None</span>, |acc: <span class="tk-ty">Option</span>&lt;(&amp;(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>), usize)&gt;, (p, &amp;c)| <span class="tk-kw">match</span> acc {
-            <span class="tk-ty">Some</span>((_, bc)) <span class="tk-kw">if</span> bc &gt;= c =&gt; acc,
-            _ =&gt; <span class="tk-ty">Some</span>((p, c)),
-        }) <span class="tk-kw">else</span> {
+        <span class="tk-kw">let</span> <span class="tk-ty">Some</span>((best, _)) = counts.iter().fold(
+            <span class="tk-ty">None</span>,
+            |acc: <span class="tk-ty">Option</span>&lt;(&amp;(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>), usize)&gt;, (p, &amp;c)| <span class="tk-kw">match</span> acc {
+                <span class="tk-ty">Some</span>((_, bc)) <span class="tk-kw">if</span> bc &gt;= c =&gt; acc,
+                _ =&gt; <span class="tk-ty">Some</span>((p, c)),
+            },
+        ) <span class="tk-kw">else</span> {
             <span class="tk-kw">break</span>; <span class="tk-com">// every word is a single symbol: nothing left to merge</span>
         };
         <span class="tk-kw">let</span> best = best.clone();

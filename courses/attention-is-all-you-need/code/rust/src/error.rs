@@ -38,7 +38,10 @@ impl fmt::Display for Error {
         match self {
             Error::Shape { op, detail } => write!(f, "shape error in {op}: {detail}"),
             Error::TokenOutOfRange { token, vocab } => {
-                write!(f, "token id {token} is outside the vocabulary of {vocab} tokens")
+                write!(
+                    f,
+                    "token id {token} is outside the vocabulary of {vocab} tokens"
+                )
             }
             Error::InvalidArgument { what, detail } => write!(f, "invalid {what}: {detail}"),
         }
@@ -51,9 +54,15 @@ impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn shape(op: &'static str, detail: impl Into<String>) -> Error {
-    Error::Shape { op, detail: detail.into() }
+    Error::Shape {
+        op,
+        detail: detail.into(),
+    }
 }
 
 pub(crate) fn invalid(what: &'static str, detail: impl Into<String>) -> Error {
-    Error::InvalidArgument { what, detail: detail.into() }
+    Error::InvalidArgument {
+        what,
+        detail: detail.into(),
+    }
 }

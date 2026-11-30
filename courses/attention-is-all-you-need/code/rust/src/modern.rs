@@ -14,7 +14,10 @@ use crate::mlp::sigmoid;
 /// [`crate::Error::Shape`] when `gamma` does not match the row width.
 pub fn rms_norm(x: &Matrix, gamma: &[f64], eps: f64) -> Result<Matrix> {
     if gamma.len() != x.cols() {
-        return Err(shape("rms_norm", format!("gamma of {} for {} features", gamma.len(), x.cols())));
+        return Err(shape(
+            "rms_norm",
+            format!("gamma of {} for {} features", gamma.len(), x.cols()),
+        ));
     }
     let mut out = Vec::with_capacity(x.rows() * x.cols());
     for r in 0..x.rows() {
@@ -48,9 +51,14 @@ pub fn swiglu_ffn(x: &Matrix, w_gate: &Matrix, w_up: &Matrix, w_down: &Matrix) -
     let gate = x.matmul(w_gate)?.map(silu);
     let up = x.matmul(w_up)?;
     if gate.shape() != up.shape() {
-        return Err(shape("swiglu_ffn", format!("gate {:?} vs up {:?}", gate.shape(), up.shape())));
+        return Err(shape(
+            "swiglu_ffn",
+            format!("gate {:?} vs up {:?}", gate.shape(), up.shape()),
+        ));
     }
-    let gated = Matrix::from_fn(gate.rows(), gate.cols(), |r, c| gate.get(r, c) * up.get(r, c));
+    let gated = Matrix::from_fn(gate.rows(), gate.cols(), |r, c| {
+        gate.get(r, c) * up.get(r, c)
+    });
     gated.matmul(w_down)
 }
 // ANCHOR_END: swiglu
@@ -71,7 +79,10 @@ pub fn rope(x: &Matrix, positions: &[usize], base: f64) -> Result<Matrix> {
         return Err(invalid("width", format!("{d} must be even for RoPE")));
     }
     if positions.len() != x.rows() {
-        return Err(invalid("positions", format!("{} positions for {} rows", positions.len(), x.rows())));
+        return Err(invalid(
+            "positions",
+            format!("{} positions for {} rows", positions.len(), x.rows()),
+        ));
     }
     let mut out = x.as_slice().to_vec();
     for (r, &pos) in positions.iter().enumerate() {
@@ -103,7 +114,10 @@ mod tests {
     fn gelu_and_silu_are_smooth_relus() {
         assert!(gelu_tanh(-5.0).abs() < 1e-3 && (gelu_tanh(5.0) - 5.0).abs() < 1e-3);
         assert!(silu(-10.0).abs() < 1e-3 && (silu(10.0) - 10.0).abs() < 1e-3);
-        assert!(gelu_tanh(-0.5) < 0.0, "unlike ReLU, small negatives leak through");
+        assert!(
+            gelu_tanh(-0.5) < 0.0,
+            "unlike ReLU, small negatives leak through"
+        );
     }
 
     #[test]
@@ -111,7 +125,11 @@ mod tests {
         let q = Matrix::from_rows(&[[0.3, -1.2, 0.8, 0.5]]);
         let k = Matrix::from_rows(&[[1.1, 0.4, -0.7, 0.9]]);
         let score = |m: usize, n: usize| {
-            dot(rope(&q, &[m], 10000.0).unwrap().row(0), rope(&k, &[n], 10000.0).unwrap().row(0)).unwrap()
+            dot(
+                rope(&q, &[m], 10000.0).unwrap().row(0),
+                rope(&k, &[n], 10000.0).unwrap().row(0),
+            )
+            .unwrap()
         };
         assert!((score(5, 2) - score(13, 10)).abs() < 1e-12);
         assert!((score(5, 2) - score(5, 3)).abs() > 1e-6);

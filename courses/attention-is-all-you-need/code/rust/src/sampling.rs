@@ -21,7 +21,11 @@ fn order_by_probability(probs: &[f64]) -> Vec<usize> {
 /// Top-k: keep the `k` most likely tokens, zero the rest, renormalise.
 pub fn top_k(probs: &[f64], k: usize) -> Vec<f64> {
     let keep = &order_by_probability(probs)[..k.min(probs.len())];
-    renormalize((0..probs.len()).map(|i| if keep.contains(&i) { probs[i] } else { 0.0 }).collect())
+    renormalize(
+        (0..probs.len())
+            .map(|i| if keep.contains(&i) { probs[i] } else { 0.0 })
+            .collect(),
+    )
 }
 // ANCHOR_END: top_k
 

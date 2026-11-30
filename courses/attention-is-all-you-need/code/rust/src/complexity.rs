@@ -45,7 +45,10 @@ mod tests {
     #[test]
     fn attention_beats_recurrence_exactly_when_n_is_below_d() {
         assert!(self_attention_ops(100.0, 512.0) < recurrent_ops(100.0, 512.0));
-        assert_eq!(self_attention_ops(512.0, 512.0), recurrent_ops(512.0, 512.0));
+        assert_eq!(
+            self_attention_ops(512.0, 512.0),
+            recurrent_ops(512.0, 512.0)
+        );
         assert!(self_attention_ops(4096.0, 512.0) > recurrent_ops(4096.0, 512.0));
     }
 

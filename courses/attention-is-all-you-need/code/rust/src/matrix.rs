@@ -27,7 +27,11 @@ impl Matrix {
         if rows * cols != data.len() {
             return Err(shape(
                 "Matrix::new",
-                format!("{rows}x{cols} needs {} values, got {}", rows * cols, data.len()),
+                format!(
+                    "{rows}x{cols} needs {} values, got {}",
+                    rows * cols,
+                    data.len()
+                ),
             ));
         }
         Ok(Self { rows, cols, data })
@@ -37,12 +41,20 @@ impl Matrix {
     ///
     /// The const generic `C` makes ragged rows a *compile* error, so this cannot fail.
     pub fn from_rows<const C: usize>(rows: &[[f64; C]]) -> Self {
-        Self { rows: rows.len(), cols: C, data: rows.iter().flatten().copied().collect() }
+        Self {
+            rows: rows.len(),
+            cols: C,
+            data: rows.iter().flatten().copied().collect(),
+        }
     }
 
     /// A `rows x cols` matrix of zeros.
     pub fn zeros(rows: usize, cols: usize) -> Self {
-        Self { rows, cols, data: vec![0.0; rows * cols] }
+        Self {
+            rows,
+            cols,
+            data: vec![0.0; rows * cols],
+        }
     }
 
     /// A matrix whose entry `(r, c)` is `f(r, c)`.
@@ -81,7 +93,12 @@ impl Matrix {
     /// # Panics
     /// When `r` or `c` is out of range, exactly like slice indexing.
     pub fn get(&self, r: usize, c: usize) -> f64 {
-        assert!(r < self.rows && c < self.cols, "index ({r}, {c}) out of range for {}x{}", self.rows, self.cols);
+        assert!(
+            r < self.rows && c < self.cols,
+            "index ({r}, {c}) out of range for {}x{}",
+            self.rows,
+            self.cols
+        );
         self.data[r * self.cols + c]
     }
 
@@ -136,10 +153,22 @@ impl Matrix {
     /// [`Error::Shape`] when the shapes differ.
     pub fn add(&self, rhs: &Matrix) -> Result<Matrix> {
         if self.shape() != rhs.shape() {
-            return Err(shape("add", format!("{:?} + {:?}", self.shape(), rhs.shape())));
+            return Err(shape(
+                "add",
+                format!("{:?} + {:?}", self.shape(), rhs.shape()),
+            ));
         }
-        let data = self.data.iter().zip(&rhs.data).map(|(a, b)| a + b).collect();
-        Ok(Matrix { rows: self.rows, cols: self.cols, data })
+        let data = self
+            .data
+            .iter()
+            .zip(&rhs.data)
+            .map(|(a, b)| a + b)
+            .collect();
+        Ok(Matrix {
+            rows: self.rows,
+            cols: self.cols,
+            data,
+        })
     }
 
     /// Adds `bias` to every row ("broadcasting", in NumPy and PyTorch speak).
@@ -148,9 +177,14 @@ impl Matrix {
     /// [`Error::Shape`] when `bias.len() != cols`.
     pub fn add_row(&self, bias: &[f64]) -> Result<Matrix> {
         if bias.len() != self.cols {
-            return Err(shape("add_row", format!("bias of length {} for {} columns", bias.len(), self.cols)));
+            return Err(shape(
+                "add_row",
+                format!("bias of length {} for {} columns", bias.len(), self.cols),
+            ));
         }
-        Ok(Matrix::from_fn(self.rows, self.cols, |r, c| self.get(r, c) + bias[c]))
+        Ok(Matrix::from_fn(self.rows, self.cols, |r, c| {
+            self.get(r, c) + bias[c]
+        }))
     }
 
     /// Multiplies every entry by `s`.
@@ -160,7 +194,11 @@ impl Matrix {
 
     /// Applies `f` to every entry.
     pub fn map(&self, f: impl Fn(f64) -> f64) -> Matrix {
-        Matrix { rows: self.rows, cols: self.cols, data: self.data.iter().map(|&x| f(x)).collect() }
+        Matrix {
+            rows: self.rows,
+            cols: self.cols,
+            data: self.data.iter().map(|&x| f(x)).collect(),
+        }
     }
 
     /// Columns `start..end` (used to split one big projection into attention heads).
@@ -169,9 +207,14 @@ impl Matrix {
     /// [`Error::Shape`] when the range is empty or past the last column.
     pub fn select_cols(&self, start: usize, end: usize) -> Result<Matrix> {
         if start >= end || end > self.cols {
-            return Err(shape("select_cols", format!("columns {start}..{end} of a {}-column matrix", self.cols)));
+            return Err(shape(
+                "select_cols",
+                format!("columns {start}..{end} of a {}-column matrix", self.cols),
+            ));
         }
-        Ok(Matrix::from_fn(self.rows, end - start, |r, c| self.get(r, start + c)))
+        Ok(Matrix::from_fn(self.rows, end - start, |r, c| {
+            self.get(r, start + c)
+        }))
     }
 
     /// Rows `start..end`.
@@ -180,7 +223,10 @@ impl Matrix {
     /// [`Error::Shape`] when the range is empty or past the last row.
     pub fn slice_rows(&self, start: usize, end: usize) -> Result<Matrix> {
         if start >= end || end > self.rows {
-            return Err(shape("slice_rows", format!("rows {start}..{end} of a {}-row matrix", self.rows)));
+            return Err(shape(
+                "slice_rows",
+                format!("rows {start}..{end} of a {}-row matrix", self.rows),
+            ));
         }
         Ok(Matrix {
             rows: end - start,
@@ -194,9 +240,14 @@ impl Matrix {
     /// # Errors
     /// [`Error::Shape`] when `parts` is empty or the row counts differ.
     pub fn hconcat(parts: &[Matrix]) -> Result<Matrix> {
-        let first = parts.first().ok_or_else(|| shape("hconcat", "nothing to concatenate"))?;
+        let first = parts
+            .first()
+            .ok_or_else(|| shape("hconcat", "nothing to concatenate"))?;
         if let Some(bad) = parts.iter().find(|p| p.rows != first.rows) {
-            return Err(shape("hconcat", format!("row counts {} and {} differ", first.rows, bad.rows)));
+            return Err(shape(
+                "hconcat",
+                format!("row counts {} and {} differ", first.rows, bad.rows),
+            ));
         }
         let cols = parts.iter().map(|p| p.cols).sum();
         let mut data = Vec::with_capacity(first.rows * cols);
@@ -205,7 +256,11 @@ impl Matrix {
                 data.extend_from_slice(p.row(r));
             }
         }
-        Ok(Matrix { rows: first.rows, cols, data })
+        Ok(Matrix {
+            rows: first.rows,
+            cols,
+            data,
+        })
     }
 
     /// Stacks matrices on top of each other (used to grow a KV cache).
@@ -213,12 +268,21 @@ impl Matrix {
     /// # Errors
     /// [`Error::Shape`] when `parts` is empty or the column counts differ.
     pub fn vconcat(parts: &[Matrix]) -> Result<Matrix> {
-        let first = parts.first().ok_or_else(|| shape("vconcat", "nothing to stack"))?;
+        let first = parts
+            .first()
+            .ok_or_else(|| shape("vconcat", "nothing to stack"))?;
         if let Some(bad) = parts.iter().find(|p| p.cols != first.cols) {
-            return Err(shape("vconcat", format!("column counts {} and {} differ", first.cols, bad.cols)));
+            return Err(shape(
+                "vconcat",
+                format!("column counts {} and {} differ", first.cols, bad.cols),
+            ));
         }
         let data: Vec<f64> = parts.iter().flat_map(|p| p.data.iter().copied()).collect();
-        Ok(Matrix { rows: data.len() / first.cols.max(1), cols: first.cols, data })
+        Ok(Matrix {
+            rows: data.len() / first.cols.max(1),
+            cols: first.cols,
+            data,
+        })
     }
 
     // ANCHOR: gather_rows
@@ -230,11 +294,18 @@ impl Matrix {
         let mut data = Vec::with_capacity(ids.len() * self.cols);
         for &id in ids {
             if id >= self.rows {
-                return Err(Error::TokenOutOfRange { token: id, vocab: self.rows });
+                return Err(Error::TokenOutOfRange {
+                    token: id,
+                    vocab: self.rows,
+                });
             }
             data.extend_from_slice(self.row(id));
         }
-        Ok(Matrix { rows: ids.len(), cols: self.cols, data })
+        Ok(Matrix {
+            rows: ids.len(),
+            cols: self.cols,
+            data,
+        })
     }
     // ANCHOR_END: gather_rows
 
@@ -244,9 +315,17 @@ impl Matrix {
     /// [`Error::Shape`] when the shapes differ.
     pub fn max_abs_diff(&self, other: &Matrix) -> Result<f64> {
         if self.shape() != other.shape() {
-            return Err(shape("max_abs_diff", format!("{:?} vs {:?}", self.shape(), other.shape())));
+            return Err(shape(
+                "max_abs_diff",
+                format!("{:?} vs {:?}", self.shape(), other.shape()),
+            ));
         }
-        Ok(self.data.iter().zip(&other.data).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max))
+        Ok(self
+            .data
+            .iter()
+            .zip(&other.data)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max))
     }
 }
 
@@ -256,7 +335,10 @@ impl Matrix {
 /// negative when they point in opposite directions.
 pub fn dot(a: &[f64], b: &[f64]) -> Result<f64> {
     if a.len() != b.len() {
-        return Err(shape("dot", format!("lengths {} and {} differ", a.len(), b.len())));
+        return Err(shape(
+            "dot",
+            format!("lengths {} and {} differ", a.len(), b.len()),
+        ));
     }
     Ok(a.iter().zip(b).map(|(x, y)| x * y).sum())
 }
@@ -274,7 +356,10 @@ pub fn norm(a: &[f64]) -> f64 {
 pub fn cosine_similarity(a: &[f64], b: &[f64]) -> Result<f64> {
     let (na, nb) = (norm(a), norm(b));
     if na == 0.0 || nb == 0.0 {
-        return Err(crate::error::invalid("vector", "cosine similarity of a zero vector is undefined"));
+        return Err(crate::error::invalid(
+            "vector",
+            "cosine similarity of a zero vector is undefined",
+        ));
     }
     Ok(dot(a, b)? / (na * nb))
 }
@@ -288,14 +373,20 @@ mod tests {
         let a = Matrix::from_rows(&[[1.0, 2.0], [3.0, 4.0]]);
         let b = Matrix::from_rows(&[[5.0, 6.0], [7.0, 8.0]]);
         // 1*5+2*7=19, 1*6+2*8=22, 3*5+4*7=43, 3*6+4*8=50
-        assert_eq!(a.matmul(&b).unwrap(), Matrix::from_rows(&[[19.0, 22.0], [43.0, 50.0]]));
+        assert_eq!(
+            a.matmul(&b).unwrap(),
+            Matrix::from_rows(&[[19.0, 22.0], [43.0, 50.0]])
+        );
     }
 
     #[test]
     fn matmul_rejects_mismatched_inner_sizes() {
         let a = Matrix::zeros(2, 3);
         let b = Matrix::zeros(4, 5);
-        assert!(matches!(a.matmul(&b), Err(Error::Shape { op: "matmul", .. })));
+        assert!(matches!(
+            a.matmul(&b),
+            Err(Error::Shape { op: "matmul", .. })
+        ));
     }
 
     #[test]
@@ -317,8 +408,14 @@ mod tests {
     #[test]
     fn gather_rows_is_a_lookup_and_rejects_unknown_ids() {
         let table = Matrix::from_rows(&[[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]]);
-        assert_eq!(table.gather_rows(&[2, 0]).unwrap(), Matrix::from_rows(&[[2.0, 2.0], [0.0, 0.0]]));
-        assert_eq!(table.gather_rows(&[3]), Err(Error::TokenOutOfRange { token: 3, vocab: 3 }));
+        assert_eq!(
+            table.gather_rows(&[2, 0]).unwrap(),
+            Matrix::from_rows(&[[2.0, 2.0], [0.0, 0.0]])
+        );
+        assert_eq!(
+            table.gather_rows(&[3]),
+            Err(Error::TokenOutOfRange { token: 3, vocab: 3 })
+        );
     }
 
     #[test]

@@ -28,7 +28,10 @@ pub fn chinchilla_split(compute: f64) -> (f64, f64) {
 /// Mixture of experts: parameters stored versus parameters used per token.
 /// Returns `(total, active)`.
 pub fn moe_params(shared: f64, per_expert: f64, experts: f64, active_experts: f64) -> (f64, f64) {
-    (shared + per_expert * experts, shared + per_expert * active_experts)
+    (
+        shared + per_expert * experts,
+        shared + per_expert * active_experts,
+    )
 }
 
 #[cfg(test)]
@@ -40,8 +43,14 @@ mod tests {
         // base: 12 hours on 8 P100s; big: 3.5 days on 8 P100s (section 5.2)
         let base = paper_training_flops(12.0, 8.0, 9.5);
         let big = paper_training_flops(3.5 * 24.0, 8.0, 9.5);
-        assert!((base / 1e18 - 3.28).abs() < 0.01, "Table 2 says 3.3e18, got {base:e}");
-        assert!((big / 1e19 - 2.30).abs() < 0.01, "Table 2 says 2.3e19, got {big:e}");
+        assert!(
+            (base / 1e18 - 3.28).abs() < 0.01,
+            "Table 2 says 3.3e18, got {base:e}"
+        );
+        assert!(
+            (big / 1e19 - 2.30).abs() < 0.01,
+            "Table 2 says 2.3e19, got {big:e}"
+        );
     }
 
     #[test]

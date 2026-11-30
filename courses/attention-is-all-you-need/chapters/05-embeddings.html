@@ -1048,11 +1048,18 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-kw">let</span> <span class="tk-kw">mut</span> data = <span class="tk-ty">Vec</span>::with_capacity(ids.len() * <span class="tk-kw">self</span>.cols);
     <span class="tk-kw">for</span> &amp;id <span class="tk-kw">in</span> ids {
         <span class="tk-kw">if</span> id &gt;= <span class="tk-kw">self</span>.rows {
-            <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(<span class="tk-ty">Error</span>::<span class="tk-ty">TokenOutOfRange</span> { token: id, vocab: <span class="tk-kw">self</span>.rows });
+            <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(<span class="tk-ty">Error</span>::<span class="tk-ty">TokenOutOfRange</span> {
+                token: id,
+                vocab: <span class="tk-kw">self</span>.rows,
+            });
         }
         data.extend_from_slice(<span class="tk-kw">self</span>.row(id));
     }
-    <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span> { rows: ids.len(), cols: <span class="tk-kw">self</span>.cols, data })
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span> {
+        rows: ids.len(),
+        cols: <span class="tk-kw">self</span>.cols,
+        data,
+    })
 }</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code>table = torch.tensor(list(<span class="tk-ty">TOY_WORDS</span>.values()))  <span class="tk-com"># vocab x d_model = 7 x 4</span>
 emb = torch.nn.<span class="tk-ty">Embedding</span>.from_pretrained(table)  <span class="tk-com"># a learnable lookup table in real models</span>
 rows = emb(torch.tensor([<span class="tk-num">5</span>, <span class="tk-num">0</span>]))  <span class="tk-com"># rows for "apple" and "king": a lookup, not a matmul</span>

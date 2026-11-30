@@ -20,7 +20,7 @@
 - [x] M2 pages ch07..ch13 written + built clean (build.py converts "NaN"/"Infinity" strings back to floats; lib/paper.py holds Tables 2-4 transcribed once)
 - [x] Screenshot ch13 Figure 1 + ch12 heat map, fixed arrows through labels, dense heatmap pills, jagged wave; M2 pushed: 9c73e0c
 - [x] M3: ch14-ch18 written, built clean, screenshots checked (ch16 tree OK; ch17 scatter edge labels and ch18 arcs fixed); accuracy fixes (eight authors, NIPS 2017); pushed 98f9f3a
-- [~] M4: ch19 (decoder-only + modern blocks) and ch20 (scaling) written + built clean. Next: ch21 (inference at scale, FULL), ch22 capstone (section-by-section read-through + final quiz), paper_map, notation, glossary; build with zero broken links; commit + push
+- [x] M4: ch19-ch22 + paper-map, notation, glossary; all 27 pages build with 0 problems; pushed 0a3afe6
 - [ ] Polish later: say "NIPS 2017 (now NeurIPS)" in index stats + ch06 timeline
 - [ ] Rust crate attention_course (no deps, rust-engineering skill): Matrix type with shape-checked ops, stable softmax, masks, scaled dot-product, multi-head, sinusoidal PE, FFN, LayerNorm, dropout-free forward pass of a tiny encoder-decoder, LR schedule, param counter (65M/213M), label smoothing, greedy + beam search over a toy table; ANCHOR regions for page snippets; tests pin every page number; bin numbers writes raw/numbers.json
 - [ ] Python mirror (PyTorch): same functions, ANCHOR regions; check_against_rust.py asserts agreement with raw/numbers.json (and with torch built-ins such as F.scaled_dot_product_attention, nn.MultiheadAttention)
@@ -35,7 +35,7 @@
 - [ ] candle peek crate (small, compile-verified) or a stated reason it was dropped
 
 ## Phase 6: Verify and ship
-- [ ] Cross-check every equation against arXiv HTML v7
-- [ ] Astra review-only child for technical accuracy; fix findings
+- [x] Cross-check quotes + equations: 61/61 quotes verified (59 automatic vs PDF text + arXiv HTML text, 2 math-bearing ones by direct reading); eq 1, MultiHead, head_i, eq 2, PE, eq 3, Adam values all match the HTML LaTeX; eq 3 now uses step_num like the paper
+- [~] Astra review-only child dispatched (T3 delegate_task, codex gpt-6.2-astra xhigh priority, role review). Folder: C:\Repos\dev-core-concepts\.stateful-work\2026-11-30 Attention Course Accuracy Review. taskId node:delegated-task:command%3Amcp%3A871ade27-c1bb-45ab-b220-c826191add8b%3Adelegate-task%3Aaa4ae8d1-dbfb-4ce1-b651-55c6f7c853fa. Waiting for completion via next; then read its insights.md, verify each finding, fix, rebuild
 - [ ] cargo test + clippy clean; Python check passes; render zero warnings; link, em-dash, navy scans; visual check of a few pages in a browser
 - [ ] Update root README course table; commit + push with .stateful-work
