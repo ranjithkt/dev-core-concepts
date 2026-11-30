@@ -22,7 +22,7 @@ Fingerprint: "Ok So I want to understand the first transformer architecture on w
 # Goal
 Owner (senior C# engineer, some Rust, heavy LLM user, knows only tokens/layers basics) wants a new textbook-style course in this repo that teaches the whole "Attention Is All You Need" paper (Vaswani et al. 2017, arXiv 1706.03762v7) plus every math/ML prerequisite, chapter by chapter, so by the end the paper reads clearly. Fun, jokes, lots of emojis, many SVG diagrams (#02). Format: work-summary kit HTML pages (Fun Report rule), multiple linked pages.
 
-Status: GO given (#06). Building. Kit side-task done (#06, #07): backup made, zip found older, only styling fix ported (see insights).
+Status: COMPLETE (2026-11-30). 27 pages built and pushed (latest 1417bf4); independent Astra review (74 findings) applied. Kit side-task done (#06, #07): backup made, zip found older, only styling fix ported (see insights). Open follow-ups: none required; optional ideas in the final summary.
 
 # Agreed decisions (owner #04, #05, #06, #07)
 - Every code example in BOTH Rust (from scratch, no deps, the learner's "happiness" version) and Python with PyTorch (the version found everywhere) (#06). Choice 2 OK: small candle (Rust framework) peek boxes in a few key chapters, compile-verified in a separate crate; drop them if candle cannot build, and say so.

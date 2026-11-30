@@ -41,5 +41,5 @@
 - [x] All 74 fixes applied; new numbers derived by code (#15 caption from data, #31 ratios, #51 11,008 example, #25 ln 36/ln 46); verification rerun: fmt/clippy/90 tests OK, 27 pages 0 problems, quotes 59/61 automatic + 2 known math cases
 - [~] (old) Astra review-only child dispatched (T3 delegate_task, codex gpt-6.2-astra xhigh priority, role review). Folder: C:\Repos\dev-core-concepts\.stateful-work\2026-11-30 Attention Course Accuracy Review. taskId node:delegated-task:command%3Amcp%3A871ade27-c1bb-45ab-b220-c826191add8b%3Adelegate-task%3Aaa4ae8d1-dbfb-4ce1-b651-55c6f7c853fa. Waiting for completion via next; then read its insights.md, verify each finding, fix, rebuild
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
-- [ ] After review fixes: open index.html for the owner; final summary
+- [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 - [ ] Update root README course table; commit + push with .stateful-work
