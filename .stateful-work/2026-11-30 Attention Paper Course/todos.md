@@ -43,6 +43,9 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #11: 3D shadow like the tables
+- [x] pre.code uses the kit's --shadow token (0 22px 55px rgba(76,54,117,0.13)) and 18px radius, same as .table-wrap; accent edges kept; code-pair gap 22px; 27 pages rebuilt 0 problems; screenshot checked; committed + pushed
+
 ## Follow-up #10: pure white code background
 - [x] pre.code background #ffffff, border #d6cfc3, soft shadow added to keep the Rust/Python edge accents; 27 pages rebuilt 0 problems; ch01 screenshot checked; committed + pushed
 

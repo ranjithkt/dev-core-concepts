@@ -9,14 +9,17 @@
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 .code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
 .code-solo { margin: 18px 0; }
+/* Same lift as the kit's tables: its --shadow token and 18px corners, plus the language accent edge. */
 pre.code {
   color: #2e2a33;
   background: #ffffff;
-  border: 1px solid #d6cfc3;
-  box-shadow: inset 4px 0 0 #cdbbf1, 0 6px 18px rgba(98, 57, 88, 0.08);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: inset 4px 0 0 #cdbbf1, var(--shadow);
 }
-.lang-rust pre.code { box-shadow: inset 4px 0 0 #e6a1ab, 0 6px 18px rgba(98, 57, 88, 0.08); }
-.lang-python pre.code { box-shadow: inset 4px 0 0 #9fd9d1, 0 6px 18px rgba(98, 57, 88, 0.08); }
+.lang-rust pre.code { box-shadow: inset 4px 0 0 #e6a1ab, var(--shadow); }
+.lang-python pre.code { box-shadow: inset 4px 0 0 #9fd9d1, var(--shadow); }
+.code-pair { gap: 22px; margin: 22px 0 30px; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
