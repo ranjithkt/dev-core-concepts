@@ -82,7 +82,7 @@ def figures(*pairs) -> dict:
 
 
 def _code_card(lang: str, code: str, label: str) -> str:
-    return (f'<figure class="code-card"><figcaption>{label}</figcaption>'
+    return (f'<figure class="code-card lang-{lang}"><figcaption>{label}</figcaption>'
             f'<pre class="code"><code>{highlight.highlight(code, lang)}</code></pre></figure>')
 
 

@@ -32,3 +32,7 @@ If you think I will lose using the newer version, do not replace, just add or ap
 
 ## [#08] 2026-11-30 time unknown
 Oh also, if there are any comparative concepts for the concepts given in the paper, like one vs the other or to mention that there are 5 different total types and this paper only uses these 2 types, then mention those kinds of things. That will give me some persepective on what the paper is concentrating on and what else is there comparative to the concepts.
+
+## [#09] 2026-11-30 time unknown
+[Image: image.png; ref=image_c27c4a19-4802-4670-bfbe-3c80f82097a0] Thanks. Can you convert all code blocks also to light theme as well, but still keep that colorful code appropriate with the light theme [Image: image.png; ref=image_c27c4a19-4802-4670-bfbe-3c80f82097a0]
+(attachment: screenshot of the chapter 01 Rust code card for learn_merges on the charcoal code background; saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-9309d9c0-ae6e-45bb-9128-15c9363212b5.png)
