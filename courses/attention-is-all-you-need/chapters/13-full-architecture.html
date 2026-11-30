@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 13 · Assembling Figure 1</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 13: Assembling Figure 1. One sentence through the whole model, and counting 65 million parameters.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🏗️</span> Part II · The Transformer, piece by piece · Chapter 13</div><h1>Assembling Figure 1 <span class=paint>every box, wired up</span></h1><p class="lede">Time to assemble Figure 1 from the parts of Chapters 04 to 12, push a real (tiny) sentence through the whole model while watching every shape, prove our Rust model equals PyTorch's built-in one, and count the paper's 65 million parameters by hand. 🏗️</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3, §3.4, Figure 1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="61% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="161.0 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">61%</text></svg><span>Stop 14 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• redraw Figure 1 from memory and name each box's chapter</p><p>• trace the shapes of a forward pass from token ids to probabilities</p><p>• count the base model's parameters and explain where they live</p><p><a href="12-positional-encoding.html">⬅️ 12</a> · <a href="../index.html">🏠 Home</a> · <a href="14-why-self-attention.html">14 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#figure1">Every box is a chapter you have already read</a><a href="#forward">A tiny Transformer with every shape tracked</a><a href="#params">Where the knobs live</a><a href="#menu">Encoder-decoder and its cousins</a><a href="#quiz">The whole machine</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="figure1" aria-labelledby="figure1-h"><p class=section-kicker><span aria-hidden="true">🏗️</span> Figure 1, assembled</p><h2 id="figure1-h">Every box is a chapter you have already read</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" role="img" aria-label="The Transformer architecture, redrawn after Figure 1 of the paper" style="max-width:1000px"><title>The Transformer architecture, redrawn after Figure 1 of the paper</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker></defs><rect x="70.0" y="230.0" width="330.0" height="330.0" rx="18" fill="#eee6ff" stroke="#6340a7" stroke-width="2"/><text x="50.0" y="402.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" fill="#6340a7" text-anchor="end">N ×</text><rect x="100.0" y="470.0" width="270.0" height="52.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="235.0" y="501.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Multi-Head Attention</text><rect x="100.0" y="420.0" width="270.0" height="34.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="235.0" y="441.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; Norm</text><rect x="100.0" y="320.0" width="270.0" height="52.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="235.0" y="351.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Feed Forward</text><rect x="100.0" y="270.0" width="270.0" height="34.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="235.0" y="291.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; Norm</text><line x1="235.0" y1="470.0" x2="235.0" y2="456.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="235.0" y1="420.0" x2="235.0" y2="374.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="235.0" y1="320.0" x2="235.0" y2="306.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><path d="M235,575 C80,575 80,437 98,437" stroke="#006f69" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><path d="M235,405 C80,405 80,287 98,287" stroke="#006f69" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><text x="235.0" y="551.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">Q = K = V = x</text><line x1="235.0" y1="640.0" x2="235.0" y2="562.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><circle cx="235.0" cy="600.0" r="14" fill="#ffffff" stroke="#2e2a33" stroke-width="1.5"/><text x="235.0" y="606.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#2e2a33" text-anchor="middle">+</text><rect x="130.0" y="660.0" width="210.0" height="40.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="235.0" y="684.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Input Embedding</text><text x="385.0" y="604.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#a34f12" text-anchor="start">〜 Positional Encoding</text><text x="235.0" y="734.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#2e2a33" text-anchor="middle">Inputs (source tokens)</text><line x1="235.0" y1="715.0" x2="235.0" y2="702.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="560.0" y="130.0" width="330.0" height="430.0" rx="18" fill="#dff8f4" stroke="#006f69" stroke-width="2"/><text x="910.0" y="352.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" fill="#006f69" text-anchor="start">× N</text><rect x="590.0" y="480.0" width="270.0" height="52.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="725.0" y="510.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Masked Multi-Head Attention</text><rect x="590.0" y="435.0" width="270.0" height="32.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="725.0" y="455.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; Norm</text><rect x="590.0" y="340.0" width="270.0" height="52.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="725.0" y="364.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Multi-Head Attention</text><text x="725.0" y="380.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.92" font-weight="500" fill="#59647c" text-anchor="middle">Q from below · K, V from encoder</text><rect x="590.0" y="295.0" width="270.0" height="32.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="725.0" y="315.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; Norm</text><rect x="590.0" y="210.0" width="270.0" height="52.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="725.0" y="241.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Feed Forward</text><rect x="590.0" y="165.0" width="270.0" height="32.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="725.0" y="185.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; Norm</text><line x1="725.0" y1="480.0" x2="725.0" y2="469.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="725.0" y1="435.0" x2="725.0" y2="394.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="725.0" y1="295.0" x2="725.0" y2="264.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="725.0" y1="210.0" x2="725.0" y2="199.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><path d="M400,265 C480,265 480,366 588,366" stroke="#6340a7" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-6340a7)"/><text x="470.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#6340a7" text-anchor="middle">encoder output</text><text x="470.0" y="270.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#6340a7" text-anchor="middle">(memory)</text><line x1="725.0" y1="640.0" x2="725.0" y2="562.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><circle cx="725.0" cy="600.0" r="14" fill="#ffffff" stroke="#2e2a33" stroke-width="1.5"/><text x="725.0" y="606.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#2e2a33" text-anchor="middle">+</text><rect x="620.0" y="660.0" width="210.0" height="40.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="725.0" y="684.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Output Embedding</text><text x="890.0" y="629.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#a34f12" text-anchor="start">〜 Positional</text><text x="890.0" y="646.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#a34f12" text-anchor="start">Encoding</text><text x="725.0" y="734.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#2e2a33" text-anchor="middle">Outputs (shifted right)</text><line x1="725.0" y1="715.0" x2="725.0" y2="702.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="725.0" y1="165.0" x2="725.0" y2="120.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="640.0" y="82.0" width="170.0" height="36.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="725.0" y="104.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Linear</text><line x1="725.0" y1="82.0" x2="725.0" y2="64.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="640.0" y="26.0" width="170.0" height="36.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="725.0" y="48.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Softmax</text><text x="870.0" y="48.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#b83d50" text-anchor="start">Output probabilities</text><text x="470.0" y="703.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">🔗 the same embedding</text><text x="470.0" y="717.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">matrix, used 3 times</text></svg><figcaption>Redrawn after the paper's Figure 1. Left: the encoder layer, repeated N = 6 times. Right: the decoder layer, repeated N = 6 times. Teal curves are residual connections (only drawn on the encoder side to keep it readable).</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Box</th><th>What it does</th><th>Chapter</th></tr></thead><tbody><tr><td>Input / Output Embedding</td><td>token ids → 512-vectors, × √512; one shared matrix</td><td><a href="05-embeddings.html">05</a></td></tr><tr><td>Positional Encoding (+)</td><td>add the sine/cosine position fingerprint</td><td><a href="12-positional-encoding.html">12</a></td></tr><tr><td>Multi-Head Attention (encoder)</td><td>every source token gathers context from every other</td><td><a href="07-qkv.html">07</a>, <a href="08-scaled-dot-product.html">08</a>, <a href="09-multi-head.html">09</a></td></tr><tr><td>Masked Multi-Head Attention</td><td>target tokens gather context from earlier target tokens</td><td><a href="10-masks-three-uses.html">10</a></td></tr><tr><td>Multi-Head Attention (decoder, middle)</td><td>cross-attention: target queries, source keys and values</td><td><a href="10-masks-three-uses.html">10</a></td></tr><tr><td>Feed Forward</td><td>per-token two-layer network, 512 → 2048 → 512</td><td><a href="11-ffn-residual-norm.html">11</a></td></tr><tr><td>Add &amp; Norm</td><td>LayerNorm(x + Sublayer(x))</td><td><a href="11-ffn-residual-norm.html">11</a></td></tr><tr><td>Linear + Softmax</td><td>h Eᵀ, then probabilities over the vocabulary</td><td><a href="04-softmax-loss.html">04</a>, <a href="05-embeddings.html">05</a></td></tr><tr><td>“Outputs (shifted right)”</td><td>teacher forcing during training; generated prefix at inference</td><td><a href="10-masks-three-uses.html">10</a>, <a href="16-decoding.html">16</a></td></tr></tbody></table></div><blockquote class="paper-quote"><p>“Encoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two sub-layers. ... Decoder: The decoder is also composed of a stack of N = 6 identical layers. In addition to the two sub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head attention over the output of the encoder stack.”</p><span class="src">📄 The paper, §3.1 Encoder and Decoder Stacks</span></blockquote><div class="callout"><strong>🧷 One subtle wiring detail</strong> Every decoder layer's cross-attention reads the <strong>final</strong> encoder output, not the output of the encoder layer at the same depth. The encoder runs once per source sentence; its output (the “memory”) is then reused by all six decoder layers, at every generation step.</div></section><section id="forward" aria-labelledby="forward-h"><p class=section-kicker><span aria-hidden="true">🚶</span> One sentence through the whole model</p><h2 id="forward-h">A tiny Transformer with every shape tracked</h2><p>Our crate builds the complete model at toy size: vocabulary 12, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>8</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi><mo>&#x0003D;</mo><mn>2</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>16</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>N</mi><mo>&#x0003D;</mo><mn>2</mn></mrow></math>, random (untrained) weights from a fixed seed. Source ids [3, 4, 5, 2], target prefix [1, 6, 7]:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Stage</th><th>Shape</th><th>Notes</th></tr></thead><tbody><tr><td>source ids</td><td>4</td><td>4 tokens</td></tr><tr><td>embed × √d_model + PE</td><td>4 × 8</td><td>Chapter 05 + 12</td></tr><tr><td>encoder (2 layers)</td><td>4 × 8</td><td>the memory</td></tr><tr><td>target ids (shifted right)</td><td>3</td><td>starts with the start token</td></tr><tr><td>decoder (2 layers, causal + cross)</td><td>3 × 8</td><td>one vector per target position</td></tr><tr><td>logits = h Eᵀ</td><td>3 × 12</td><td>one score per vocabulary entry, per position</td></tr><tr><td>softmax of the last row</td><td>12</td><td>next-token distribution</td></tr></tbody></table></div><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 206" role="img" aria-label="Encoder output (memory)" style="max-width:396px"><title>Encoder output (memory)</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">0</text><text x="124.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">1</text><text x="164.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">2</text><text x="204.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">3</text><text x="244.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">4</text><text x="284.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">5</text><text x="324.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">6</text><text x="364.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">7</text><text x="54.0" y="58.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">src 0</text><rect x="65.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#b9d4cb" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.56</text><rect x="105.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#a5c9c1" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.72</text><rect x="145.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#fbf8ee" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.03</text><rect x="185.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#3a8f88" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.58</text><rect x="225.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">−2.05</text><rect x="265.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#f4dcd7" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.32</text><rect x="305.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#ebc5c3" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.58</text><rect x="345.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#f9f6ed" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.05</text><text x="54.0" y="98.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">src 1</text><rect x="65.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#d2e2d8" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.36</text><rect x="105.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#faf7ee" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.04</text><rect x="145.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#fcf1e9" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.09</text><rect x="185.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#016f69" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">2.05</text><rect x="225.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#c66471" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">−1.63</text><rect x="265.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#f9ebe3" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.16</text><rect x="305.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#dfa5a8" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.92</text><rect x="345.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#d2e1d8" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.36</text><text x="54.0" y="138.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">src 2</text><rect x="65.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#dbe6dd" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.29</text><rect x="105.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#e8bebd" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.66</text><rect x="145.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#529c94" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.39</text><rect x="185.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#64a59e" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.25</text><rect x="225.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#bf5060" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">−1.85</text><rect x="265.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#edc9c7" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.53</text><rect x="305.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#f4ddd7" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.32</text><rect x="345.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#cbddd4" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.42</text><text x="54.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">src 3</text><rect x="65.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#dbe7dd" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.29</text><rect x="105.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#d07d86" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−1.36</text><rect x="145.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#81b5ad" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.01</text><rect x="185.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#3f928b" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.54</text><rect x="225.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#c76673" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">−1.61</text><rect x="265.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#fdf5ec" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.05</text><rect x="305.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#fbf0e8" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.11</text><rect x="345.0" y="155.0" width="38.0" height="38.0" rx="4" fill="#dce7dd" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="177.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.28</text></svg><figcaption>Memory: 4 source tokens × 8 features, after two encoder layers. Each row has mean ≈ 0 (it just came out of a LayerNorm).</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 556 166" role="img" aria-label="Logits" style="max-width:556px"><title>Logits</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">0</text><text x="124.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">1</text><text x="164.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">2</text><text x="204.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">3</text><text x="244.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">4</text><text x="284.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">5</text><text x="324.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">6</text><text x="364.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">7</text><text x="404.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">8</text><text x="444.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">9</text><text x="484.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">10</text><text x="524.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">11</text><text x="54.0" y="58.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">pos 0</text><rect x="65.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#ecc7c5" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.6</text><rect x="105.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="145.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#aecec5" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.8</text><rect x="185.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#43948d" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.8</text><rect x="225.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#87b9b0" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.1</text><rect x="265.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#adcdc4" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.8</text><rect x="305.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#ecf0e6" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.2</text><rect x="345.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#5fa39b" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.5</text><rect x="385.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#3d9089" stroke="#ffffff" stroke-width="1"/><text x="404.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.8</text><rect x="425.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#40928b" stroke="#ffffff" stroke-width="1"/><text x="444.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.8</text><rect x="465.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#f5e0da" stroke="#ffffff" stroke-width="1"/><text x="484.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.3</text><rect x="505.0" y="35.0" width="38.0" height="38.0" rx="4" fill="#f3d9d4" stroke="#ffffff" stroke-width="1"/><text x="524.0" y="57.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.4</text><text x="54.0" y="98.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">pos 1</text><rect x="65.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#f1d4d0" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.5</text><rect x="105.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#e5b4b4" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.9</text><rect x="145.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#d0e0d7" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.4</text><rect x="185.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#358c85" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.9</text><rect x="225.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#91beb6" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="265.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#f6e2dc" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.3</text><rect x="305.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#fff9ef" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="345.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#b4d1c8" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.7</text><rect x="385.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#77b0a8" stroke="#ffffff" stroke-width="1"/><text x="404.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.3</text><rect x="425.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="444.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">2.4</text><rect x="465.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#e3afb1" stroke="#ffffff" stroke-width="1"/><text x="484.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.9</text><rect x="505.0" y="75.0" width="38.0" height="38.0" rx="4" fill="#d58990" stroke="#ffffff" stroke-width="1"/><text x="524.0" y="97.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−1.4</text><text x="54.0" y="138.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">pos 2</text><rect x="65.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#ecc7c4" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.6</text><rect x="105.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#fdf4eb" stroke="#ffffff" stroke-width="1"/><text x="124.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.1</text><rect x="145.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#bdd6cd" stroke="#ffffff" stroke-width="1"/><text x="164.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.6</text><rect x="185.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#48968f" stroke="#ffffff" stroke-width="1"/><text x="204.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.7</text><rect x="225.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#76afa7" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">1.3</text><rect x="265.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#cddfd5" stroke="#ffffff" stroke-width="1"/><text x="284.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.5</text><rect x="305.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#f2f3e9" stroke="#ffffff" stroke-width="1"/><text x="324.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">0.1</text><rect x="345.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#45958e" stroke="#ffffff" stroke-width="1"/><text x="364.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">1.7</text><rect x="385.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#27847e" stroke="#ffffff" stroke-width="1"/><text x="404.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">2.0</text><rect x="425.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#1a7d77" stroke="#ffffff" stroke-width="1"/><text x="444.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#ffffff" text-anchor="middle">2.1</text><rect x="465.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#fdf5eb" stroke="#ffffff" stroke-width="1"/><text x="484.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.1</text><rect x="505.0" y="115.0" width="38.0" height="38.0" rx="4" fill="#e7b9b9" stroke="#ffffff" stroke-width="1"/><text x="524.0" y="137.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.200000000000001" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.8</text></svg><figcaption>Logits: 3 target positions × 12 vocabulary entries.</figcaption></figure></div><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/transformer.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Token ids -&gt; vectors: look up, multiply by sqrt(d_model), add position.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::TokenOutOfRange`] for unknown ids; [`crate::Error::InvalidArgument`]</span>
+<span class="tk-com">/// for empty or too-long sequences.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">embed</span>(&amp;<span class="tk-kw">self</span>, ids: &amp;[usize]) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">if</span> ids.is_empty() || ids.len() &gt; <span class="tk-kw">self</span>.config.max_len {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(invalid(<span class="tk-str">"sequence"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"length {} not in 1..={}"</span>, ids.len(), <span class="tk-kw">self</span>.config.max_len)));
+    }
+    <span class="tk-kw">let</span> scale = (<span class="tk-kw">self</span>.config.d_model <span class="tk-kw">as</span> f64).sqrt();
+    <span class="tk-kw">let</span> tokens = <span class="tk-kw">self</span>.embedding.gather_rows(ids)?.scale(scale);
+    tokens.add(&amp;<span class="tk-kw">self</span>.positional.slice_rows(<span class="tk-num">0</span>, ids.len())?)
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/transformer.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">forward_builtin</span>(model: dict, src: list[int], tgt: list[int]) -&gt; torch.<span class="tk-ty">Tensor</span>:
+    <span class="tk-str">"""The same model built from torch.nn.TransformerEncoder/Decoder layers.
+
+    norm_first=False is the paper's Post-LN; no final stack norm (norm=None), no dropout,
+    bias=False because every bias in our toy model is zero."""</span>
+    cfg = model[<span class="tk-str">"config"</span>]
+    d, h, d_ff, eps = cfg[<span class="tk-str">"d_model"</span>], cfg[<span class="tk-str">"heads"</span>], cfg[<span class="tk-str">"d_ff"</span>], cfg[<span class="tk-str">"layer_norm_eps"</span>]
+    kw = dict(d_model=d, nhead=h, dim_feedforward=d_ff, dropout=<span class="tk-num">0.0</span>, activation=<span class="tk-str">"relu"</span>,
+              layer_norm_eps=eps, batch_first=<span class="tk-kw">True</span>, norm_first=<span class="tk-kw">False</span>, bias=<span class="tk-kw">False</span>)
+    enc = torch.nn.<span class="tk-ty">TransformerEncoder</span>(torch.nn.<span class="tk-ty">TransformerEncoderLayer</span>(**kw), cfg[<span class="tk-str">"layers"</span>], norm=<span class="tk-kw">None</span>,
+                                      enable_nested_tensor=<span class="tk-kw">False</span>)
+    dec = torch.nn.<span class="tk-ty">TransformerDecoder</span>(torch.nn.<span class="tk-ty">TransformerDecoderLayer</span>(**kw), cfg[<span class="tk-str">"layers"</span>], norm=<span class="tk-kw">None</span>)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">load_mha</span>(mha, a):
+        mha.in_proj_weight.copy_(torch.cat([_t(a[<span class="tk-str">"w_q"</span>]).<span class="tk-ty">T</span>, _t(a[<span class="tk-str">"w_k"</span>]).<span class="tk-ty">T</span>, _t(a[<span class="tk-str">"w_v"</span>]).<span class="tk-ty">T</span>]))
+        mha.out_proj.weight.copy_(_t(a[<span class="tk-str">"w_o"</span>]).<span class="tk-ty">T</span>)
+
+    <span class="tk-kw">with</span> torch.no_grad():
+        <span class="tk-kw">for</span> layer, w <span class="tk-kw">in</span> zip(enc.layers, model[<span class="tk-str">"encoder"</span>]):
+            load_mha(layer.self_attn, w[<span class="tk-str">"self_attn"</span>])
+            layer.linear1.weight.copy_(_t(w[<span class="tk-str">"ffn"</span>][<span class="tk-str">"w1"</span>]).<span class="tk-ty">T</span>)
+            layer.linear2.weight.copy_(_t(w[<span class="tk-str">"ffn"</span>][<span class="tk-str">"w2"</span>]).<span class="tk-ty">T</span>)
+        <span class="tk-kw">for</span> layer, w <span class="tk-kw">in</span> zip(dec.layers, model[<span class="tk-str">"decoder"</span>]):
+            load_mha(layer.self_attn, w[<span class="tk-str">"self_attn"</span>])
+            load_mha(layer.multihead_attn, w[<span class="tk-str">"cross_attn"</span>])
+            layer.linear1.weight.copy_(_t(w[<span class="tk-str">"ffn"</span>][<span class="tk-str">"w1"</span>]).<span class="tk-ty">T</span>)
+            layer.linear2.weight.copy_(_t(w[<span class="tk-str">"ffn"</span>][<span class="tk-str">"w2"</span>]).<span class="tk-ty">T</span>)
+    enc.eval()
+    dec.eval()
+
+    <span class="tk-ty">E</span> = _t(model[<span class="tk-str">"embedding"</span>])
+    pe = sinusoidal(cfg[<span class="tk-str">"max_len"</span>], d)
+    x = (<span class="tk-ty">E</span>[src] * math.sqrt(d) + pe[: len(src)])[<span class="tk-kw">None</span>]
+    y = (<span class="tk-ty">E</span>[tgt] * math.sqrt(d) + pe[: len(tgt)])[<span class="tk-kw">None</span>]
+    causal = torch.nn.<span class="tk-ty">Transformer</span>.generate_square_subsequent_mask(len(tgt))  <span class="tk-com"># -inf above diagonal</span>
+    <span class="tk-kw">with</span> torch.no_grad():
+        out = dec(y, enc(x), tgt_mask=causal)
+    <span class="tk-kw">return</span> out[<span class="tk-num">0</span>] @ <span class="tk-ty">E</span>.<span class="tk-ty">T</span></code></pre></figure></div><p class="section-intro">Left: the Rust embedding step. Right: the same model assembled from PyTorch's own <code>nn.TransformerEncoderLayer</code> and <code>nn.TransformerDecoderLayer</code>, loaded with the Rust weights. The cross-check measures a maximum logit difference of <strong>1.11e-15</strong> between them: our from-scratch Transformer and PyTorch's built-in one are the same machine.</p><div class="code-solo"><figure class="code-card"><figcaption>🦀 Rust · <code>code/rust/src/transformer.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Three sub-layers, each `LayerNorm(y + Sublayer(y))`.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when `y` or `memory` is not `* x d_model`.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(&amp;<span class="tk-kw">self</span>, y: &amp;<span class="tk-ty">Matrix</span>, memory: &amp;<span class="tk-ty">Matrix</span>, causal: &amp;<span class="tk-ty">Mask</span>) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> a = <span class="tk-kw">self</span>.self_attn.forward(y, y, <span class="tk-ty">Some</span>(causal))?.output; <span class="tk-com">// no peeking ahead</span>
+    <span class="tk-kw">let</span> y = <span class="tk-kw">self</span>.norm1.forward(&amp;y.add(&amp;a)?)?;
+    <span class="tk-kw">let</span> c = <span class="tk-kw">self</span>.cross_attn.forward(&amp;y, memory, <span class="tk-ty">None</span>)?.output; <span class="tk-com">// look at the source</span>
+    <span class="tk-kw">let</span> y = <span class="tk-kw">self</span>.norm2.forward(&amp;y.add(&amp;c)?)?;
+    <span class="tk-kw">let</span> f = <span class="tk-kw">self</span>.ffn.forward(&amp;y)?;
+    <span class="tk-kw">self</span>.norm3.forward(&amp;y.add(&amp;f)?)
+}</code></pre></figure></div><p>And the greedy decode (Chapter 16) of this <strong>untrained</strong> model, starting from token 1: [1, 8, 9, 9, 9, 9, 9]. It babbles, enthusiastically and with full confidence. That is what random weights do; training (Chapter 15) is what turns this machine into a translator. 🦜</p><div class="code-solo"><figure class="code-card"><figcaption>🦀 Rust · <code>code/rust/src/transformer.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Autoregressive generation: start with `bos`, repeatedly append the most likely</span>
+<span class="tk-com">/// next token, stop at `eos` or after `max_new` tokens. (The paper used beam</span>
+<span class="tk-com">/// search, chapter 16; greedy is the simplest special case, beam size 1.)</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// See [`Transformer::embed`].</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">greedy_decode</span>(&amp;<span class="tk-kw">self</span>, src: &amp;[usize], bos: usize, eos: usize, max_new: usize) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Vec</span>&lt;usize&gt;&gt; {
+    <span class="tk-kw">let</span> memory = <span class="tk-kw">self</span>.encode(src)?; <span class="tk-com">// the encoder runs once</span>
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> out = <span class="tk-mac">vec!</span>[bos];
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-num">0</span>..max_new {
+        <span class="tk-kw">let</span> logits = <span class="tk-kw">self</span>.logits(&amp;<span class="tk-kw">self</span>.decode(&amp;memory, &amp;out)?)?;
+        <span class="tk-kw">let</span> last = logits.row(logits.rows() - <span class="tk-num">1</span>);
+        <span class="tk-kw">let</span> next = argmax(last);
+        out.push(next);
+        <span class="tk-kw">if</span> next == eos || out.len() &gt;= <span class="tk-kw">self</span>.config.max_len {
+            <span class="tk-kw">break</span>;
+        }
+    }
+    <span class="tk-ty">Ok</span>(out)
+}</code></pre></figure></div></section><section id="params" aria-labelledby="params-h"><p class=section-kicker><span aria-hidden="true">🔢</span> Counting 65 million parameters</p><h2 id="params-h">Where the knobs live</h2><p>Now the base model, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>512</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>2048</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi><mo>&#x0003D;</mo><mn>8</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>N</mi><mo>&#x0003D;</mo><mn>6</mn></mrow></math>, vocabulary 37,000, embeddings tied. Add up every matrix and bias vector:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Piece</th><th>Formula</th><th>Parameters</th></tr></thead><tbody><tr><td>Embedding table (shared ×3)</td><td>37,000 × 512</td><td>18,944,000</td></tr><tr><td>One attention block</td><td>4 × 512 × 512 (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>Q</mi></msup><mo>&#x0002C;</mo><msup><mi>W</mi><mi>K</mi></msup><mo>&#x0002C;</mo><msup><mi>W</mi><mi>V</mi></msup><mo>&#x0002C;</mo><msup><mi>W</mi><mi>O</mi></msup></mrow></math>)</td><td>1,048,576</td></tr><tr><td>One FFN</td><td>512·2048 + 2048 + 2048·512 + 512</td><td>2,099,712</td></tr><tr><td>One LayerNorm</td><td>2 × 512 (γ and β)</td><td>1,024</td></tr><tr><td>Encoder layer</td><td>attention + FFN + 2 LayerNorms</td><td>3,150,336</td></tr><tr><td>Decoder layer</td><td>2 attentions + FFN + 3 LayerNorms</td><td>4,199,936</td></tr><tr><td><strong>Total</strong></td><td>embeddings + 6 × (encoder + decoder layer)</td><td><strong>63,045,632</strong></td></tr></tbody></table></div><p class="section-intro">Positional encodings are formulas, not parameters: 0. Without weight tying the total would be 100,933,632.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Base model parameters by part (millions)" style="max-width:640px"><title>Base model parameters by part (millions)</title><defs></defs><line x1="70.0" y1="230.0" x2="620.0" y2="230.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="103.0" y="93.1" width="117.3" height="136.9" rx="6" fill="#a34f12" stroke="#a34f12" stroke-width="1"/><text x="161.7" y="87.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">18.9</text><text x="161.7" y="252.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">embeddings</text><rect x="286.3" y="93.4" width="117.3" height="136.6" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="345.0" y="87.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">18.9</text><text x="345.0" y="252.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">6 encoder layers</text><rect x="469.7" y="47.9" width="117.3" height="182.1" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="528.3" y="42.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">25.2</text><text x="528.3" y="252.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">6 decoder layers</text><text x="16.0" y="132.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 128.0)">millions</text></svg><figcaption>A third each, roughly: vocabulary, encoder, decoder (the decoder is bigger: an extra attention per layer).</figcaption></figure><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/params.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Adds up every weight matrix and bias vector of the encoder-decoder Transformer.</span>
+<span class="tk-com">/// Positional encodings are sine waves, not parameters, so they count zero.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">count</span>(c: &amp;<span class="tk-ty">ParamConfig</span>) -&gt; <span class="tk-ty">ParamBreakdown</span> {
+    <span class="tk-kw">let</span> (d, h) = (c.d_model, c.heads);
+    <span class="tk-kw">let</span> attention_weights = d * h * c.d_k * <span class="tk-num">2</span> + d * h * c.d_v + h * c.d_v * d; <span class="tk-com">// W_Q, W_K, W_V, W_O</span>
+    <span class="tk-kw">let</span> attention_biases = <span class="tk-kw">if</span> c.attention_bias { h * c.d_k * <span class="tk-num">2</span> + h * c.d_v + d } <span class="tk-kw">else</span> { <span class="tk-num">0</span> };
+    <span class="tk-kw">let</span> attention_block = attention_weights + attention_biases;
+    <span class="tk-kw">let</span> feed_forward = d * c.d_ff + c.d_ff + c.d_ff * d + d; <span class="tk-com">// W1, b1, W2, b2</span>
+    <span class="tk-kw">let</span> layer_norm = <span class="tk-num">2</span> * d; <span class="tk-com">// gamma, beta</span>
+    <span class="tk-kw">let</span> encoder_layer = attention_block + feed_forward + <span class="tk-num">2</span> * layer_norm;
+    <span class="tk-kw">let</span> decoder_layer = <span class="tk-num">2</span> * attention_block + feed_forward + <span class="tk-num">3</span> * layer_norm;
+    <span class="tk-kw">let</span> tables = <span class="tk-kw">if</span> c.tied_embeddings { <span class="tk-num">1</span> } <span class="tk-kw">else</span> { <span class="tk-num">3</span> }; <span class="tk-com">// source, target, output layer</span>
+    <span class="tk-kw">let</span> embeddings = tables * c.vocab * d;
+    <span class="tk-kw">let</span> total = embeddings + c.layers * (encoder_layer + decoder_layer);
+    <span class="tk-ty">ParamBreakdown</span> { embeddings, attention_block, feed_forward, layer_norm, encoder_layer, decoder_layer, total }
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/transformer.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">count_params</span>(vocab=<span class="tk-num">37000</span>, d_model=<span class="tk-num">512</span>, d_ff=<span class="tk-num">2048</span>, heads=<span class="tk-num">8</span>, d_k=<span class="tk-num">64</span>, d_v=<span class="tk-num">64</span>, layers=<span class="tk-num">6</span>, tied=<span class="tk-kw">True</span>):
+    attention = d_model * heads * d_k * <span class="tk-num">2</span> + d_model * heads * d_v + heads * d_v * d_model
+    ffn = d_model * d_ff + d_ff + d_ff * d_model + d_model
+    norm = <span class="tk-num">2</span> * d_model
+    encoder_layer = attention + ffn + <span class="tk-num">2</span> * norm
+    decoder_layer = <span class="tk-num">2</span> * attention + ffn + <span class="tk-num">3</span> * norm
+    embeddings = (<span class="tk-num">1</span> <span class="tk-kw">if</span> tied <span class="tk-kw">else</span> <span class="tk-num">3</span>) * vocab * d_model
+    <span class="tk-kw">return</span> embeddings + layers * (encoder_layer + decoder_layer)</code></pre></figure></div><div class="table-wrap"><table class="grid"><thead><tr><th>Table 3 row</th><th>Our count (M)</th><th>Paper (M)</th><th>Gap</th></tr></thead><tbody><tr><td>base</td><td>63.0</td><td>65</td><td>-2.0</td></tr><tr><td>(B) d_k = 16</td><td>56.0</td><td>58</td><td>-2.0</td></tr><tr><td>(B) d_k = 32</td><td>58.3</td><td>60</td><td>-1.7</td></tr><tr><td>(C) N = 2</td><td>33.6</td><td>36</td><td>-2.4</td></tr><tr><td>(C) N = 4</td><td>48.3</td><td>50</td><td>-1.7</td></tr><tr><td>(C) N = 8</td><td>77.7</td><td>80</td><td>-2.3</td></tr><tr><td>(C) d_model = 256</td><td>26.8</td><td>28</td><td>-1.2</td></tr><tr><td>(C) d_model = 1024</td><td>163.8</td><td>168</td><td>-4.2</td></tr><tr><td>(C) d_ff = 1024</td><td>50.5</td><td>53</td><td>-2.5</td></tr><tr><td>(C) d_ff = 4096</td><td>88.2</td><td>90</td><td>-1.8</td></tr><tr><td>big</td><td>214.2</td><td>213</td><td>+1.2</td></tr></tbody></table></div><p class="section-intro">Our arithmetic lands within about 1 to 4 million of every count in Table 3, big model included (214.2 vs 213). The paper does not list exactly what it counted: the real vocabulary size after BPE (“about 37000”), biases in the attention projections, and other implementation details of tensor2tensor would each move these numbers slightly. The orders of magnitude and every trend match.</p><div class="callout"><strong>🤓 Honesty note</strong> We could have tweaked the vocabulary size until our base count said exactly 65 million. We did not: the paper only says “about 37000 tokens”, and guessing a number to make a table match is how bugs hide. Close and explained beats exact and fudged.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Encoder-decoder and its cousins</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Encoder-decoder</strong></td><td>Bidirectional encoder for the input, causal decoder with cross-attention for the output.</td><td>This paper; T5; BART; Whisper.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Encoder-only</strong></td><td>Just the left half; outputs contextual vectors, no generation.</td><td>BERT (2018), embedding and classification models.</td><td>came later</td></tr><tr><td><strong>Decoder-only</strong></td><td>Just the right half, without cross-attention; the prompt and the answer share one causal sequence.</td><td>GPT family, LLaMA, Claude-style chat models (Chapter 19).</td><td>came later</td></tr><tr><td><strong>Prefix-LM</strong></td><td>Decoder-only, but the prompt part is bidirectional.</td><td>UniLM, some T5 and PaLM experiments.</td><td>came later</td></tr></tbody></table></div><p class="section-intro">Chapter 19 explains why the field converged on decoder-only for chat models, and what else changed inside the block.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">The whole machine</h2><details class="more"><summary>❓ How many attention sub-layers does the base Transformer have in total?</summary><div class="det"><p>6 in the encoder (one per layer) + 12 in the decoder (two per layer) = 18, each with 8 heads.</p></div></details><details class="more"><summary>❓ Which encoder layer's output does decoder layer 3 attend to?</summary><div class="det"><p>The final (6th) encoder layer's output, the memory. Every decoder layer uses the same memory.</p></div></details><details class="more"><summary>❓ Why is the decoder layer larger than the encoder layer?</summary><div class="det"><p>It has an extra multi-head attention (cross-attention) and an extra LayerNorm: about 4.2M parameters versus 3.15M.</p></div></details><details class="more"><summary>❓ What fraction of the base model is the embedding table?</summary><div class="det"><p>About 18.9M of 63M by our count: roughly 30%.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="12-positional-encoding.html"><small>⬅️ Previous · Chapter 12</small><strong>🌊 Positional encoding</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="14-why-self-attention.html"><small>Next · Chapter 14 ➡️</small><strong>📊 Why self-attention: Table 1 in Big-O</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Figure 1 has 21 boxes and 1 meme-worthy arrow labelled “shifted right”. Now you know why it shifts. ➡️</div></footer>
+</body>
+</html>

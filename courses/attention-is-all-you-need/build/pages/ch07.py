@@ -1,0 +1,170 @@
+"""Chapter 07: attention as a soft dictionary lookup; queries, keys, values on the running example."""
+
+from lib import course
+from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
+from lib.svg import Svg, heatmap
+
+
+def hard_vs_soft() -> str:
+    s = Svg(1000, 330, "A hash-map lookup returns one value for an exact key; attention returns a weighted blend of all values")
+    s.text(250, 24, "🗝️ HashMap::get: exact match, one value", 15, "orange", weight=800)
+    s.box(40, 60, 130, 40, "query: “cat”", "orange_soft", "orange", 14)
+    keys = [("“the”", "V_the"), ("“cat”", "V_cat"), ("“sat”", "V_sat")]
+    for i, (k, v) in enumerate(keys):
+        y = 46 + i * 50
+        hit = i == 1
+        s.box(250, y, 90, 36, k, "orange_soft" if hit else "gray_soft", "orange" if hit else "line", 13)
+        s.box(360, y, 90, 36, v, "orange_soft" if hit else "gray_soft", "orange" if hit else "line", 13)
+    s.arrow(170, 80, 248, 114, "orange", 2.5)
+    s.arrow(450, 114, 480, 114, "orange", 2.5)
+    s.text(490, 114, "V_cat", 15, "orange", anchor="start", weight=800)
+    s.text(250, 210, "keys", 12, "muted")
+    s.text(405, 210, "values", 12, "muted")
+    s.text(750, 24, "🌫️ Attention: fuzzy match, blended values", 15, "purple", weight=800)
+    s.box(540, 60, 130, 40, "query q", "purple_soft", "purple", 14)
+    weights = [0.02, 0.88, 0.10]
+    for i, w in enumerate(weights):
+        y = 46 + i * 50
+        s.box(730, y, 80, 36, f"k{i + 1}", "purple_soft", "purple", 13)
+        s.box(830, y, 80, 36, f"v{i + 1}", "teal_soft", "teal", 13)
+        s.path(f"M670,80 C700,80 700,{y + 18} 728,{y + 18}", "purple", sw=1 + w * 5, arrow=True)
+        s.text(925, y + 18, f"× {w:.2f}", 13, "teal", anchor="start", weight=800)
+    s.text(830, 210, "output = 0.02·v1 + 0.88·v2 + 0.10·v3", 14, "teal", weight=800, mono=True)
+    s.text(500, 270, "Every key is scored against the query (dot product), the scores become weights (softmax),", 13, "muted", italic=True)
+    s.text(500, 292, "and the output is the weighted average of the values. Nothing is ever “not found”; it just gets a tiny weight.", 13, "muted", italic=True)
+    return s.render()
+
+
+def roles() -> str:
+    s = Svg(1000, 230, "Each token plays three roles, produced by three learned projections of the same vector")
+    s.box(40, 85, 150, 60, "token vector x", "orange_soft", "orange", 15, sub="(a row of X)")
+    for i, (name, mat, desc, col) in enumerate([
+        ("query q = x W_Q", "W_Q", "what am I looking for?", "purple"),
+        ("key k = x W_K", "W_K", "what do I offer as a label?", "coral"),
+        ("value v = x W_V", "W_V", "what do I hand over if chosen?", "teal")]):
+        y = 20 + i * 70
+        s.arrow(190, 115, 360, y + 25, col, 2.2)
+        s.text(*[(262, 58), (275, 102), (262, 178)][i], f"× {mat}", 13, col, weight=800)
+        s.box(360, y, 240, 50, name, f"{col}_soft", col, 15)
+        s.text(620, y + 25, desc, 14, col, anchor="start", weight=700)
+    return s.render()
+
+
+def blend(N) -> str:
+    c = N["ch07"]
+    w = c["unscaled_weights"][0]
+    v = c["v"]
+    out = c["unscaled_output"][0]
+    s = Svg(1000, 220, "The output for 'the' is a weighted average of the three value vectors")
+    toks = ["the", "cat", "sat"]
+    for i in range(3):
+        x = 40 + i * 230
+        s.box(x, 40, 160, 48, f"v_{toks[i]} = ({v[i][0]:g}, {v[i][1]:g})", "teal_soft", "teal", 14)
+        s.text(x + 80, 116, f"× {w[i]:.3f}", 16, "purple", weight=800)
+        if i < 2:
+            s.text(x + 195, 64, "+", 22, "muted", weight=800)
+    s.text(740, 64, "=", 24, "muted", weight=800)
+    s.box(770, 40, 200, 48, f"({out[0]:.3f}, {out[1]:.3f})", "purple_soft", "purple", 15)
+    s.text(870, 116, "new vector for “the”", 13, "purple", weight=800)
+    s.text(500, 180, "“the” ends up mostly made of “cat”: after attention, the article carries information about its noun.", 13, "muted", italic=True)
+    return s.render()
+
+
+def build(N) -> dict:
+    c = N["ch07"]
+    tok = c["tokens"]
+    sections = [
+        section(
+            "lookup", "🗝️ A dictionary, but fuzzy", "Attention is a soft hash-map lookup",
+            p(
+                "You use dictionaries every day: `map.get(&key)` compares your key with stored keys and returns the value of the exact match, or nothing. Attention is the same idea made **soft**: compare the query with **every** key, turn the similarities into weights, and return a **weighted average of all the values**. No exact match needed, nothing ever “not found”, and (this is the important part) the whole thing is differentiable, so it can be learned with gradient descent (Chapter 03). 🌫️",
+            ),
+            figure(hard_vs_soft(), "Left: an ordinary lookup. Right: attention. The paper's definition below says exactly this, in more formal words."),
+            quote("§3.2 Attention", "An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors. The output is computed as a weighted sum of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key."),
+            callout("🔍 Search-engine analogy", "Your search text is the **query**. Each web page has a title and keywords, its **key**, used for matching. What you actually read is the page content, its **value**. Separating key from value matters: what something is matched on is not always what it delivers."),
+        ),
+        section(
+            "roles", "🎭 Three roles per token", "Where Q, K and V come from",
+            p(
+                "In **self-attention**, every token is at once a querier, a key and a value. Three learned matrices (Chapter 02's projections) produce the three roles from the same token vector:",
+            ),
+            figure(roles(), "Three projections of the same input. During training, $W^Q$, $W^K$ and $W^V$ learn what to look for, what to advertise and what to hand over."),
+            eq(r"Q = X W^{Q}, \qquad K = X W^{K}, \qquad V = X W^{V}", None,
+               r"$X$ is $n \times d_{\text{model}}$ (one row per token). With $W^Q, W^K$ of size $d_{\text{model}} \times d_k$ and $W^V$ of size $d_{\text{model}} \times d_v$, $Q$ and $K$ are $n \times d_k$ and $V$ is $n \times d_v$."),
+            p("Our running example from Chapter 02, “the cat sat”, with hand-picked weights ($d_{\\text{model}} = 4$, $d_k = d_v = 2$):"),
+            figures(
+                (heatmap(c["q"], tok, ["q1", "q2"], "Q", cell=56, digits=0, hi="purple"), "Q = X W^Q"),
+                (heatmap(c["k"], tok, ["k1", "k2"], "K", cell=56, digits=0, hi="coral"), "K = X W^K"),
+                (heatmap(c["v"], tok, ["v1", "v2"], "V", cell=56, digits=0, hi="teal"), "V = X W^V"),
+            ),
+            code_pair("example.rs", "running_example", "attention.py", "running_example",
+                      note="The same running example in both languages. In a real model the W matrices are learned and 512 × 64; here they are 4 × 2 and made of 0s and 1s so you can check every product by hand."),
+        ),
+        section(
+            "scores", "🤝 Step 1: compatibility scores", "Every query against every key, in one matmul",
+            p(r"How well does token $i$'s query match token $j$'s key? Their dot product (Chapter 02). All pairs at once: $QK^T$, an $n \times n$ grid. Row = who is asking, column = who is being considered."),
+            figure(heatmap(c["raw_scores"], [f"q_{t}" for t in tok], [f"k_{t}" for t in tok], "Raw scores Q Kᵀ", cell=70, digits=0, hi="purple",
+                           row_title="query (who asks)", col_title="key (who answers)"),
+                   "Raw compatibility scores. Check one: q_the = (2, 0), k_cat = (3, 0), so q_the · k_cat = 6."),
+        ),
+        section(
+            "weights", "⚖️ Step 2: scores become weights", "Softmax along each row",
+            p("Each row goes through softmax (Chapter 04): positive weights that sum to 1. Row “the” has scores (0, 6, 4), so almost all of its weight lands on “cat”. (For now we skip the paper's $\\sqrt{d_k}$ scaling; Chapter 08 adds it and explains why it is needed.)"),
+            figure(heatmap(c["unscaled_weights"], [f"the" if i == 0 else tok[i] for i in range(3)], tok, "Attention weights softmax(Q Kᵀ)", cell=70, digits=3, hi="purple",
+                           row_title="query", col_title="attends to"),
+                   "Each row is a probability distribution: “the” looks at “cat”; “cat” splits between “the” and “sat”; “sat” mostly looks at itself."),
+        ),
+        section(
+            "output", "🥣 Step 3: blend the values", "A weighted average of the value vectors",
+            p(r"Finally each token's output is the weighted sum of all value vectors, using its row of weights: output $=$ weights $\times V$, a $(n \times n)(n \times d_v) = n \times d_v$ matmul."),
+            figure(blend(N), "Row “the” worked out. Same recipe for every row, all rows in one matrix multiplication."),
+            figure(heatmap(c["unscaled_output"], tok, ["out1", "out2"], "Output = weights × V", cell=70, digits=3, hi="teal"), "The new representation of each token: a context-aware mix of the values it paid attention to."),
+            p(
+                "That is self-attention. Each token's new vector is built from the tokens it found relevant. After one layer, “the” already carries information about “cat”; after six layers (the paper's $N = 6$), every token has had six rounds of gathering context from everyone else. These are **contextual embeddings**: the vector for “bank” in “river bank” ends up different from “bank” in “bank account”. 🏦🌊",
+            ),
+            callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Three matrix multiplications and a softmax. Chapter 08 adds a single division and you have equation 1 of the paper."),
+        ),
+        section(
+            "self-cross", "🪞 Self and cross", "Where queries, keys and values come from",
+            table(
+                ["Kind", "Queries from", "Keys and values from", "Used in the paper"],
+                [
+                    ["Self-attention", "the sequence itself", "the same sequence", "encoder layers; decoder layers (masked)"],
+                    ["Cross-attention (encoder-decoder)", "the decoder", "the encoder's output", "the middle sub-layer of every decoder layer"],
+                ],
+                note="Same function, different inputs. Chapter 10 covers all three uses in the paper and the masks they need.",
+            ),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Flavours of attention",
+            menu([
+                ("Soft attention", "Weighted average over all positions; differentiable.", "Bahdanau 2014; this paper; all Transformers.", True),
+                ("Hard attention", "Pick one position (sampled); not differentiable, trained with reinforcement-learning tricks.", "Image captioning (Xu et al. 2015).", False),
+                ("Global attention", "Look at every position.", "Luong 2015 “global”; this paper.", True),
+                ("Local / windowed attention", "Look only at a window around a position.", "Luong 2015 “local”; §4 “restricted” self-attention; Longformer, Mistral.", "suggested as future work (§4, §7)"),
+                ("Self-attention", "Q, K, V from the same sequence.", "Earlier “intra-attention” models; this paper's encoder and decoder.", True),
+                ("Cross-attention", "Q from one sequence, K and V from another.", "Bahdanau 2014; this paper's decoder.", True),
+            ], note="The paper uses soft, global attention in both self and cross form. Local attention appears only as a suggestion for very long inputs."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Queries, keys, values",
+            quiz(
+                ("In one sentence, what does attention compute?", "For each query, a weighted average of the value vectors, where the weights come from (softmaxed) similarity scores between the query and each key."),
+                ("Why have separate keys and values instead of matching on the values themselves?", "What a token should be matched on can differ from what it should contribute. Separate learned projections let the model decide both independently."),
+                (r"If the sentence has $n = 10$ tokens, what is the shape of $QK^T$?", "10 × 10: one score for every (query, key) pair."),
+                ("Row “cat” has weights of about 0.5 on “the” and 0.5 on “sat”. What is its output?", "About the average of v_the = (2, 0) and v_sat = (2, 1): (2, 0.5). The exact numbers are in the output heat map: 0.499 × (2, 0) + 0.001 × (0, 2) + 0.499 × (2, 1)."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "07-qkv",
+        paint="a soft dictionary lookup",
+        lede="The central idea of the paper, without the scary notation: every token asks a question (query), every token advertises an answer label (key) and carries content (value). Match questions to labels, blend the contents. We will compute it by hand for “the cat sat”. 🔍",
+        learn=[
+            "explain attention as a differentiable, fuzzy dictionary lookup",
+            "compute Q, K, V, the score grid, the weights and the output for a 3-token sentence",
+            "tell self-attention from cross-attention",
+        ],
+        sections=sections,
+        joke="A HashMap returns None. Attention returns 0.002 of something. Attention is more polite. 🎩",
+    )

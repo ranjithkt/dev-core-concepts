@@ -1,0 +1,135 @@
+"""Chapter 10: masks (causal, padding), teacher forcing, and the three uses of attention."""
+
+from lib import course
+from lib.core import bullets, callout, code_pair, code_rust, eq, figure, figures, menu, p, quiz, quote, section, table
+from lib.svg import Svg, heatmap
+
+
+def three_uses() -> str:
+    s = Svg(1000, 330, "The three uses of attention in the Transformer")
+    panels = [
+        ("🔍 Encoder self-attention", "every source token ↔ every source token", "purple", ["The", "cat", "sat"], ["The", "cat", "sat"], "all"),
+        ("🙈 Decoder masked self-attention", "each target token ← itself and earlier ones", "teal", ["<s>", "Die", "Katze"], ["<s>", "Die", "Katze"], "causal"),
+        ("🔗 Encoder-decoder attention", "target queries → source keys and values", "coral", ["<s>", "Die", "Katze"], ["The", "cat", "sat"], "cross"),
+    ]
+    for k, (title, sub, col, qs, ks, kind) in enumerate(panels):
+        x0 = 20 + k * 330
+        s.rect(x0, 10, 310, 310, f"{col}_soft", col, 14, 1.6)
+        s.text(x0 + 155, 34, title, 14, col, weight=800)
+        s.text(x0 + 155, 54, sub, 11, "muted")
+        for i, t in enumerate(ks):
+            s.box(x0 + 30 + i * 90, 250, 70, 34, t, "white", "orange" if kind == "cross" else col, 12)
+        for i, t in enumerate(qs):
+            s.box(x0 + 30 + i * 90, 90, 70, 34, t, "white", col, 12)
+        s.text(x0 + 155, 140, "queries", 11, "muted")
+        s.text(x0 + 155, 300, "keys / values" + (" (from the encoder)" if kind == "cross" else ""), 11, "muted")
+        for i in range(3):
+            for j in range(3):
+                if kind == "causal" and j > i:
+                    continue
+                s.line(x0 + 65 + j * 90, 250, x0 + 65 + i * 90, 126, col, 1.4, arrow=True)
+    return s.render()
+
+
+def shifted() -> str:
+    s = Svg(1000, 200, "Teacher forcing: the decoder input is the target shifted right by one position")
+    inp = ["<s>", "Die", "Katze", "saß"]
+    out = ["Die", "Katze", "saß", "<eos>"]
+    s.text(20, 40, "decoder input", 14, "teal", anchor="start", weight=800)
+    s.text(20, 150, "must predict", 14, "coral", anchor="start", weight=800)
+    for i in range(4):
+        x = 170 + i * 200
+        s.box(x, 22, 120, 38, inp[i], "teal_soft", "teal", 15)
+        s.box(x, 132, 120, 38, out[i], "coral_soft", "coral", 15)
+        s.arrow(x + 60, 60, x + 60, 130, "ink", 2)
+        s.text(x + 66, 96, f"position {i + 1}", 11, "muted", anchor="start")
+    return s.render()
+
+
+def build(N) -> dict:
+    c = N["ch10"]
+    tok = c["tokens"]
+    sections = [
+        section(
+            "three", "🎭 Three jobs", "The same attention function, wired three ways (§3.2.3)",
+            figure(three_uses(), "Left: the encoder lets every source token see every other. Middle: the decoder lets each target token see only itself and earlier tokens. Right: decoder queries look at the encoder's output."),
+            table(
+                ["Use", "Q from", "K, V from", "Mask", "Score grid shape"],
+                [
+                    ["Encoder self-attention", "previous encoder layer", "previous encoder layer", "padding only", "$n_{src} \\times n_{src}$"],
+                    ["Decoder masked self-attention", "previous decoder layer", "previous decoder layer", "causal (+ padding)", "$n_{tgt} \\times n_{tgt}$"],
+                    ["Encoder-decoder attention", "previous decoder layer", "**final** encoder output", "padding of the source", "$n_{tgt} \\times n_{src}$"],
+                ],
+                note="Cross-attention is the only non-square one: each target position scores every source position.",
+            ),
+            quote("§3.2.3 Applications of Attention in our Model", "In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence."),
+        ),
+        section(
+            "teacher", "🧑‍🏫 Training in parallel", "Teacher forcing, and why it needs a mask",
+            p(
+                "At generation time the decoder works one token at a time (Chapter 01). At **training** time that would be painfully slow, and we already know the whole correct translation. So training feeds the entire target sentence in at once, shifted right by one position, and asks every position to predict the next token. All positions train in parallel, in one pass. This is called **teacher forcing**. 🏎️",
+            ),
+            figure(shifted(), "Position 1 sees “<s>” and must predict “Die”; position 2 sees “<s> Die” and must predict “Katze”, and so on."),
+            p("There is an obvious cheat: if position 2 could attend to position 3 of the input, it would see “Katze” and simply copy it. The model would ace training and be useless at generation, when the future does not exist yet. The mask removes the cheat. 🙈"),
+            quote("§3.1 Encoder and Decoder Stacks", "We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions. This masking, combined with fact that the output embeddings are offset by one position, ensures that the predictions for position i can depend only on the known outputs at positions less than i."),
+        ),
+        section(
+            "causal", "🚧 The causal mask", "Minus infinity above the diagonal",
+            p(r"Mechanically, the mask is applied to the scores, **before** the softmax: every forbidden (query $i$, key $j > i$) score is set to $-\infty$. Softmax turns $e^{-\infty}$ into exactly 0 (Chapter 04), so the future gets zero weight and the remaining weights still sum to 1."),
+            eq(r"\text{scores}_{ij} = \begin{cases} \dfrac{q_i \cdot k_j}{\sqrt{d_k}} & j \le i \\[4pt] -\infty & j > i \end{cases}"),
+            figures(
+                (heatmap(c["causal"], tok, tok, "Causal mask (1 = allowed)", cell=56, digits=0, hi="green"), "The mask: lower triangle allowed."),
+                (heatmap(c["scores_causal"], tok, tok, "Scaled scores after masking", cell=56, digits=2, hi="purple"), "Masked scores: −∞ in the upper triangle."),
+                (heatmap(c["weights_causal"], tok, tok, "Weights after softmax", cell=56, digits=3, hi="teal"), "Weights: zeros above the diagonal; each row still sums to 1."),
+            ),
+            p("Our running example extended with a fourth token, “down”. Look at row 1: “the” can only see itself, so its weight on itself is exactly 1. Compare with the unmasked weights, where “the” mostly looked at “cat”: the mask changes the result, as it should."),
+            quote("§3.2.3", "We implement this inside of scaled dot-product attention by masking out (setting to −∞) all values in the input of the softmax which correspond to illegal connections."),
+            code_pair("mask.rs", "causal", "attention.py", "masks"),
+            code_rust("mask.rs", "apply_mask"),
+            callout("🧪 Tested, not trusted", "The Rust test suite changes the last target token and checks that the logits at all earlier positions stay bit-identical, while the last one changes. If the mask were wrong, the future would leak backwards and that test would fail."),
+        ),
+        section(
+            "padding", "📦 The padding mask", "Batches are rectangles; sentences are not",
+            p(
+                "Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with `<pad>` tokens (you can see `<pad>` in the paper's appendix plots, Figures 3 to 5). Padding must not influence real tokens, so a **padding mask** hides the pad positions as keys. Below, the fourth token is treated as padding:",
+            ),
+            figures(
+                (heatmap(c["padding"], tok, tok, "Padding mask", cell=56, digits=0, hi="green"), "Key 4 is padding: hidden from every query."),
+                (heatmap(c["weights_padding"], tok, tok, "Weights with padding mask", cell=56, digits=3, hi="teal"), "No weight ever lands on the padded column."),
+                (heatmap(c["weights_both"], tok, tok, "Causal and padding together", cell=56, digits=3, hi="coral"), "Decoder self-attention in a batch uses both."),
+            ),
+            p("The paper does not spell the padding mask out, but its implementation (tensor2tensor) uses one, and so does every library: PyTorch calls it `key_padding_mask`. Rows belonging to padded queries produce outputs that are simply ignored by the loss."),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Mask patterns and the models that use them",
+            menu([
+                ("Bidirectional (no mask)", "Every token sees every token.", "This paper's encoder; BERT.", True),
+                ("Causal", "Each token sees only itself and the past.", "This paper's decoder; GPT; every chat LLM.", True),
+                ("Padding", "Hide `<pad>` keys.", "Every batched implementation, this one included.", True),
+                ("Prefix-LM", "Bidirectional over a prompt prefix, causal after it.", "UniLM, T5 variants, PaLM-style experiments.", "came later"),
+                ("Sliding window", "Each token sees only the last w tokens.", "Longformer, Mistral 7B.", "close to §4's “restricted” attention"),
+                ("Block-sparse / dilated", "Fixed sparse patterns to cut the n² cost.", "Sparse Transformer (2019), BigBird.", "came later"),
+            ], note="The paper uses three mask types: none in the encoder, causal and padding in the decoder, padding in cross-attention."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Masks",
+            quiz(
+                ("Why is the mask applied before the softmax rather than to the weights after it?", "Setting scores to −∞ before softmax gives exactly zero weight and the remaining weights automatically renormalise to sum to 1. Zeroing after softmax would leave rows that no longer sum to 1."),
+                ("What would happen if you trained the decoder without the causal mask?", "Each position could see the next target token in its input and copy it. Training loss would look great, but at generation time (no future available) the model would fail."),
+                ("What is the shape of the score grid in encoder-decoder attention for a 7-token source and a 5-token target prefix?", "5 × 7: one row per target query, one column per source key."),
+                ("Does the encoder use a causal mask?", "No. The whole source sentence is known in advance, so every source token may look at every other one (only padding is masked)."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "10-masks-three-uses",
+        paint="no peeking at the future",
+        lede="The same attention function does three different jobs in the Transformer. One of them needs a blindfold: during training the decoder sees the whole answer, and a mask of minus infinities stops it from cheating. 🙈",
+        learn=[
+            "name the three uses of attention and where their Q, K, V come from",
+            "explain teacher forcing and why it requires a causal mask",
+            "apply causal and padding masks to a score grid by hand",
+        ],
+        sections=sections,
+        joke="The causal mask: because spoilers ruin both movies and language models. 🍿",
+    )

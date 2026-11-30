@@ -59,7 +59,7 @@ def build(N) -> dict:
         section(
             "stable", "🧯 The overflow trap", "Why every library subtracts the maximum first",
             p(
-                f"Feed softmax the logits ({', '.join(f'{v:g}' for v in c['big'])}) and compute it straight from the formula: $e^{{1000}}$ overflows `f64` to infinity, and infinity divided by infinity is `NaN`. The naive result is ({', '.join(str(v) for v in c['naive_big'])}). 💥 Subtract the largest logit first (allowed, by the shift property) and the biggest exponent becomes $e^0 = 1$: the stable result is {', '.join(f'{v:.4f}' for v in c['stable_big'])}, which is the same as softmax(0, 1, 2). Every library does this internally.",
+                f"Feed softmax the logits ({', '.join(f'{v:g}' for v in c['big'])}) and compute it straight from the formula: $e^{{1000}}$ overflows `f64` to infinity, and infinity divided by infinity is `NaN`. The naive result is ({', '.join('NaN' if math.isnan(v) else f'{v:g}' for v in c['naive_big'])}). 💥 Subtract the largest logit first (allowed, by the shift property) and the biggest exponent becomes $e^0 = 1$: the stable result is {', '.join(f'{v:.4f}' for v in c['stable_big'])}, which is the same as softmax(0, 1, 2). Every library does this internally.",
             ),
             code_pair("softmax.rs", "softmax", "basics.py", "softmax"),
         ),

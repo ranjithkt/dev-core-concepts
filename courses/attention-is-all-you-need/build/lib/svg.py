@@ -190,7 +190,10 @@ def heatmap(values, row_labels=None, col_labels=None, title="", cell=44, digits=
                 else:
                     fill = seq_color(0.0 if hi_v == lo else (v - lo) / (hi_v - lo), hi)
                 label = fmt(v, digits)
-            s.rect(left + j * cell + 1, top + i * ch + 1, cell - 2, ch - 2, fill, "white", r=4, sw=1)
+            if ch < 16:
+                s.rect(left + j * cell, top + i * ch, cell, ch, fill, fill, r=0, sw=0.4)
+            else:
+                s.rect(left + j * cell + 1, top + i * ch + 1, cell - 2, ch - 2, fill, "white", r=4, sw=1)
             if show_values:
                 s.text(left + j * cell + cell / 2, top + i * ch + ch / 2, label, min(12, cell * 0.28), text_on(fill), weight=600, mono=True)
     return s.render()
@@ -271,6 +274,9 @@ def line_chart(series, title="", w=760, h=360, x_label="", y_label="", x_log=Fal
     if legend and any(ser.get("label") for ser in series):
         lx = ml + pw - 12 if "right" in legend else ml + 14
         ly = mt + 14 if "top" in legend else mt + ph - 14 - 18 * (len(series) - 1)
+        bw = max(len(ser.get("label", "")) for ser in series) * 6.6 + 40
+        bx = lx - bw + 4 if "right" in legend else lx - 6
+        s.rect(bx, ly - 12, bw, 18 * len(series) + 6, "white", "line", 6, 1, opacity=0.92)
         for k, ser in enumerate(series):
             if not ser.get("label"):
                 continue

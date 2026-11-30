@@ -16,7 +16,9 @@
 - [x] Builder written: build/build.py (renders via kit, then scans em dash, navy hex/rgb, broken local links), build/lib/{core,course,svg,highlight,snippets}.py, build/course.css. Page modules live in build/pages/<index|chNN|paper_map|notation|glossary>.py with build(N) -> kit spec
 - [x] pages/index.py + pages/ch00.py rendered; headless-Edge screenshot checked (diagrams, MathML eq, tables OK); fixed literal *asterisks*, flag emoji, cramped rotated label; build now scans for both
 - [x] Write pages ch01..ch06 (M1 content), build (all clean except forward links), screenshots of ch01/ch02 checked (fixed char-row overflow); course README + root README row added
-- [ ] Commit + push M1 (course folder minus ignored, root README, .stateful-work; NOT .obsidian/)
+- [x] Commit + push M1: 2333a72 on main (82 files; .obsidian/ left untracked)
+- [x] M2 pages ch07..ch13 written + built clean (build.py converts "NaN"/"Infinity" strings back to floats; lib/paper.py holds Tables 2-4 transcribed once)
+- [ ] Screenshot ch13 Figure 1 + ch12 heat map, fix layout, then commit + push M2
 - [ ] Polish later: say "NIPS 2017 (now NeurIPS)" in index stats + ch06 timeline
 - [ ] Rust crate attention_course (no deps, rust-engineering skill): Matrix type with shape-checked ops, stable softmax, masks, scaled dot-product, multi-head, sinusoidal PE, FFN, LayerNorm, dropout-free forward pass of a tiny encoder-decoder, LR schedule, param counter (65M/213M), label smoothing, greedy + beam search over a toy table; ANCHOR regions for page snippets; tests pin every page number; bin numbers writes raw/numbers.json
 - [ ] Python mirror (PyTorch): same functions, ANCHOR regions; check_against_rust.py asserts agreement with raw/numbers.json (and with torch built-ins such as F.scaled_dot_product_attention, nn.MultiheadAttention)

@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 08 · Scaled dot-product attention</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 08: Scaled dot-product attention. Equation 1 and the √d_k mystery, solved with footnote 4.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">⚖️</span> Part II · The Transformer, piece by piece · Chapter 08</div><h1>Scaled dot-product attention <span class=paint>and the √d_k mystery</span></h1><p class="lede">Equation 1 is Chapter 07 plus one division. That division has a footnote, and the footnote is a neat bit of probability: dot products grow like √d_k, big scores freeze softmax, frozen softmax stops learning. We will prove it on paper and then by experiment. ⚖️</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.2.1, footnote 4</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="39% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="102.9 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">39%</text></svg><span>Stop 9 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• read equation 1 symbol by symbol with shapes</p><p>• derive footnote 4's variance result and check it numerically</p><p>• explain softmax saturation and why scaling fixes it</p><p><a href="07-qkv.html">⬅️ 07</a> · <a href="../index.html">🏠 Home</a> · <a href="09-multi-head.html">09 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#equation">Every symbol, named</a><a href="#running">Same numbers as Chapter 07, plus one division</a><a href="#footnote4">Why dot products grow with the dimension</a><a href="#saturation">Softmax saturates and gradients vanish</a><a href="#additive">Why the paper did not just use Bahdanau's attention</a><a href="#matrix">Why this is fast, and what it costs</a><a href="#menu">Ways to keep attention scores well-behaved</a><a href="#quiz">Scaled dot-product attention</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="equation" aria-labelledby="equation-h"><p class=section-kicker><span aria-hidden="true">⚖️</span> Equation 1</p><h2 id="equation-h">Every symbol, named</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>Attention</mtext><mo stretchy="false">&#x00028;</mo><mi>Q</mi><mo>&#x0002C;</mo><mi>K</mi><mo>&#x0002C;</mo><mi>V</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mtext>softmax</mtext><mspace width="negativethinmathspace" /><mrow><mo stretchy="true" fence="true" form="prefix">&#x00028;</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mrow><mi>T</mi></mrow></msup></mrow><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></mfrac><mo stretchy="true" fence="true" form="postfix">&#x00029;</mo></mrow><mi>V</mi></mrow></math><span class="eq-tag">(1)</span></div><div class="table-wrap"><table class="grid"><thead><tr><th>Symbol</th><th>Shape</th><th>Meaning</th><th>Seen in</th></tr></thead><tbody><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>q</mi></msub><mo>&#x000D7;</mo><msub><mi>d</mi><mi>k</mi></msub></mrow></math></td><td>queries, one row per position asking</td><td>Ch 07</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>K</mi></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>k</mi></msub><mo>&#x000D7;</mo><msub><mi>d</mi><mi>k</mi></msub></mrow></math></td><td>keys, one row per position being asked</td><td>Ch 07</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>V</mi></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>k</mi></msub><mo>&#x000D7;</mo><msub><mi>d</mi><mi>v</mi></msub></mrow></math></td><td>values, what each position hands over</td><td>Ch 07</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>q</mi></msub><mo>&#x000D7;</mo><msub><mi>n</mi><mi>k</mi></msub></mrow></math></td><td>every query dotted with every key</td><td>Ch 02, 07</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math></td><td>a number (64 in the paper)</td><td>the width of queries and keys</td><td>§3.2.2</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math></td><td>a number (8 in the paper)</td><td>the scaling factor: the subject of this chapter</td><td>footnote 4</td></tr><tr><td>softmax</td><td>applied per row</td><td>scores to weights that sum to 1</td><td>Ch 04</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mo>&#x02026;</mo><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><mi>V</mi></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>q</mi></msub><mo>&#x000D7;</mo><msub><mi>d</mi><mi>v</mi></msub></mrow></math></td><td>weighted sum of values</td><td>Ch 07</td></tr></tbody></table></div><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" role="img" aria-label="Scaled dot-product attention, as drawn in Figure 2 (left) of the paper, laid on its side" style="max-width:1000px"><title>Scaled dot-product attention, as drawn in Figure 2 (left) of the paper, laid on its side</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><rect x="20.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="90.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">Q, K</text><text x="90.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">inputs</text><rect x="185.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="255.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">MatMul</text><text x="255.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">Q Kᵀ</text><line x1="160.0" y1="92.0" x2="183.0" y2="92.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="350.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="420.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">Scale</text><text x="420.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">÷ √d_k</text><line x1="325.0" y1="92.0" x2="348.0" y2="92.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="515.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#f1efea" stroke="#ded8ce" stroke-width="1.8"/><text x="585.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">Mask</text><text x="585.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">optional</text><line x1="490.0" y1="92.0" x2="513.0" y2="92.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="680.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="750.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">SoftMax</text><text x="750.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">per row</text><line x1="655.0" y1="92.0" x2="678.0" y2="92.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="845.0" y="60.0" width="140.0" height="64.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="915.0" y="90.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">MatMul</text><text x="915.0" y="108.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">× V</text><line x1="820.0" y1="92.0" x2="843.0" y2="92.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="840.0" y="154.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#006f69" text-anchor="middle">V joins here ⤴</text><text x="500.0" y="184.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">output: n × d_v, one blended value vector per query</text></svg><figcaption>The paper's Figure 2 (left) as a pipeline. The mask step is optional and only used in the decoder (Chapter 10).</figcaption></figure><blockquote class="paper-quote"><p>“We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values.”</p><span class="src">📄 The paper, §3.2.1 Scaled Dot-Product Attention</span></blockquote></section><section id="running" aria-labelledby="running-h"><p class=section-kicker><span aria-hidden="true">🔢</span> The running example, scaled</p><h2 id="running-h">Same numbers as Chapter 07, plus one division</h2><p>Here <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>&#x0003D;</mo><mn>2</mn></mrow></math>, so every raw score is divided by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><mn>2</mn></mrow></msqrt><mo>&#x02248;</mo><mn>1.414</mn></mrow></math> before the softmax. Watch the weights get a little less extreme:</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 226" role="img" aria-label="Q Kᵀ" style="max-width:240px"><title>Q Kᵀ</title><defs></defs><text x="78.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="138.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="198.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="38.0" y="68.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="109.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="169.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">4</text><text x="38.0" y="128.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="109.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="169.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><text x="38.0" y="188.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">4</text><rect x="109.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="169.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">8</text></svg><figcaption>Raw scores</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 226" role="img" aria-label="Q Kᵀ / √2" style="max-width:240px"><title>Q Kᵀ / √2</title><defs></defs><text x="78.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="138.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="198.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="38.0" y="68.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="109.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.243</text><rect x="169.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2.828</text><text x="38.0" y="128.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.243</text><rect x="109.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="169.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.243</text><text x="38.0" y="188.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2.828</text><rect x="109.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.243</text><rect x="169.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">5.657</text></svg><figcaption>Scaled by 1/√d_k</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 226" role="img" aria-label="softmax" style="max-width:240px"><title>softmax</title><defs></defs><text x="78.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="138.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="198.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="38.0" y="68.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#fef9ef" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.011</text><rect x="109.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.795</text><rect x="169.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#c3d9d0" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.193</text><text x="38.0" y="128.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#61a49c" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="109.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text><rect x="169.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#61a49c" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><text x="38.0" y="188.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#f3f3e9" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.045</text><rect x="109.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#c5dad1" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.187</text><rect x="169.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#09746e" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.768</text></svg><figcaption>Weights (rows sum to 1)</figcaption></figure></div><div class="table-wrap"><table class="grid"><thead><tr><th>Query</th><th>Unscaled weights (Ch 07)</th><th>Scaled weights (equation 1)</th></tr></thead><tbody><tr><td>the</td><td>0.002 · 0.879 · 0.119</td><td>0.011 · 0.795 · 0.193</td></tr><tr><td>cat</td><td>0.499 · 0.001 · 0.499</td><td>0.496 · 0.007 · 0.496</td></tr><tr><td>sat</td><td>0.016 · 0.117 · 0.867</td><td>0.045 · 0.187 · 0.768</td></tr></tbody></table></div><p class="section-intro">Same ranking, softer distribution. With d_k = 2 the difference is mild; with d_k = 64 it is dramatic, as the experiment below shows.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 256" role="img" aria-label="Attention(Q, K, V)" style="max-width:200px"><title>Attention(Q, K, V)</title><defs></defs><text x="83.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">out1</text><text x="153.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">out2</text><text x="38.0" y="73.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="68.0" height="68.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="83.0" y="73.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.410</text><rect x="119.0" y="35.0" width="68.0" height="68.0" rx="4" fill="#21817a" stroke="#ffffff" stroke-width="1"/><text x="153.0" y="73.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.784</text><text x="38.0" y="143.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="105.0" width="68.0" height="68.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="83.0" y="143.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.986</text><rect x="119.0" y="105.0" width="68.0" height="68.0" rx="4" fill="#eff1e7" stroke="#ffffff" stroke-width="1"/><text x="153.0" y="143.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.511</text><text x="38.0" y="213.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="175.0" width="68.0" height="68.0" rx="4" fill="#3a8f88" stroke="#ffffff" stroke-width="1"/><text x="83.0" y="213.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.627</text><rect x="119.0" y="175.0" width="68.0" height="68.0" rx="4" fill="#89b9b1" stroke="#ffffff" stroke-width="1"/><text x="153.0" y="213.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.141</text></svg><figcaption>The final output of equation 1 for “the cat sat”.</figcaption></figure><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/attention.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// `Attention(Q, K, V) = softmax(Q Kᵀ / sqrt(d_k)) V`  (paper, equation 1)</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// Shapes (one row per token):</span>
+<span class="tk-com">/// * `q`: n_q x d_k   (what each position is looking for)</span>
+<span class="tk-com">/// * `k`: n_k x d_k   (what each position offers, used for matching)</span>
+<span class="tk-com">/// * `v`: n_k x d_v   (what each position hands over when matched)</span>
+<span class="tk-com">/// * result: n_q x d_v</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">scaled_dot_product_attention</span>(q: &amp;<span class="tk-ty">Matrix</span>, k: &amp;<span class="tk-ty">Matrix</span>, v: &amp;<span class="tk-ty">Matrix</span>, mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Attention</span>&gt; {
+    <span class="tk-kw">let</span> d_k = q.cols();
+    <span class="tk-kw">if</span> k.cols() != d_k {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"attention"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"queries have d_k = {d_k} but keys have {}"</span>, k.cols())));
+    }
+    <span class="tk-kw">if</span> k.rows() != v.rows() {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"attention"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{} keys but {} values"</span>, k.rows(), v.rows())));
+    }
+    <span class="tk-com">// 1. Compatibility: one dot product per (query, key) pair, done as one matmul.</span>
+    <span class="tk-kw">let</span> raw = q.matmul(&amp;k.transpose())?;
+    <span class="tk-com">// 2. Scale by 1/sqrt(d_k) so the scores do not grow with the dimension.</span>
+    <span class="tk-kw">let</span> scaled = raw.scale(<span class="tk-num">1.0</span> / (d_k <span class="tk-kw">as</span> f64).sqrt());
+    <span class="tk-com">// 3. Optional mask: forbidden pairs become -inf, i.e. probability 0 after softmax.</span>
+    <span class="tk-kw">let</span> scores = <span class="tk-kw">match</span> mask {
+        <span class="tk-ty">Some</span>(m) =&gt; m.apply(&amp;scaled)?,
+        <span class="tk-ty">None</span> =&gt; scaled,
+    };
+    <span class="tk-com">// 4. Softmax per row: each query's weights are positive and sum to 1.</span>
+    <span class="tk-kw">let</span> weights = softmax_rows(&amp;scores);
+    <span class="tk-com">// 5. Weighted sum of the values.</span>
+    <span class="tk-kw">let</span> output = weights.matmul(v)?;
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Attention</span> { scores, weights, output })
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/attention.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">attention</span>(q, k, v, mask=<span class="tk-kw">None</span>):
+    <span class="tk-str">"""softmax(Q K^T / sqrt(d_k)) V  (paper, equation 1). mask: True = allowed."""</span>
+    d_k = q.shape[-<span class="tk-num">1</span>]
+    scores = q @ k.transpose(-<span class="tk-num">2</span>, -<span class="tk-num">1</span>) / math.sqrt(d_k)
+    <span class="tk-kw">if</span> mask <span class="tk-kw">is</span> <span class="tk-kw">not</span> <span class="tk-kw">None</span>:
+        scores = scores.masked_fill(~mask, float(<span class="tk-str">"-inf"</span>))
+    weights = torch.softmax(scores, dim=-<span class="tk-num">1</span>)
+    <span class="tk-kw">return</span> weights @ v, weights
+
+
+<span class="tk-com"># The built-in (fused, memory-efficient kernels on GPU) computes the same output:</span>
+<span class="tk-com"># F.scaled_dot_product_attention(q, k, v, attn_mask=mask)  or  is_causal=True</span></code></pre></figure></div><p class="section-intro">The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in <code>F.scaled_dot_product_attention</code> returns only the output, and on a GPU it dispatches to fused kernels such as FlashAttention (Chapter 21). The cross-check confirms all three agree.</p></section><section id="footnote4" aria-labelledby="footnote4-h"><p class=section-kicker><span aria-hidden="true">🔍</span> Footnote 4</p><h2 id="footnote4-h">Why dot products grow with the dimension</h2><p>The paper justifies the scaling in one footnote. Let us unpack it slowly, because it is the only piece of probability in the whole architecture.</p><blockquote class="paper-quote"><p>“To illustrate why the dot products get large, assume that the components of q and k are independent random variables with mean 0 and variance 1. Then their dot product, q · k = Σ qi ki, has mean 0 and variance dk.”</p><span class="src">📄 The paper, Footnote 4</span></blockquote><ul class="bullets"><li><strong>Mean.</strong> Each term <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mi>i</mi></msub><msub><mi>k</mi><mi>i</mi></msub></mrow></math> has mean <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>E</mi><mo stretchy="false">[</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">]</mo><mspace width="0.167em" /><mi>E</mi><mo stretchy="false">[</mo><msub><mi>k</mi><mi>i</mi></msub><mo stretchy="false">]</mo><mo>&#x0003D;</mo><mn>0</mn><mo>&#x000D7;</mo><mn>0</mn><mo>&#x0003D;</mo><mn>0</mn></mrow></math> (independence lets us multiply means). A sum of zero-mean terms has mean 0.</li><li><strong>Variance of one term.</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mtext>Var</mtext><mo stretchy="false">&#x00028;</mo><msub><mi>q</mi><mi>i</mi></msub><msub><mi>k</mi><mi>i</mi></msub><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>E</mi><mo stretchy="false">[</mo><msubsup><mi>q</mi><mi>i</mi><mn>2</mn></msubsup><msubsup><mi>k</mi><mi>i</mi><mn>2</mn></msubsup><mo stretchy="false">]</mo><mo>&#x02212;</mo><mo stretchy="false">&#x00028;</mo><mi>E</mi><mo stretchy="false">[</mo><msub><mi>q</mi><mi>i</mi></msub><msub><mi>k</mi><mi>i</mi></msub><mo stretchy="false">]</mo><msup><mo stretchy="false">&#x00029;</mo><mn>2</mn></msup><mo>&#x0003D;</mo><mi>E</mi><mo stretchy="false">[</mo><msubsup><mi>q</mi><mi>i</mi><mn>2</mn></msubsup><mo stretchy="false">]</mo><mspace width="0.167em" /><mi>E</mi><mo stretchy="false">[</mo><msubsup><mi>k</mi><mi>i</mi><mn>2</mn></msubsup><mo stretchy="false">]</mo><mo>&#x02212;</mo><mn>0</mn><mo>&#x0003D;</mo><mn>1</mn><mo>&#x000D7;</mo><mn>1</mn><mo>&#x0003D;</mo><mn>1</mn></mrow></math>.</li><li><strong>Variance of the sum.</strong> Independent terms: variances add. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> terms of variance 1 give variance <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>, so the typical size (standard deviation) of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>q</mi><mo>&#x000B7;</mo><mi>k</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math>.</li><li><strong>The fix.</strong> Dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math> divides the variance by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>, back to 1, whatever the dimension. With <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>&#x0003D;</mo><mn>64</mn></mrow></math> the paper divides by 8.</li></ul><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mo>Var</mo><mo stretchy="false">&#x00028;</mo><mi>q</mi><mo>&#x000B7;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><munderover><mo>&#x02211;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></munderover><mo>Var</mo><mo stretchy="false">&#x00028;</mo><msub><mi>q</mi><mi>i</mi></msub><msub><mi>k</mi><mi>i</mi></msub><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><msub><mi>d</mi><mi>k</mi></msub><mspace width="1em" /><mi>&#x027F9;</mi><mspace width="1em" /><mo>Var</mo><mspace width="negativethinmathspace" /><mrow><mo stretchy="true" fence="true" form="prefix">&#x00028;</mo><mfrac><mrow><mi>q</mi><mo>&#x000B7;</mo><mi>k</mi></mrow><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></mfrac><mo stretchy="true" fence="true" form="postfix">&#x00029;</mo></mrow><mo>&#x0003D;</mo><mfrac><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></mfrac><mo>&#x0003D;</mo><mn>1</mn></mrow></math></div><p>Do not trust algebra? Neither does the Rust crate. It draws 20,000 random pairs for each <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> and measures:</p><div class="table-wrap"><table class="grid"><thead><tr><th>d_k</th><th>measured mean of q·k</th><th>measured variance of q·k</th><th>variance after ÷ √d_k</th></tr></thead><tbody><tr><td>1</td><td>-0.013</td><td>0.97</td><td>0.974</td></tr><tr><td>4</td><td>-0.021</td><td>4.00</td><td>1.000</td></tr><tr><td>16</td><td>0.037</td><td>15.65</td><td>0.978</td></tr><tr><td>64</td><td>-0.063</td><td>65.23</td><td>1.019</td></tr><tr><td>256</td><td>0.117</td><td>257.80</td><td>1.007</td></tr><tr><td>512</td><td>0.209</td><td>512.37</td><td>1.001</td></tr><tr><td>1024</td><td>-0.241</td><td>1013.80</td><td>0.990</td></tr></tbody></table></div><p class="section-intro">Variance tracks d_k (theory: exactly d_k); after scaling it sits at about 1 for every dimension.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="Variance of dot products versus dimension" style="max-width:760px"><title>Variance of dot products versus dimension</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="280.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="303.0" x2="736.0" y2="303.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="306.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1</text><line x1="74.0" y1="210.2" x2="736.0" y2="210.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="214.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">10</text><line x1="74.0" y1="117.4" x2="736.0" y2="117.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="121.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">100</text><line x1="74.0" y1="24.6" x2="736.0" y2="24.6" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="28.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1000</text><line x1="74.0" y1="24.0" x2="74.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1</text><line x1="293.9" y1="24.0" x2="293.9" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="293.9" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">10</text><line x1="513.8" y1="24.0" x2="513.8" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="513.8" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">100</text><line x1="733.7" y1="24.0" x2="733.7" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="733.7" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1000</text><path d="M74.0,304.0 L206.4,247.1 L338.8,192.1 L471.2,134.6 L603.6,79.2 L669.8,51.5 L736.0,24.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="304.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="206.4" cy="247.1" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="338.8" cy="192.1" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="134.6" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="603.6" cy="79.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="669.8" cy="51.5" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="24.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M74.0,304.0 L206.4,303.0 L338.8,303.8 L471.2,302.2 L603.6,302.7 L669.8,302.9 L736.0,303.4" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="304.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="206.4" cy="303.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="338.8" cy="303.8" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="302.2" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="603.6" cy="302.7" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="669.8" cy="302.9" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="303.4" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><rect x="82.0" y="26.0" width="139.0" height="42.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="88.0" y1="38.0" x2="106.0" y2="38.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">variance of q·k</text><line x1="88.0" y1="56.0" x2="106.0" y2="56.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="60.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">after ÷ √d_k</text><text x="405.0" y="352.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">d_k (log scale)</text><text x="16.0" y="168.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 164.0)">variance (log scale)</text></svg><figcaption>Unscaled scores spread out like √d_k; scaled scores stay put.</figcaption></figure></section><section id="saturation" aria-labelledby="saturation-h"><p class=section-kicker><span aria-hidden="true">🧊</span> Why big scores are bad</p><h2 id="saturation-h">Softmax saturates and gradients vanish</h2><p>So scores get big. Why care? Because softmax exaggerates gaps (Chapter 04). With large scores, one weight goes to almost exactly 1 and the rest to almost 0: the softmax <strong>saturates</strong>. In that regime, wiggling a score barely changes the output, so the gradient (Chapter 03) is almost zero, and learning stalls.</p><p>For two options with score gap <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>g</mi></mrow></math>, the winner's probability is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>p</mi><mo>&#x0003D;</mo><mn>1</mn><mo>&#x0002F;</mo><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x0002B;</mo><msup><mi>e</mi><mrow><mo>&#x02212;</mo><mi>g</mi></mrow></msup><mo stretchy="false">&#x00029;</mo></mrow></math> and its slope with respect to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>g</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>p</mi><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><mi>p</mi><mo stretchy="false">&#x00029;</mo></mrow></math>. At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>g</mi><mo>&#x0003D;</mo><mn>0</mn></mrow></math> the slope is 0.25, the maximum. At <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>g</mi><mo>&#x0003D;</mo><mn>10</mn></mrow></math> it is about 0.00005.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="Gradient through a two-way softmax" style="max-width:760px"><title>Gradient through a two-way softmax</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="220.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="200.0" x2="736.0" y2="200.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="203.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.05</text><line x1="74.0" y1="156.0" x2="736.0" y2="156.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="159.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.1</text><line x1="74.0" y1="112.0" x2="736.0" y2="112.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="115.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.15</text><line x1="74.0" y1="68.0" x2="736.0" y2="68.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="71.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.2</text><line x1="74.0" y1="24.0" x2="736.0" y2="24.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="27.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.25</text><line x1="74.0" y1="24.0" x2="74.0" y2="244.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="263.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0</text><line x1="239.5" y1="24.0" x2="239.5" y2="244.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="239.5" y="263.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5</text><line x1="405.0" y1="24.0" x2="405.0" y2="244.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="405.0" y="263.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">10</text><line x1="570.5" y1="24.0" x2="570.5" y2="244.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="570.5" y="263.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">15</text><line x1="736.0" y1="24.0" x2="736.0" y2="244.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="263.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">20</text><path d="M74.0,24.0 L90.5,37.2 L107.1,71.0 L123.7,112.8 L140.2,151.6 L156.8,182.3 L173.3,204.2 L189.8,219.0 L206.4,228.5 L223.0,234.4 L239.5,238.1 L256.1,240.4 L272.6,241.8 L289.1,242.7 L305.7,243.2 L322.2,243.5 L338.8,243.7 L355.3,243.8 L371.9,243.9 L388.4,243.9 L405.0,244.0 L421.6,244.0 L438.1,244.0 L454.6,244.0 L471.2,244.0 L487.8,244.0 L504.3,244.0 L520.9,244.0 L537.4,244.0 L554.0,244.0 L570.5,244.0 L587.1,244.0 L603.6,244.0 L620.1,244.0 L636.7,244.0 L653.2,244.0 L669.8,244.0 L686.4,244.0 L702.9,244.0 L719.4,244.0 L736.0,244.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="595.6" y="26.0" width="132.4" height="24.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="702.0" y1="38.0" x2="720.0" y2="38.0" stroke="#6340a7" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">slope p(1 − p)</text><text x="405.0" y="292.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">score gap between the two options</text><text x="16.0" y="138.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 134.0)">gradient</text></svg><figcaption>The gradient collapses as the gap grows. Unscaled dot products at d_k = 64 routinely produce gaps of 10 or more.</figcaption></figure><p>The experiment: one random query against 8 random keys, all with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>&#x0003D;</mo><mn>64</mn></mrow></math> standard-normal entries (exactly footnote 4's assumptions).</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 280" role="img" aria-label="Unscaled" style="max-width:460px"><title>Unscaled</title><defs></defs><line x1="70.0" y1="210.0" x2="440.0" y2="210.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="78.3" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="93.1" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="93.1" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k1</text><rect x="124.6" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="139.4" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="139.4" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k2</text><rect x="170.8" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="185.6" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="185.6" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k3</text><rect x="217.1" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="231.9" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="231.9" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k4</text><rect x="263.3" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="278.1" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="278.1" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k5</text><rect x="309.6" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="324.4" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="324.4" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k6</text><rect x="355.8" y="45.7" width="29.6" height="164.3" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="370.6" y="39.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">1.00</text><text x="370.6" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k7</text><rect x="402.1" y="210.0" width="29.6" height="0.0" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="416.9" y="204.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.00</text><text x="416.9" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k8</text><text x="16.0" y="122.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 118.0)">weight</text></svg><figcaption>Without scaling: max weight 0.9999, entropy 0.001, largest gradient entry 0.0001. Saturated. 🥶</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 280" role="img" aria-label="Scaled by 1/8" style="max-width:460px"><title>Scaled by 1/8</title><defs></defs><line x1="70.0" y1="210.0" x2="440.0" y2="210.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="78.3" y="196.9" width="29.6" height="13.1" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="93.1" y="191.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.04</text><text x="93.1" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k1</text><rect x="124.6" y="190.5" width="29.6" height="19.5" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="139.4" y="184.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.06</text><text x="139.4" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k2</text><rect x="170.8" y="197.3" width="29.6" height="12.7" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="185.6" y="191.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.04</text><text x="185.6" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k3</text><rect x="217.1" y="188.1" width="29.6" height="21.9" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="231.9" y="182.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.07</text><text x="231.9" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k4</text><rect x="263.3" y="201.9" width="29.6" height="8.1" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="278.1" y="196.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.02</text><text x="278.1" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k5</text><rect x="309.6" y="162.1" width="29.6" height="47.9" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="324.4" y="156.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.15</text><text x="324.4" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k6</text><rect x="355.8" y="45.7" width="29.6" height="164.3" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="370.6" y="39.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.50</text><text x="370.6" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k7</text><rect x="402.1" y="171.6" width="29.6" height="38.4" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="416.9" y="165.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.12</text><text x="416.9" y="232.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">k8</text><text x="16.0" y="122.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 118.0)">weight</text></svg><figcaption>With ÷ √64: max weight 0.504, entropy 1.576, largest gradient entry 0.25. Alive and learning. 🌱</figcaption></figure></div><blockquote class="paper-quote"><p>“We suspect that for large values of dk, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients. To counteract this effect, we scale the dot products by 1/√dk.”</p><span class="src">📄 The paper, §3.2.1</span></blockquote><div class="callout"><strong>🌡️ It is a temperature</strong> <p>Dividing scores by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math> is softmax with temperature <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi><mo>&#x0003D;</mo><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math> (Chapter 04). The paper picks the temperature that keeps scores at unit scale at initialisation. Training can still learn sharp attention when it is useful (Chapter 18's plots show some very sharp heads); it just does not start out frozen.</p></div></section><section id="additive" aria-labelledby="additive-h"><p class=section-kicker><span aria-hidden="true">🥊</span> Dot versus additive</p><h2 id="additive-h">Why the paper did not just use Bahdanau's attention</h2><blockquote class="paper-quote"><p>“While for small values of dk the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling for larger values of dk [3].”</p><span class="src">📄 The paper, §3.2.1</span></blockquote><p>Reference [3] (Britz et al. 2017) had found that unscaled dot-product attention fell behind additive attention at large dimensions. The paper's explanation is the saturation story above, and its fix keeps the speed of dot products (one matmul, Chapter 06) while removing the weakness. Table 3 rows (B) later show that shrinking <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math> hurts quality, which the authors read as “determining compatibility is not easy”.</p></section><section id="matrix" aria-labelledby="matrix-h"><p class=section-kicker><span aria-hidden="true">🧮</span> All queries at once</p><h2 id="matrix-h">Why this is fast, and what it costs</h2><p>For a sentence of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math> tokens, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>n</mi></mrow></math>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>n</mi><mn>2</mn></msup></mrow></math> dot products of length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>, so about <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>n</mi><mn>2</mn></msup><msub><mi>d</mi><mi>k</mi></msub></mrow></math> multiply-adds, and the same again for weights <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x000D7;</mo><mi>V</mi></mrow></math>. All of them are independent, so a GPU computes them in parallel. That <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>n</mi><mn>2</mn></msup></mrow></math> is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to keep attention scores well-behaved</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>No scaling</strong></td><td>Plain dot product.</td><td>Luong et al. 2015.</td><td>rejected: saturates at large d_k</td></tr><tr><td><strong>÷ √d_k</strong></td><td>Divide by the expected size of a random dot product.</td><td>This paper; nearly every Transformer since.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>÷ d_k</strong></td><td>Stronger scaling, motivated by how training dynamics change with width.</td><td>μP (maximal update parametrisation, 2021 onward).</td><td>came later</td></tr><tr><td><strong>Learned temperature</strong></td><td>Let the model learn the divisor.</td><td>Some vision and retrieval models.</td><td>came later</td></tr><tr><td><strong>QK-norm</strong></td><td>Normalise q and k (LayerNorm or RMSNorm) before the dot product.</td><td>Some large 2023+ models, for training stability.</td><td>came later</td></tr><tr><td><strong>Cosine attention</strong></td><td>Use cosine similarity times a learned scale.</td><td>Swin Transformer v2 (2021).</td><td>came later</td></tr></tbody></table></div><p class="section-intro">The 2017 choice is the simplest that works, and it is still the default.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Scaled dot-product attention</h2><details class="more"><summary>❓ If d_k = 256 and q, k have independent unit-variance entries, what is the standard deviation of q · k?</summary><div class="det"><p>√256 = 16. After dividing by √d_k it becomes 1.</p></div></details><details class="more"><summary>❓ Why does a saturated softmax stop learning?</summary><div class="det"><p>When one weight is ≈ 1 and the rest ≈ 0, small changes to the scores barely change the weights, so the gradients flowing back through softmax are nearly zero.</p></div></details><details class="more"><summary>❓ What does dividing by √d_k correspond to, in Chapter 04's terms?</summary><div class="det"><p>Softmax with temperature √d_k: a flatter starting distribution.</p></div></details><details class="more"><summary>❓ The paper's d_k is 64. What exactly does it divide the scores by?</summary><div class="det"><p>√64 = 8.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="07-qkv.html"><small>⬅️ Previous · Chapter 07</small><strong>🔍 Attention as a soft dictionary lookup</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="09-multi-head.html"><small>Next · Chapter 09 ➡️</small><strong>🐙 Multi-head attention</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Dividing by √d_k: the paper's way of telling the dot products to calm down. 🧘</div></footer>
+</body>
+</html>

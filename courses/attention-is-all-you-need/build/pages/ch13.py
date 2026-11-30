@@ -1,0 +1,177 @@
+"""Chapter 13: Figure 1 assembled, a full forward pass with shapes, and the parameter count."""
+
+import re
+
+from lib import course, paper
+from lib.core import bullets, callout, code_pair, code_rust, eq, figure, figures, menu, p, quiz, quote, section, table
+from lib.svg import Svg, bar_chart, heatmap
+
+
+def figure1() -> str:
+    s = Svg(1000, 760, "The Transformer architecture, redrawn after Figure 1 of the paper")
+    # encoder
+    s.rect(70, 230, 330, 330, "purple_soft", "purple", 18, 2)
+    s.text(50, 395, "N ×", 22, "purple", anchor="end", weight=800)
+    s.box(100, 470, 270, 52, "Multi-Head Attention", "white", "purple", 15)
+    s.box(100, 420, 270, 34, "Add & Norm", "yellow_soft", "yellow", 13)
+    s.box(100, 320, 270, 52, "Feed Forward", "white", "purple", 15)
+    s.box(100, 270, 270, 34, "Add & Norm", "yellow_soft", "yellow", 13)
+    s.arrow(235, 470, 235, 456, "ink")
+    s.arrow(235, 420, 235, 374, "ink")
+    s.arrow(235, 320, 235, 306, "ink")
+    s.path("M235,575 C80,575 80,437 98,437", "teal", sw=2, arrow=True)
+    s.path("M235,405 C80,405 80,287 98,287", "teal", sw=2, arrow=True)
+    s.text(235, 548, "Q = K = V = x", 11, "muted")
+    s.arrow(235, 640, 235, 562, "ink")
+    s.circle(235, 600, 14, "white", "ink")
+    s.text(235, 600, "+", 18, "ink", weight=800)
+    s.box(130, 660, 210, 40, "Input Embedding", "orange_soft", "orange", 14)
+    s.text(385, 600, "〜 Positional Encoding", 13, "orange", anchor="start", weight=700)
+    s.text(235, 730, "Inputs (source tokens)", 13, "ink", weight=800)
+    s.arrow(235, 715, 235, 702, "ink")
+    # decoder
+    s.rect(560, 130, 330, 430, "teal_soft", "teal", 18, 2)
+    s.text(910, 345, "× N", 22, "teal", anchor="start", weight=800)
+    s.box(590, 480, 270, 52, "Masked Multi-Head Attention", "white", "teal", 14)
+    s.box(590, 435, 270, 32, "Add & Norm", "yellow_soft", "yellow", 13)
+    s.box(590, 340, 270, 52, "Multi-Head Attention", "white", "teal", 14, sub="Q from below · K, V from encoder")
+    s.box(590, 295, 270, 32, "Add & Norm", "yellow_soft", "yellow", 13)
+    s.box(590, 210, 270, 52, "Feed Forward", "white", "teal", 15)
+    s.box(590, 165, 270, 32, "Add & Norm", "yellow_soft", "yellow", 13)
+    s.arrow(725, 480, 725, 469, "ink")
+    s.arrow(725, 435, 725, 394, "ink")
+    s.arrow(725, 295, 725, 264, "ink")
+    s.arrow(725, 210, 725, 199, "ink")
+    s.path("M400,265 C480,265 480,366 588,366", "purple", sw=3, arrow=True)
+    s.text(470, 250, "encoder output", 12, "purple", weight=800)
+    s.text(470, 266, "(memory)", 12, "purple", weight=800)
+    s.arrow(725, 640, 725, 562, "ink")
+    s.circle(725, 600, 14, "white", "ink")
+    s.text(725, 600, "+", 18, "ink", weight=800)
+    s.box(620, 660, 210, 40, "Output Embedding", "orange_soft", "orange", 14)
+    s.text(890, 625, "〜 Positional", 13, "orange", anchor="start", weight=700)
+    s.text(890, 642, "Encoding", 13, "orange", anchor="start", weight=700)
+    s.text(725, 730, "Outputs (shifted right)", 13, "ink", weight=800)
+    s.arrow(725, 715, 725, 702, "ink")
+    s.arrow(725, 165, 725, 120, "ink")
+    s.box(640, 82, 170, 36, "Linear", "coral_soft", "coral", 14, sub=None)
+    s.arrow(725, 82, 725, 64, "ink")
+    s.box(640, 26, 170, 36, "Softmax", "coral_soft", "coral", 14)
+    s.text(870, 44, "Output probabilities", 13, "coral", anchor="start", weight=800)
+    s.text(470, 700, "🔗 the same embedding", 11, "muted")
+    s.text(470, 714, "matrix, used 3 times", 11, "muted")
+    return s.render()
+
+
+def build(N) -> dict:
+    c = N["ch13"]
+    cfg = c["config"]
+    base, big = c["base"], c["big"]
+    log = (course.COURSE / "raw" / "check_against_rust.txt").read_text(encoding="utf-8")
+    m = re.search(r"ch13 logits: torch\.nn\.Transformer layers vs Rust\s+max diff (\S+)", log)
+    torch_diff = m.group(1) if m else "see raw/check_against_rust.txt"
+    t3 = c["table3"]
+    sections = [
+        section(
+            "figure1", "🏗️ Figure 1, assembled", "Every box is a chapter you have already read",
+            figure(figure1(), "Redrawn after the paper's Figure 1. Left: the encoder layer, repeated N = 6 times. Right: the decoder layer, repeated N = 6 times. Teal curves are residual connections (only drawn on the encoder side to keep it readable)."),
+            table(
+                ["Box", "What it does", "Chapter"],
+                [
+                    ["Input / Output Embedding", "token ids → 512-vectors, × √512; one shared matrix", "[05](05-embeddings.html)"],
+                    ["Positional Encoding (+)", "add the sine/cosine position fingerprint", "[12](12-positional-encoding.html)"],
+                    ["Multi-Head Attention (encoder)", "every source token gathers context from every other", "[07](07-qkv.html), [08](08-scaled-dot-product.html), [09](09-multi-head.html)"],
+                    ["Masked Multi-Head Attention", "target tokens gather context from earlier target tokens", "[10](10-masks-three-uses.html)"],
+                    ["Multi-Head Attention (decoder, middle)", "cross-attention: target queries, source keys and values", "[10](10-masks-three-uses.html)"],
+                    ["Feed Forward", "per-token two-layer network, 512 → 2048 → 512", "[11](11-ffn-residual-norm.html)"],
+                    ["Add & Norm", "LayerNorm(x + Sublayer(x))", "[11](11-ffn-residual-norm.html)"],
+                    ["Linear + Softmax", "h Eᵀ, then probabilities over the vocabulary", "[04](04-softmax-loss.html), [05](05-embeddings.html)"],
+                    ["“Outputs (shifted right)”", "teacher forcing during training; generated prefix at inference", "[10](10-masks-three-uses.html), [16](16-decoding.html)"],
+                ],
+            ),
+            quote("§3.1 Encoder and Decoder Stacks", "Encoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two sub-layers. ... Decoder: The decoder is also composed of a stack of N = 6 identical layers. In addition to the two sub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head attention over the output of the encoder stack."),
+            callout("🧷 One subtle wiring detail", "Every decoder layer's cross-attention reads the **final** encoder output, not the output of the encoder layer at the same depth. The encoder runs once per source sentence; its output (the “memory”) is then reused by all six decoder layers, at every generation step."),
+        ),
+        section(
+            "forward", "🚶 One sentence through the whole model", "A tiny Transformer with every shape tracked",
+            p(f"Our crate builds the complete model at toy size: vocabulary {cfg['vocab']}, $d_{{\\text{{model}}}} = {cfg['d_model']}$, $h = {cfg['heads']}$, $d_{{ff}} = {cfg['d_ff']}$, $N = {cfg['layers']}$, random (untrained) weights from a fixed seed. Source ids {c['src']}, target prefix {c['tgt']}:"),
+            table(
+                ["Stage", "Shape", "Notes"],
+                [
+                    ["source ids", f"{len(c['src'])}", "4 tokens"],
+                    ["embed × √d_model + PE", f"{len(c['src_embedded'])} × {len(c['src_embedded'][0])}", "Chapter 05 + 12"],
+                    ["encoder (2 layers)", f"{len(c['memory'])} × {len(c['memory'][0])}", "the memory"],
+                    ["target ids (shifted right)", f"{len(c['tgt'])}", "starts with the start token"],
+                    ["decoder (2 layers, causal + cross)", f"{len(c['decoder_out'])} × {len(c['decoder_out'][0])}", "one vector per target position"],
+                    ["logits = h Eᵀ", f"{len(c['logits'])} × {len(c['logits'][0])}", "one score per vocabulary entry, per position"],
+                    ["softmax of the last row", f"{len(c['last_probs'])}", "next-token distribution"],
+                ],
+            ),
+            figures(
+                (heatmap(c["memory"], [f"src {i}" for i in range(len(c["memory"]))], [str(j) for j in range(cfg["d_model"])], "Encoder output (memory)", cell=40, digits=2, scale="div"), "Memory: 4 source tokens × 8 features, after two encoder layers. Each row has mean ≈ 0 (it just came out of a LayerNorm)."),
+                (heatmap(c["logits"], [f"pos {i}" for i in range(len(c["logits"]))], [str(j) for j in range(cfg["vocab"])], "Logits", cell=40, digits=1, scale="div"), "Logits: 3 target positions × 12 vocabulary entries."),
+            ),
+            code_pair("transformer.rs", "embed", "transformer.py", "forward_builtin",
+                      note=f"Left: the Rust embedding step. Right: the same model assembled from PyTorch's own `nn.TransformerEncoderLayer` and `nn.TransformerDecoderLayer`, loaded with the Rust weights. The cross-check measures a maximum logit difference of **{torch_diff}** between them: our from-scratch Transformer and PyTorch's built-in one are the same machine."),
+            code_rust("transformer.rs", "decoder_layer"),
+            p(f"And the greedy decode (Chapter 16) of this **untrained** model, starting from token 1: {c['greedy']}. It babbles, enthusiastically and with full confidence. That is what random weights do; training (Chapter 15) is what turns this machine into a translator. 🦜"),
+            code_rust("transformer.rs", "greedy_decode"),
+        ),
+        section(
+            "params", "🔢 Counting 65 million parameters", "Where the knobs live",
+            p("Now the base model, $d_{\\text{model}} = 512$, $d_{ff} = 2048$, $h = 8$, $N = 6$, vocabulary 37,000, embeddings tied. Add up every matrix and bias vector:"),
+            table(
+                ["Piece", "Formula", "Parameters"],
+                [
+                    ["Embedding table (shared ×3)", "37,000 × 512", f"{base['embeddings']:,}"],
+                    ["One attention block", "4 × 512 × 512 ($W^Q, W^K, W^V, W^O$)", f"{base['attention_block']:,}"],
+                    ["One FFN", "512·2048 + 2048 + 2048·512 + 512", f"{base['feed_forward']:,}"],
+                    ["One LayerNorm", "2 × 512 (γ and β)", f"{base['layer_norm']:,}"],
+                    ["Encoder layer", "attention + FFN + 2 LayerNorms", f"{base['encoder_layer']:,}"],
+                    ["Decoder layer", "2 attentions + FFN + 3 LayerNorms", f"{base['decoder_layer']:,}"],
+                    ["**Total**", "embeddings + 6 × (encoder + decoder layer)", f"**{base['total']:,}**"],
+                ],
+                note=f"Positional encodings are formulas, not parameters: 0. Without weight tying the total would be {c['untied_base_total']:,}.",
+            ),
+            figure(bar_chart([("embeddings", base["embeddings"] / 1e6, "#a34f12"), ("6 encoder layers", 6 * base["encoder_layer"] / 1e6, "#6340a7"), ("6 decoder layers", 6 * base["decoder_layer"] / 1e6, "#006f69")],
+                             "Base model parameters by part (millions)", w=640, h=300, y_label="millions", digits=1),
+                   "A third each, roughly: vocabulary, encoder, decoder (the decoder is bigger: an extra attention per layer)."),
+            code_pair("params.rs", "count_params", "transformer.py", "count_params"),
+            table(
+                ["Table 3 row", "Our count (M)", "Paper (M)", "Gap"],
+                [[r["row"], f"{r['ours_millions']:.1f}", f"{r['paper_millions']:g}", f"{r['ours_millions'] - r['paper_millions']:+.1f}"] for r in t3],
+                note="Our arithmetic lands within about 1 to 4 million of every count in Table 3, big model included (214.2 vs 213). The paper does not list exactly what it counted: the real vocabulary size after BPE (“about 37000”), biases in the attention projections, and other implementation details of tensor2tensor would each move these numbers slightly. The orders of magnitude and every trend match.",
+            ),
+            callout("🤓 Honesty note", "We could have tweaked the vocabulary size until our base count said exactly 65 million. We did not: the paper only says “about 37000 tokens”, and guessing a number to make a table match is how bugs hide. Close and explained beats exact and fudged."),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Encoder-decoder and its cousins",
+            menu([
+                ("Encoder-decoder", "Bidirectional encoder for the input, causal decoder with cross-attention for the output.", "This paper; T5; BART; Whisper.", True),
+                ("Encoder-only", "Just the left half; outputs contextual vectors, no generation.", "BERT (2018), embedding and classification models.", "came later"),
+                ("Decoder-only", "Just the right half, without cross-attention; the prompt and the answer share one causal sequence.", "GPT family, LLaMA, Claude-style chat models (Chapter 19).", "came later"),
+                ("Prefix-LM", "Decoder-only, but the prompt part is bidirectional.", "UniLM, some T5 and PaLM experiments.", "came later"),
+            ], note="Chapter 19 explains why the field converged on decoder-only for chat models, and what else changed inside the block."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "The whole machine",
+            quiz(
+                ("How many attention sub-layers does the base Transformer have in total?", "6 in the encoder (one per layer) + 12 in the decoder (two per layer) = 18, each with 8 heads."),
+                ("Which encoder layer's output does decoder layer 3 attend to?", "The final (6th) encoder layer's output, the memory. Every decoder layer uses the same memory."),
+                ("Why is the decoder layer larger than the encoder layer?", "It has an extra multi-head attention (cross-attention) and an extra LayerNorm: about 4.2M parameters versus 3.15M."),
+                ("What fraction of the base model is the embedding table?", "About 18.9M of 63M by our count: roughly 30%."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "13-full-architecture",
+        paint="every box, wired up",
+        lede="Time to assemble Figure 1 from the parts of Chapters 04 to 12, push a real (tiny) sentence through the whole model while watching every shape, prove our Rust model equals PyTorch's built-in one, and count the paper's 65 million parameters by hand. 🏗️",
+        learn=[
+            "redraw Figure 1 from memory and name each box's chapter",
+            "trace the shapes of a forward pass from token ids to probabilities",
+            "count the base model's parameters and explain where they live",
+        ],
+        sections=sections,
+        joke="Figure 1 has 21 boxes and 1 meme-worthy arrow labelled “shifted right”. Now you know why it shifts. ➡️",
+    )

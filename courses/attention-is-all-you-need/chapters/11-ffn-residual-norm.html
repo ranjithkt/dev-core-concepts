@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 11 · Feed-forward, residuals, LayerNorm, dropout</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 11: Feed-forward, residuals, LayerNorm, dropout. The plumbing around attention: Add &amp; Norm.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🧱</span> Part II · The Transformer, piece by piece · Chapter 11</div><h1>Feed-forward, residuals, LayerNorm, dropout <span class=paint>the plumbing around attention</span></h1><p class="lede">Attention gets the fame, but every Transformer layer also has a feed-forward network, two residual connections, two LayerNorms and some dropout. They are what lets you stack six layers (or ninety-six) without the whole thing falling over. 🧱</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.1, §3.3, §5.4</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="52% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="137.2 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">52%</text></svg><span>Stop 12 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain equation 2 and why the FFN holds most of each layer's parameters</p><p>• explain residual connections and LayerNorm, and compute LayerNorm by hand</p><p>• say where the paper applies dropout and what Table 3 (D) shows</p><p><a href="10-masks-three-uses.html">⬅️ 10</a> · <a href="../index.html">🏠 Home</a> · <a href="12-positional-encoding.html">12 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#ffn">Equation 2: a little two-layer network for each token</a><a href="#residual">Let information skip around each sub-layer</a><a href="#layernorm">Rescale each token's vector to a standard size</a><a href="#addnorm">The box that appears six times on each side of Figure 1</a><a href="#dropout">Randomly switching off parts of the network while training</a><a href="#menu">Normalisation, its placement, and feed-forward variants</a><a href="#quiz">The plumbing</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="ffn" aria-labelledby="ffn-h"><p class=section-kicker><span aria-hidden="true">🧱</span> The feed-forward network</p><h2 id="ffn-h">Equation 2: a little two-layer network for each token</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>FFN</mtext><mo stretchy="false">&#x00028;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mo>max</mo><mo stretchy="false">&#x00028;</mo><mn>0</mn><mo>&#x0002C;</mo><mspace width="0.278em" /><mi>x</mi><msub><mi>W</mi><mn>1</mn></msub><mo>&#x0002B;</mo><msub><mi>b</mi><mn>1</mn></msub><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><msub><mi>W</mi><mn>2</mn></msub><mo>&#x0002B;</mo><msub><mi>b</mi><mn>2</mn></msub></mrow></math><span class="eq-tag">(2)</span></div><p>After attention has let tokens exchange information, every token goes through the same small neural network <strong>on its own</strong>. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>1</mn></msub></mrow></math> widens each 512-vector to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>2048</mn></mrow></math> numbers, ReLU zeroes the negatives (Chapter 03), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>2</mn></msub></mrow></math> shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" role="img" aria-label="The position-wise feed-forward network: each token separately, 512 to 2048 to 512" style="max-width:1000px"><title>The position-wise feed-forward network: each token separately, 512 to 2048 to 512</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><rect x="30.0" y="30.0" width="120.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="90.0" y="56.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">the: 512</text><line x1="150.0" y1="52.0" x2="210.0" y2="52.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="210.0" y="30.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="285.0" y="56.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₁ + b₁</text><line x1="360.0" y1="52.0" x2="400.0" y2="52.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="400.0" y="24.0" width="210.0" height="56.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="505.0" y="50.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">2048 numbers</text><text x="505.0" y="65.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">ReLU: negatives → 0</text><line x1="610.0" y1="52.0" x2="650.0" y2="52.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="650.0" y="30.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="725.0" y="56.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₂ + b₂</text><line x1="800.0" y1="52.0" x2="840.0" y2="52.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="840.0" y="30.0" width="130.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="905.0" y="56.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">512</text><rect x="30.0" y="100.0" width="120.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="90.0" y="126.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cat: 512</text><line x1="150.0" y1="122.0" x2="210.0" y2="122.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="210.0" y="100.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="285.0" y="126.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₁ + b₁</text><line x1="360.0" y1="122.0" x2="400.0" y2="122.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="400.0" y="94.0" width="210.0" height="56.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="505.0" y="120.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">2048 numbers</text><text x="505.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">ReLU: negatives → 0</text><line x1="610.0" y1="122.0" x2="650.0" y2="122.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="650.0" y="100.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="725.0" y="126.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₂ + b₂</text><line x1="800.0" y1="122.0" x2="840.0" y2="122.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="840.0" y="100.0" width="130.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="905.0" y="126.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">512</text><rect x="30.0" y="170.0" width="120.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="90.0" y="196.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">sat: 512</text><line x1="150.0" y1="192.0" x2="210.0" y2="192.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="210.0" y="170.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="285.0" y="196.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₁ + b₁</text><line x1="360.0" y1="192.0" x2="400.0" y2="192.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="400.0" y="164.0" width="210.0" height="56.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="505.0" y="190.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">2048 numbers</text><text x="505.0" y="205.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">ReLU: negatives → 0</text><line x1="610.0" y1="192.0" x2="650.0" y2="192.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="650.0" y="170.0" width="150.0" height="44.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="725.0" y="196.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">× W₂ + b₂</text><line x1="800.0" y1="192.0" x2="840.0" y2="192.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="840.0" y="170.0" width="130.0" height="44.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="905.0" y="196.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">512</text><text x="500.0" y="248.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">same W₁, W₂ for every position (within a layer); no token talks to another here</text></svg><figcaption>Position-wise means per token: the three rows never mix inside the FFN. Mixing across positions happens only in attention.</figcaption></figure><blockquote class="paper-quote"><p>“While the linear transformations are the same across different positions, they use different parameters from layer to layer. Another way of describing this is as two convolutions with kernel size 1.”</p><span class="src">📄 The paper, §3.3 Position-wise Feed-Forward Networks</span></blockquote><p>A hand-checkable miniature (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>2</mn></mrow></math>): with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>1</mn></msub><mo>&#x0003D;</mo><mo stretchy="false">[</mo><mn>2</mn><mo>&#x0002C;</mo><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">]</mo></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>b</mi><mn>1</mn></msub><mo>&#x0003D;</mo><mo stretchy="false">[</mo><mo>&#x02212;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo stretchy="false">]</mo></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>2</mn></msub><mo>&#x0003D;</mo><mo stretchy="false">[</mo><mn>1</mn><mo>&#x0002C;</mo><mn>1</mn><msup><mo stretchy="false">]</mo><mi>T</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>b</mi><mn>2</mn></msub><mo>&#x0003D;</mo><mn>0.5</mn></mrow></math>, the input 3 gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mtext>relu</mtext><mo stretchy="false">&#x00028;</mo><mn>5</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002B;</mo><mtext>relu</mtext><mo stretchy="false">&#x00028;</mo><mo>&#x02212;</mo><mn>3</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002B;</mo><mn>0.5</mn><mo>&#x0003D;</mo><mn>5.5</mn></mrow></math> and the input −2 gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mtext>relu</mtext><mo stretchy="false">&#x00028;</mo><mo>&#x02212;</mo><mn>5</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002B;</mo><mtext>relu</mtext><mo stretchy="false">&#x00028;</mo><mn>2</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002B;</mo><mn>0.5</mn><mo>&#x0003D;</mo><mn>2.5</mn></mrow></math>. The crate agrees: 5.5 and 2.5.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/layers.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Every row (token) goes through the same two-layer network on its own:</span>
+<span class="tk-com">/// expand to d_ff (2048 in the paper), ReLU, shrink back to d_model (512).</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when `x` is not `n x d_model`.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(&amp;<span class="tk-kw">self</span>, x: &amp;<span class="tk-ty">Matrix</span>) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> hidden = x.matmul(&amp;<span class="tk-kw">self</span>.w1)?.add_row(&amp;<span class="tk-kw">self</span>.b1)?.map(relu);
+    hidden.matmul(&amp;<span class="tk-kw">self</span>.w2)?.add_row(&amp;<span class="tk-kw">self</span>.b2)
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/layers.py</code></figcaption><pre class="code"><code><span class="tk-kw">class</span> <span class="tk-ty">FeedForward</span>(torch.nn.<span class="tk-ty">Module</span>):
+    <span class="tk-str">"""FFN(x) = max(0, x W1 + b1) W2 + b2, applied to every position independently."""</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(self, d_model: int = <span class="tk-num">512</span>, d_ff: int = <span class="tk-num">2048</span>):
+        super().__init__()
+        self.linear1 = torch.nn.<span class="tk-ty">Linear</span>(d_model, d_ff)  <span class="tk-com"># expand 512 -&gt; 2048</span>
+        self.linear2 = torch.nn.<span class="tk-ty">Linear</span>(d_ff, d_model)  <span class="tk-com"># shrink back 2048 -&gt; 512</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(self, x):  <span class="tk-com"># x: (n, d_model); each row is processed on its own</span>
+        <span class="tk-kw">return</span> self.linear2(<span class="tk-ty">F</span>.relu(self.linear1(x)))</code></pre></figure></div><div class="callout"><strong>🏋️ Where the parameters live</strong> <p>Per layer, the FFN has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>2</mn><mo>&#x000D7;</mo><mn>512</mn><mo>&#x000D7;</mo><mn>2048</mn><mo>&#x02248;</mo><mn>2.1</mn></mrow></math> million weights, twice the attention block's 1.05 million. Most of a Transformer's knowledge-storing capacity sits in these FFNs. Table 3 (C) agrees that width matters: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> drops the BLEU to 25.4, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mi>f</mi><mi>f</mi></mrow></msub><mo>&#x0003D;</mo><mn>4096</mn></mrow></math> raises it to 26.2.</p></div></section><section id="residual" aria-labelledby="residual-h"><p class=section-kicker>↪️ Residual connections</p><h2 id="residual-h">Let information skip around each sub-layer</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" role="img" aria-label="A residual connection adds the sub-layer&#x27;s output to its input, then LayerNorm normalises the sum" style="max-width:1000px"><title>A residual connection adds the sub-layer&#x27;s output to its input, then LayerNorm normalises the sum</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><rect x="40.0" y="100.0" width="120.0" height="50.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="100.0" y="131.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#2e2a33" text-anchor="middle">x</text><line x1="160.0" y1="125.0" x2="300.0" y2="125.0" stroke="#2e2a33" stroke-width="2.2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="300.0" y="95.0" width="220.0" height="60.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="410.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Sublayer(x)</text><text x="410.0" y="140.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">attention or FFN</text><line x1="520.0" y1="125.0" x2="640.0" y2="125.0" stroke="#2e2a33" stroke-width="2.2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><circle cx="665.0" cy="125.0" r="24" fill="#fff6c9" stroke="#c99a12" stroke-width="2.2"/><text x="665.0" y="133.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="800" fill="#2e2a33" text-anchor="middle">+</text><path d="M100,100 C100,30 665,30 665,100" stroke="#006f69" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><text x="380.0" y="44.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#006f69" text-anchor="middle">the residual “skip” path: x passes through untouched</text><line x1="689.0" y1="125.0" x2="760.0" y2="125.0" stroke="#2e2a33" stroke-width="2.2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="760.0" y="95.0" width="200.0" height="60.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="860.0" y="123.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">LayerNorm</text><text x="860.0" y="141.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">per token</text><text x="500.0" y="220.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="17" font-weight="800" fill="#2e2a33" text-anchor="middle">output = LayerNorm(x + Sublayer(x))</text><text x="500.0" y="248.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">if Sublayer learns nothing useful, the layer can still pass x along: depth stops hurting</text></svg><figcaption>Each sub-layer's output is added to its own input: the residual connection of He et al. (2016, reference [11]).</figcaption></figure><p>Deep networks used to get <strong>worse</strong> as you added layers: signals and gradients had to squeeze through every transformation, fading on the way (Chapter 06's problem, vertically this time). Residual connections, invented for image networks in 2015 and 2016, fix it with an addition: the input skips around the sub-layer, which only has to learn a <strong>change</strong> to its input. Gradients flow straight back along the skip path. A Transformer layer stack is a highway with on-ramps, not a series of tunnels. 🛣️</p><p>Practical consequence: everything must have the same width so it can be added. That is why every sub-layer and the embeddings output <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>512</mn></mrow></math> numbers per token (§3.1).</p></section><section id="layernorm" aria-labelledby="layernorm-h"><p class=section-kicker><span aria-hidden="true">📏</span> Layer normalisation</p><h2 id="layernorm-h">Rescale each token's vector to a standard size</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>LayerNorm</mtext><mo stretchy="false">&#x00028;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>&#x003B3;</mi><mo>&#x02299;</mo><mfrac><mrow><mi>x</mi><mo>&#x02212;</mo><mi>&#x003BC;</mi></mrow><mrow><msqrt><mrow><msup><mi>&#x003C3;</mi><mn>2</mn></msup><mo>&#x0002B;</mo><mi>&#x003F5;</mi></mrow></msqrt></mrow></mfrac><mo>&#x0002B;</mo><mi>&#x003B2;</mi><mo>&#x0002C;</mo><mspace width="2em" /><mi>&#x003BC;</mi><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>d</mi></mrow></mfrac><munder><mo>&#x02211;</mo><mi>i</mi></munder><msub><mi>x</mi><mi>i</mi></msub><mo>&#x0002C;</mo><mspace width="1em" /><msup><mi>&#x003C3;</mi><mn>2</mn></msup><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>d</mi></mrow></mfrac><munder><mo>&#x02211;</mo><mi>i</mi></munder><mo stretchy="false">&#x00028;</mo><msub><mi>x</mi><mi>i</mi></msub><mo>&#x02212;</mo><mi>&#x003BC;</mi><msup><mo stretchy="false">&#x00029;</mo><mn>2</mn></msup></mrow></math></div><p class="eq-note">For <strong>each token separately</strong>: subtract the mean of its <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math> features, divide by their standard deviation, then apply a learned per-feature scale <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B3;</mi></mrow></math> and shift <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B2;</mi></mrow></math>. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02299;</mo></mrow></math> is element-wise multiplication; <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003F5;</mi></mrow></math> is a tiny constant against division by zero (the paper does not state it; we use PyTorch's <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>5</mn></mrow></msup></mrow></math>).</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 308 220" role="img" aria-label="Input rows" style="max-width:308px"><title>Input rows</title><defs></defs><text x="93.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="151.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="209.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="267.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="54.0" y="67.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 1</text><rect x="65.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#fef8ed" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2</text><rect x="123.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#fcf4e8" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">4</text><rect x="181.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#f9efe2" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">6</text><rect x="239.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#f7ebdc" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">8</text><text x="54.0" y="125.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 2</text><rect x="65.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#e9d1bb" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">20</text><rect x="123.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#d2a682" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">40</text><rect x="181.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#ba7a4a" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">60</text><rect x="239.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#a34f12" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">80</text><text x="54.0" y="183.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 3</text><rect x="65.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="123.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="181.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="239.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#faf1e5" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">5</text></svg><figcaption>Three token vectors of very different sizes.</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 308 220" role="img" aria-label="After LayerNorm" style="max-width:308px"><title>After LayerNorm</title><defs></defs><text x="93.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="151.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="209.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="267.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="54.0" y="67.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 1</text><rect x="65.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#c86874" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">−1.342</text><rect x="123.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#edc9c7" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.447</text><rect x="181.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#bdd6cd" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.447</text><rect x="239.0" y="35.0" width="56.0" height="56.0" rx="4" fill="#398e87" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="67.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.342</text><text x="54.0" y="125.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 2</text><rect x="65.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#c86874" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">−1.342</text><rect x="123.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#edc9c7" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.447</text><rect x="181.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#bdd6cd" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.447</text><rect x="239.0" y="93.0" width="56.0" height="56.0" rx="4" fill="#398e87" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="125.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.342</text><text x="54.0" y="183.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">row 3</text><rect x="65.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#e7bbbb" stroke="#ffffff" stroke-width="1"/><text x="93.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.577</text><rect x="123.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#e7bbbb" stroke="#ffffff" stroke-width="1"/><text x="151.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.577</text><rect x="181.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#e7bbbb" stroke="#ffffff" stroke-width="1"/><text x="209.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.577</text><rect x="239.0" y="151.0" width="56.0" height="56.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="267.0" y="183.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.732</text></svg><figcaption>Each row now has mean 0 and variance 1.</figcaption></figure></div><p>Notice rows 1 and 2: (2, 4, 6, 8) and (20, 40, 60, 80) give <strong>identical</strong> outputs. LayerNorm only keeps the shape of the vector, not its scale. That keeps activations from drifting larger or smaller as they pass through many layers, which makes training much more stable.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/layers.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// For each row: subtract its mean, divide by its standard deviation, then apply</span>
+<span class="tk-com">/// the learned per-feature scale `gamma` and shift `beta`.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when `x` does not have `gamma.len()` columns.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(&amp;<span class="tk-kw">self</span>, x: &amp;<span class="tk-ty">Matrix</span>) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> d = <span class="tk-kw">self</span>.gamma.len();
+    <span class="tk-kw">if</span> x.cols() != d {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"LayerNorm::forward"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"{} features, expected {d}"</span>, x.cols())));
+    }
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> out = <span class="tk-ty">Vec</span>::with_capacity(x.rows() * d);
+    <span class="tk-kw">for</span> r <span class="tk-kw">in</span> <span class="tk-num">0</span>..x.rows() {
+        <span class="tk-kw">let</span> row = x.row(r);
+        <span class="tk-kw">let</span> mean = row.iter().sum::&lt;f64&gt;() / d <span class="tk-kw">as</span> f64;
+        <span class="tk-kw">let</span> var = row.iter().map(|v| (v - mean).powi(<span class="tk-num">2</span>)).sum::&lt;f64&gt;() / d <span class="tk-kw">as</span> f64;
+        <span class="tk-kw">let</span> inv_std = <span class="tk-num">1.0</span> / (var + <span class="tk-kw">self</span>.eps).sqrt();
+        out.extend((<span class="tk-num">0</span>..d).map(|c| (row[c] - mean) * inv_std * <span class="tk-kw">self</span>.gamma[c] + <span class="tk-kw">self</span>.beta[c]));
+    }
+    <span class="tk-ty">Matrix</span>::new(x.rows(), d, out)
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/layers.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">layer_norm</span>(x, gamma, beta, eps=<span class="tk-num">1e-5</span>):
+    <span class="tk-str">"""Per row: subtract the mean, divide by the standard deviation, scale and shift.
+    Built-in: torch.nn.LayerNorm(d_model) or F.layer_norm(x, (d_model,), gamma, beta, eps)."""</span>
+    mean = x.mean(dim=-<span class="tk-num">1</span>, keepdim=<span class="tk-kw">True</span>)
+    var = x.var(dim=-<span class="tk-num">1</span>, keepdim=<span class="tk-kw">True</span>, unbiased=<span class="tk-kw">False</span>)  <span class="tk-com"># divide by d, not d - 1</span>
+    <span class="tk-kw">return</span> (x - mean) / torch.sqrt(var + eps) * gamma + beta</code></pre></figure></div><blockquote class="paper-quote"><p>“We employ a residual connection [11] around each of the two sub-layers, followed by layer normalization [1]. That is, the output of each sub-layer is LayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer itself.”</p><span class="src">📄 The paper, §3.1</span></blockquote></section><section id="addnorm" aria-labelledby="addnorm-h"><p class=section-kicker><span aria-hidden="true">➕📏</span> Add &amp; Norm</p><h2 id="addnorm-h">The box that appears six times on each side of Figure 1</h2><p>Put the two together and you get the “Add &amp; Norm” box of Figure 1. On the running example with a made-up sub-layer output:</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 202" role="img" aria-label="x" style="max-width:268px"><title>x</title><defs></defs><text x="74.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="126.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="178.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="230.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="38.0" y="64.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="101.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="153.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="205.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><text x="38.0" y="116.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="101.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#a34f12" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">2.0</text><rect x="153.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="205.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><text x="38.0" y="168.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="101.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="153.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text><rect x="205.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.0</text></svg><figcaption>x</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 202" role="img" aria-label="Sublayer(x)" style="max-width:268px"><title>Sublayer(x)</title><defs></defs><text x="74.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="126.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="178.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="230.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="38.0" y="64.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#80b4ac" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.5</text><rect x="101.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#dc9ca0" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.5</text><rect x="153.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="205.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.0</text><text x="38.0" y="116.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="101.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="153.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><rect x="205.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text><text x="38.0" y="168.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">−1.0</text><rect x="101.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#80b4ac" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.5</text><rect x="153.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#80b4ac" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.5</text><rect x="205.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.0</text></svg><figcaption>Sublayer(x)</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 202" role="img" aria-label="LayerNorm(x + Sublayer(x))" style="max-width:268px"><title>LayerNorm(x + Sublayer(x))</title><defs></defs><text x="74.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="126.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="178.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="230.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="38.0" y="64.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#66a79f" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.00</text><rect x="101.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">−1.67</text><rect x="153.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#ccded5" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.33</text><rect x="205.0" y="35.0" width="50.0" height="50.0" rx="4" fill="#ccded5" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="64.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.33</text><text x="38.0" y="116.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#d89399" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.90</text><rect x="101.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#187c76" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.51</text><rect x="153.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#d89399" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−0.90</text><rect x="205.0" y="87.0" width="50.0" height="50.0" rx="4" fill="#d1e1d8" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="116.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.30</text><text x="38.0" y="168.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#b94153" stroke="#ffffff" stroke-width="1"/><text x="74.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">−1.63</text><rect x="101.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#82b6ae" stroke="#ffffff" stroke-width="1"/><text x="126.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.82</text><rect x="153.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#82b6ae" stroke="#ffffff" stroke-width="1"/><text x="178.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.82</text><rect x="205.0" y="139.0" width="50.0" height="50.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="230.0" y="168.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.00</text></svg><figcaption>Add &amp; Norm output</figcaption></figure></div><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/transformer.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// `x -&gt; LayerNorm(x + SelfAttention(x)) -&gt; LayerNorm(x + FFN(x))`  (section 3.1)</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when `x` is not `n x d_model`.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">forward</span>(&amp;<span class="tk-kw">self</span>, x: &amp;<span class="tk-ty">Matrix</span>, mask: <span class="tk-ty">Option</span>&lt;&amp;<span class="tk-ty">Mask</span>&gt;) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> attended = <span class="tk-kw">self</span>.self_attn.forward(x, x, mask)?.output;
+    <span class="tk-kw">let</span> x = <span class="tk-kw">self</span>.norm1.forward(&amp;x.add(&amp;attended)?)?; <span class="tk-com">// Add &amp; Norm</span>
+    <span class="tk-kw">let</span> fed = <span class="tk-kw">self</span>.ffn.forward(&amp;x)?;
+    <span class="tk-kw">self</span>.norm2.forward(&amp;x.add(&amp;fed)?) <span class="tk-com">// Add &amp; Norm</span>
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/layers.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">add_and_norm</span>(x, sublayer, norm):
+    <span class="tk-str">"""The paper's wrapper around every sub-layer: LayerNorm(x + Sublayer(x))."""</span>
+    <span class="tk-kw">return</span> norm(x + sublayer(x))</code></pre></figure></div><p class="section-intro">A complete encoder layer is two Add &amp; Norm wrappers: one around self-attention, one around the FFN. The decoder layer (Chapter 13) has three.</p><div class="callout"><strong>🔮 Post-LN versus Pre-LN</strong> The paper normalises <strong>after</strong> adding (Post-LN). Later work (Xiong et al. 2020) found that normalising <strong>before</strong> the sub-layer, <code>x + Sublayer(LayerNorm(x))</code>, trains deep stacks more stably and needs less warmup. GPT-2 onwards and most modern LLMs use Pre-LN, usually with RMSNorm (Chapter 19).</div></section><section id="dropout" aria-labelledby="dropout-h"><p class=section-kicker><span aria-hidden="true">🎲</span> Dropout</p><h2 id="dropout-h">Randomly switching off parts of the network while training</h2><p><strong>Dropout</strong> (Srivastava et al. 2014, reference [33]) zeroes each number with probability <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>P</mi><mrow><mi>d</mi><mi>r</mi><mi>o</mi><mi>p</mi></mrow></msub></mrow></math> during training and scales the survivors by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>1</mn><mo>&#x0002F;</mo><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><msub><mi>P</mi><mrow><mi>d</mi><mi>r</mi><mi>o</mi><mi>p</mi></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow></math> so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off.</p><p>With <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>P</mi><mrow><mi>d</mi><mi>r</mi><mi>o</mi><mi>p</mi></mrow></msub><mo>&#x0003D;</mo><mn>0.1</mn></mrow></math> on ten 1s, the crate's seeded run gives 0, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11. Survivors become 1/0.9 ≈ 1.111. Over 100,000 entries the mean is 1.0006: on average, nothing changes.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/layers.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Inverted dropout (Srivastava et al. 2014), training only: zero each entry with</span>
+<span class="tk-com">/// probability `p` and scale the survivors by `1 / (1 - p)`, so the expected value of</span>
+<span class="tk-com">/// every entry is unchanged. At inference time dropout does nothing.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">dropout</span>(x: &amp;<span class="tk-ty">Matrix</span>, p: f64, rng: &amp;<span class="tk-kw">mut</span> <span class="tk-ty">SplitMix64</span>) -&gt; <span class="tk-ty">Matrix</span> {
+    <span class="tk-kw">let</span> keep = <span class="tk-num">1.0</span> - p;
+    <span class="tk-ty">Matrix</span>::from_fn(x.rows(), x.cols(), |r, c| <span class="tk-kw">if</span> rng.next_f64() &lt; p { <span class="tk-num">0.0</span> } <span class="tk-kw">else</span> { x.get(r, c) / keep })
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/layers.py</code></figcaption><pre class="code"><code>drop = torch.nn.<span class="tk-ty">Dropout</span>(p=<span class="tk-num">0.1</span>)  <span class="tk-com"># zeroes 10% of entries, scales the rest by 1/0.9</span>
+drop.train()  <span class="tk-com"># active while training...</span>
+drop.eval()  <span class="tk-com"># ...and a no-op at inference time</span></code></pre></figure></div><blockquote class="paper-quote"><p>“Residual Dropout: We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized. In addition, we apply dropout to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model, we use a rate of Pdrop = 0.1.”</p><span class="src">📄 The paper, §5.4 Regularization</span></blockquote><div class="table-wrap"><table class="grid"><thead><tr><th>Table 3 row</th><th>P_drop</th><th>PPL (dev)</th><th>BLEU (dev)</th></tr></thead><tbody><tr><td>base</td><td>0.1</td><td>4.92</td><td>25.8</td></tr><tr><td>(D)</td><td>0.0</td><td>5.77</td><td>24.6</td></tr><tr><td>(D)</td><td>0.2</td><td>4.95</td><td>25.5</td></tr></tbody></table></div><p class="section-intro">Without dropout the base model loses 1.2 BLEU (overfitting); 0.2 is also slightly worse than 0.1. The big model used 0.3, and 0.1 for English-French (§6.1).</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Normalisation, its placement, and feed-forward variants</h2><p class="table-sub">Normalisation layers</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>BatchNorm</strong></td><td>Normalise each feature across the batch.</td><td>Image CNNs (2015).</td><td>awkward for variable-length text</td></tr><tr><td><strong>LayerNorm</strong></td><td>Normalise each token across its features.</td><td>This paper; BERT; GPT-2.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>RMSNorm</strong></td><td>LayerNorm without the mean subtraction or β.</td><td>LLaMA, most 2023+ LLMs.</td><td>came later</td></tr><tr><td><strong>GroupNorm</strong></td><td>Normalise groups of features.</td><td>Vision models.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="table-sub">Where the norm goes</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Post-LN</strong></td><td>LayerNorm(x + Sublayer(x)).</td><td>This paper; original BERT.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Pre-LN</strong></td><td>x + Sublayer(LayerNorm(x)).</td><td>GPT-2 onward, most LLMs.</td><td>came later</td></tr><tr><td><strong>Sandwich / DeepNorm</strong></td><td>Extra norms or scaled residuals for very deep stacks.</td><td>Research models (2021-2022).</td><td>came later</td></tr></tbody></table></div><p class="table-sub">Feed-forward variants</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>ReLU FFN</strong></td><td>Two linear layers, ReLU between.</td><td>This paper (eq. 2).</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>GELU FFN</strong></td><td>Same, with GELU.</td><td>BERT, GPT-2, GPT-3.</td><td>came later</td></tr><tr><td><strong>Gated (GLU / SwiGLU)</strong></td><td>Three matrices, one gating another.</td><td>PaLM, LLaMA (Chapter 19).</td><td>came later</td></tr><tr><td><strong>Mixture of experts</strong></td><td>Many FFNs; a router picks a few per token.</td><td>Switch Transformer, Mixtral (Chapter 20). Co-author Shazeer's MoE is in Table 2.</td><td>came later</td></tr></tbody></table></div></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">The plumbing</h2><details class="more"><summary>❓ What does “position-wise” mean for the FFN?</summary><div class="det"><p>The same two-layer network is applied to every token's vector independently; tokens do not interact inside it.</p></div></details><details class="more"><summary>❓ Why must every sub-layer output exactly d_model numbers per token?</summary><div class="det"><p>Because of the residual connections: x + Sublayer(x) only makes sense if both have the same shape.</p></div></details><details class="more"><summary>❓ LayerNorm turns (1, 2, 3, 4) and (10, 20, 30, 40) into what?</summary><div class="det"><p>The same vector, about (−1.34, −0.45, 0.45, 1.34) before γ and β: LayerNorm removes the mean and the scale.</p></div></details><details class="more"><summary>❓ Where exactly does the paper apply dropout?</summary><div class="det"><p>To each sub-layer's output before the residual addition and normalisation, and to the sum of embeddings and positional encodings, at rate 0.1 for the base model.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="10-masks-three-uses.html"><small>⬅️ Previous · Chapter 10</small><strong>🎭 Masks, and the three jobs attention does</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="12-positional-encoding.html"><small>Next · Chapter 12 ➡️</small><strong>🌊 Positional encoding</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Add &amp; Norm: the most relaxing box in Figure 1. It just adds things and calms them down. 🧘</div></footer>
+</body>
+</html>

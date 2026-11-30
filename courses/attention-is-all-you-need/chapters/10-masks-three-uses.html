@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 10 · Masks, and the three jobs attention does</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 10: Masks, and the three jobs attention does. No peeking at the future; self, masked self and cross attention.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🎭</span> Part II · The Transformer, piece by piece · Chapter 10</div><h1>Masks, and the three jobs attention does <span class=paint>no peeking at the future</span></h1><p class="lede">The same attention function does three different jobs in the Transformer. One of them needs a blindfold: during training the decoder sees the whole answer, and a mask of minus infinities stops it from cheating. 🙈</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.1, §3.2.3</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="48% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="126.7 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">48%</text></svg><span>Stop 11 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• name the three uses of attention and where their Q, K, V come from</p><p>• explain teacher forcing and why it requires a causal mask</p><p>• apply causal and padding masks to a score grid by hand</p><p><a href="09-multi-head.html">⬅️ 09</a> · <a href="../index.html">🏠 Home</a> · <a href="11-ffn-residual-norm.html">11 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#three">The same attention function, wired three ways (§3.2.3)</a><a href="#teacher">Teacher forcing, and why it needs a mask</a><a href="#causal">Minus infinity above the diagonal</a><a href="#padding">Batches are rectangles; sentences are not</a><a href="#menu">Mask patterns and the models that use them</a><a href="#quiz">Masks</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="three" aria-labelledby="three-h"><p class=section-kicker><span aria-hidden="true">🎭</span> Three jobs</p><h2 id="three-h">The same attention function, wired three ways (§3.2.3)</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-label="The three uses of attention in the Transformer" style="max-width:1000px"><title>The three uses of attention in the Transformer</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><rect x="20.0" y="10.0" width="310.0" height="310.0" rx="14" fill="#eee6ff" stroke="#6340a7" stroke-width="1.6"/><text x="175.0" y="38.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="middle">🔍 Encoder self-attention</text><text x="175.0" y="57.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">every source token ↔ every source token</text><rect x="50.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="85.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="140.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="175.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="230.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="265.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><rect x="50.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="85.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="140.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="175.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="230.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="265.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="175.0" y="143.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">queries</text><text x="175.0" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">keys / values</text><line x1="85.0" y1="250.0" x2="85.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="175.0" y1="250.0" x2="85.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="265.0" y1="250.0" x2="85.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="85.0" y1="250.0" x2="175.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="175.0" y1="250.0" x2="175.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="265.0" y1="250.0" x2="175.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="85.0" y1="250.0" x2="265.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="175.0" y1="250.0" x2="265.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><line x1="265.0" y1="250.0" x2="265.0" y2="126.0" stroke="#6340a7" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><rect x="350.0" y="10.0" width="310.0" height="310.0" rx="14" fill="#dff8f4" stroke="#006f69" stroke-width="1.6"/><text x="505.0" y="38.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#006f69" text-anchor="middle">🙈 Decoder masked self-attention</text><text x="505.0" y="57.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">each target token ← itself and earlier ones</text><rect x="380.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="415.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="470.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="505.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="560.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="595.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><rect x="380.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="415.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="470.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="505.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="560.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="595.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><text x="505.0" y="143.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">queries</text><text x="505.0" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">keys / values</text><line x1="415.0" y1="250.0" x2="415.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><line x1="415.0" y1="250.0" x2="505.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><line x1="505.0" y1="250.0" x2="505.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><line x1="415.0" y1="250.0" x2="595.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><line x1="505.0" y1="250.0" x2="595.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><line x1="595.0" y1="250.0" x2="595.0" y2="126.0" stroke="#006f69" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-006f69)"/><rect x="680.0" y="10.0" width="310.0" height="310.0" rx="14" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.6"/><text x="835.0" y="38.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#b83d50" text-anchor="middle">🔗 Encoder-decoder attention</text><text x="835.0" y="57.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">target queries → source keys and values</text><rect x="710.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="745.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="800.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="835.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="890.0" y="250.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="925.0" y="271.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><rect x="710.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#b83d50" stroke-width="1.8"/><text x="745.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="800.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#b83d50" stroke-width="1.8"/><text x="835.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="890.0" y="90.0" width="70.0" height="34.0" rx="12" fill="#ffffff" stroke="#b83d50" stroke-width="1.8"/><text x="925.0" y="111.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><text x="835.0" y="143.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">queries</text><text x="835.0" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">keys / values (from the encoder)</text><line x1="745.0" y1="250.0" x2="745.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="835.0" y1="250.0" x2="745.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="925.0" y1="250.0" x2="745.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="745.0" y1="250.0" x2="835.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="835.0" y1="250.0" x2="835.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="925.0" y1="250.0" x2="835.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="745.0" y1="250.0" x2="925.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="835.0" y1="250.0" x2="925.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="925.0" y1="250.0" x2="925.0" y2="126.0" stroke="#b83d50" stroke-width="1.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/></svg><figcaption>Left: the encoder lets every source token see every other. Middle: the decoder lets each target token see only itself and earlier tokens. Right: decoder queries look at the encoder's output.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Use</th><th>Q from</th><th>K, V from</th><th>Mask</th><th>Score grid shape</th></tr></thead><tbody><tr><td>Encoder self-attention</td><td>previous encoder layer</td><td>previous encoder layer</td><td>padding only</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mrow><mi>s</mi><mi>r</mi><mi>c</mi></mrow></msub><mo>&#x000D7;</mo><msub><mi>n</mi><mrow><mi>s</mi><mi>r</mi><mi>c</mi></mrow></msub></mrow></math></td></tr><tr><td>Decoder masked self-attention</td><td>previous decoder layer</td><td>previous decoder layer</td><td>causal (+ padding)</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mrow><mi>t</mi><mi>g</mi><mi>t</mi></mrow></msub><mo>&#x000D7;</mo><msub><mi>n</mi><mrow><mi>t</mi><mi>g</mi><mi>t</mi></mrow></msub></mrow></math></td></tr><tr><td>Encoder-decoder attention</td><td>previous decoder layer</td><td><strong>final</strong> encoder output</td><td>padding of the source</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mrow><mi>t</mi><mi>g</mi><mi>t</mi></mrow></msub><mo>&#x000D7;</mo><msub><mi>n</mi><mrow><mi>s</mi><mi>r</mi><mi>c</mi></mrow></msub></mrow></math></td></tr></tbody></table></div><p class="section-intro">Cross-attention is the only non-square one: each target position scores every source position.</p><blockquote class="paper-quote"><p>“In "encoder-decoder attention" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence.”</p><span class="src">📄 The paper, §3.2.3 Applications of Attention in our Model</span></blockquote></section><section id="teacher" aria-labelledby="teacher-h"><p class=section-kicker><span aria-hidden="true">🧑‍🏫</span> Training in parallel</p><h2 id="teacher-h">Teacher forcing, and why it needs a mask</h2><p>At generation time the decoder works one token at a time (Chapter 01). At <strong>training</strong> time that would be painfully slow, and we already know the whole correct translation. So training feeds the entire target sentence in at once, shifted right by one position, and asks every position to predict the next token. All positions train in parallel, in one pass. This is called <strong>teacher forcing</strong>. 🏎️</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" role="img" aria-label="Teacher forcing: the decoder input is the target shifted right by one position" style="max-width:1000px"><title>Teacher forcing: the decoder input is the target shifted right by one position</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><text x="20.0" y="44.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#006f69" text-anchor="start">decoder input</text><text x="20.0" y="154.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#b83d50" text-anchor="start">must predict</text><rect x="170.0" y="22.0" width="120.0" height="38.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="230.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="170.0" y="132.0" width="120.0" height="38.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="230.0" y="156.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><line x1="230.0" y1="60.0" x2="230.0" y2="130.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="236.0" y="99.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="start">position 1</text><rect x="370.0" y="22.0" width="120.0" height="38.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="430.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="370.0" y="132.0" width="120.0" height="38.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="430.0" y="156.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><line x1="430.0" y1="60.0" x2="430.0" y2="130.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="436.0" y="99.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="start">position 2</text><rect x="570.0" y="22.0" width="120.0" height="38.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="630.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><rect x="570.0" y="132.0" width="120.0" height="38.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="630.0" y="156.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">saß</text><line x1="630.0" y1="60.0" x2="630.0" y2="130.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="636.0" y="99.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="start">position 3</text><rect x="770.0" y="22.0" width="120.0" height="38.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">saß</text><rect x="770.0" y="132.0" width="120.0" height="38.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="830.0" y="156.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><line x1="830.0" y1="60.0" x2="830.0" y2="130.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="836.0" y="99.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="start">position 4</text></svg><figcaption>Position 1 sees “&lt;s&gt;” and must predict “Die”; position 2 sees “&lt;s&gt; Die” and must predict “Katze”, and so on.</figcaption></figure><p>There is an obvious cheat: if position 2 could attend to position 3 of the input, it would see “Katze” and simply copy it. The model would ace training and be useless at generation, when the future does not exist yet. The mask removes the cheat. 🙈</p><blockquote class="paper-quote"><p>“We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions. This masking, combined with fact that the output embeddings are offset by one position, ensures that the predictions for position i can depend only on the known outputs at positions less than i.”</p><span class="src">📄 The paper, §3.1 Encoder and Decoder Stacks</span></blockquote></section><section id="causal" aria-labelledby="causal-h"><p class=section-kicker><span aria-hidden="true">🚧</span> The causal mask</p><h2 id="causal-h">Minus infinity above the diagonal</h2><p>Mechanically, the mask is applied to the scores, <strong>before</strong> the softmax: every forbidden (query <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>i</mi></mrow></math>, key <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>j</mi><mo>&#x0003E;</mo><mi>i</mi></mrow></math>) score is set to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></math>. Softmax turns <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></msup></mrow></math> into exactly 0 (Chapter 04), so the future gets zero weight and the remaining weights still sum to 1.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mtext>scores</mtext><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>&#x0003D;</mo><mrow><mo stretchy="true" fence="true" form="prefix">&#x0007B;</mo><mtable><mtr><mtd columnalign="left"><mstyle displaystyle="true" scriptlevel="0"><mfrac><mrow><msub><mi>q</mi><mi>i</mi></msub><mo>&#x000B7;</mo><msub><mi>k</mi><mi>j</mi></msub></mrow><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></mfrac></mstyle></mtd><mtd columnalign="left"><mi>j</mi><mo>&#x02264;</mo><mi>i</mi></mtd></mtr><mtr><mtd columnalign="left"><mo stretchy="false">[</mo><mn>4pt</mn><mo stretchy="false">]</mo><mo>&#x02212;</mo><mo>&#x0221E;</mo></mtd><mtd columnalign="left"><mi>j</mi><mo>&#x0003E;</mo><mi>i</mi></mtd></mtr></mtable></mrow></mrow></math></div><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Causal mask (1 = allowed)" style="max-width:292px"><title>Causal mask (1 = allowed)</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text></svg><figcaption>The mask: lower triangle allowed.</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Scaled scores after masking" style="max-width:292px"><title>Scaled scores after masking</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.00</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.24</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.00</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2.83</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.24</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">5.66</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#f1efea" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">−∞</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.24</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.00</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">4.24</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.00</text></svg><figcaption>Masked scores: −∞ in the upper triangle.</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Weights after softmax" style="max-width:292px"><title>Weights after softmax</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.000</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#04716b" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.986</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fbf8ee" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.014</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#f3f4ea" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.045</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#cfe0d7" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.187</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#3b8f88" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.768</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#81b5ad" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.493</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fdf9ef" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#81b5ad" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.493</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fdf9ef" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text></svg><figcaption>Weights: zeros above the diagonal; each row still sums to 1.</figcaption></figure></div><p>Our running example extended with a fourth token, “down”. Look at row 1: “the” can only see itself, so its weight on itself is exactly 1. Compare with the unmasked weights, where “the” mostly looked at “cat”: the mask changes the result, as it should.</p><blockquote class="paper-quote"><p>“We implement this inside of scaled dot-product attention by masking out (setting to −∞) all values in the input of the softmax which correspond to illegal connections.”</p><span class="src">📄 The paper, §3.2.3</span></blockquote><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/mask.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// The decoder's "no peeking at the future" mask: position `i` sees `0..=i`.</span>
+<span class="tk-com">/// Drawn as a lower-triangular grid.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">causal</span>(n: usize) -&gt; <span class="tk-ty">Mask</span> {
+    <span class="tk-kw">let</span> allowed = (<span class="tk-num">0</span>..n).flat_map(|i| (<span class="tk-num">0</span>..n).map(<span class="tk-kw">move</span> |j| j &lt;= i)).collect();
+    <span class="tk-ty">Mask</span> { rows: n, cols: n, allowed }
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/attention.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">causal_mask</span>(n: int) -&gt; torch.<span class="tk-ty">Tensor</span>:
+    <span class="tk-str">"""Lower-triangular True: position i may look at 0..=i."""</span>
+    <span class="tk-kw">return</span> torch.tril(torch.ones(n, n, dtype=torch.bool))
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">padding_mask</span>(n_queries: int, n_keys: int, valid: int) -&gt; torch.<span class="tk-ty">Tensor</span>:
+    <span class="tk-kw">return</span> (torch.arange(n_keys) &lt; valid).expand(n_queries, n_keys)</code></pre></figure></div><div class="code-solo"><figure class="code-card"><figcaption>🦀 Rust · <code>code/rust/src/mask.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Sets every forbidden score to `-inf`, so softmax gives it probability 0.</span>
+<span class="tk-com">/// This is the paper's "masking out (setting to -inf) all values in the input of</span>
+<span class="tk-com">/// the softmax which correspond to illegal connections" (section 3.2.3).</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when the mask and score grids differ in size.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">apply</span>(&amp;<span class="tk-kw">self</span>, scores: &amp;<span class="tk-ty">Matrix</span>) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">if</span> scores.shape() != <span class="tk-kw">self</span>.shape() {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"Mask::apply"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"mask {:?} on scores {:?}"</span>, <span class="tk-kw">self</span>.shape(), scores.shape())));
+    }
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span>::from_fn(scores.rows(), scores.cols(), |i, j| {
+        <span class="tk-kw">if</span> <span class="tk-kw">self</span>.allows(i, j) { scores.get(i, j) } <span class="tk-kw">else</span> { f64::<span class="tk-ty">NEG_INFINITY</span> }
+    }))
+}</code></pre></figure></div><div class="callout"><strong>🧪 Tested, not trusted</strong> The Rust test suite changes the last target token and checks that the logits at all earlier positions stay bit-identical, while the last one changes. If the mask were wrong, the future would leak backwards and that test would fail.</div></section><section id="padding" aria-labelledby="padding-h"><p class=section-kicker><span aria-hidden="true">📦</span> The padding mask</p><h2 id="padding-h">Batches are rectangles; sentences are not</h2><p>Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with <code>&lt;pad&gt;</code> tokens (you can see <code>&lt;pad&gt;</code> in the paper's appendix plots, Figures 3 to 5). Padding must not influence real tokens, so a <strong>padding mask</strong> hides the pad positions as keys. Below, the fourth token is treated as padding:</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Padding mask" style="max-width:292px"><title>Padding mask</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#166744" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text></svg><figcaption>Key 4 is padding: hidden from every query.</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Weights with padding mask" style="max-width:292px"><title>Weights with padding mask</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fbf8ee" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.011</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.795</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#c1d8cf" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.193</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#60a39c" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fdf9ef" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#60a39c" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#f0f2e8" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.045</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#c3d9d0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.187</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#09746e" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.768</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#60a39c" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fdf9ef" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#60a39c" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text></svg><figcaption>No weight ever lands on the padded column.</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 270" role="img" aria-label="Causal and padding together" style="max-width:292px"><title>Causal and padding together</title><defs></defs><text x="84.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="140.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="196.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="252.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">down</text><text x="46.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="57.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.000</text><rect x="113.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="169.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="225.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="57.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#b94052" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.986</text><rect x="113.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fef7ee" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.014</text><rect x="169.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><rect x="225.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="57.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fcf1e9" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.045</text><rect x="113.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#f2d7d2" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.187</text><rect x="169.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#c86975" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">0.768</text><rect x="225.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text><text x="46.0" y="234.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">down</text><rect x="57.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#dc9ca1" stroke="#ffffff" stroke-width="1"/><text x="84.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="113.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fef9ef" stroke="#ffffff" stroke-width="1"/><text x="140.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.007</text><rect x="169.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#dc9ca1" stroke="#ffffff" stroke-width="1"/><text x="196.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.496</text><rect x="225.0" y="203.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="252.0" y="234.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0.000</text></svg><figcaption>Decoder self-attention in a batch uses both.</figcaption></figure></div><p>The paper does not spell the padding mask out, but its implementation (tensor2tensor) uses one, and so does every library: PyTorch calls it <code>key_padding_mask</code>. Rows belonging to padded queries produce outputs that are simply ignored by the loss.</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Mask patterns and the models that use them</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Bidirectional (no mask)</strong></td><td>Every token sees every token.</td><td>This paper's encoder; BERT.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Causal</strong></td><td>Each token sees only itself and the past.</td><td>This paper's decoder; GPT; every chat LLM.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Padding</strong></td><td>Hide <code>&lt;pad&gt;</code> keys.</td><td>Every batched implementation, this one included.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Prefix-LM</strong></td><td>Bidirectional over a prompt prefix, causal after it.</td><td>UniLM, T5 variants, PaLM-style experiments.</td><td>came later</td></tr><tr><td><strong>Sliding window</strong></td><td>Each token sees only the last w tokens.</td><td>Longformer, Mistral 7B.</td><td>close to §4's “restricted” attention</td></tr><tr><td><strong>Block-sparse / dilated</strong></td><td>Fixed sparse patterns to cut the n² cost.</td><td>Sparse Transformer (2019), BigBird.</td><td>came later</td></tr></tbody></table></div><p class="section-intro">The paper uses three mask types: none in the encoder, causal and padding in the decoder, padding in cross-attention.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Masks</h2><details class="more"><summary>❓ Why is the mask applied before the softmax rather than to the weights after it?</summary><div class="det"><p>Setting scores to −∞ before softmax gives exactly zero weight and the remaining weights automatically renormalise to sum to 1. Zeroing after softmax would leave rows that no longer sum to 1.</p></div></details><details class="more"><summary>❓ What would happen if you trained the decoder without the causal mask?</summary><div class="det"><p>Each position could see the next target token in its input and copy it. Training loss would look great, but at generation time (no future available) the model would fail.</p></div></details><details class="more"><summary>❓ What is the shape of the score grid in encoder-decoder attention for a 7-token source and a 5-token target prefix?</summary><div class="det"><p>5 × 7: one row per target query, one column per source key.</p></div></details><details class="more"><summary>❓ Does the encoder use a causal mask?</summary><div class="det"><p>No. The whole source sentence is known in advance, so every source token may look at every other one (only padding is masked).</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="09-multi-head.html"><small>⬅️ Previous · Chapter 09</small><strong>🐙 Multi-head attention</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="11-ffn-residual-norm.html"><small>Next · Chapter 11 ➡️</small><strong>🧱 Feed-forward, residuals, LayerNorm, dropout</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · The causal mask: because spoilers ruin both movies and language models. 🍿</div></footer>
+</body>
+</html>

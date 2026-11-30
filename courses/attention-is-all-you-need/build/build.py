@@ -24,7 +24,21 @@ from lib import course, core  # noqa: E402
 
 KIT_RENDER = core.KIT / "render.py"
 SPECS = COURSE / "build" / "specs"
-NUMBERS = json.loads((COURSE / "raw" / "numbers.json").read_text(encoding="utf-8"))
+_SPECIAL = {"NaN": float("nan"), "Infinity": float("inf"), "-Infinity": float("-inf")}
+
+
+def _floats(x):
+    """The Rust JSON writer stores non-finite floats as strings; turn them back into floats."""
+    if isinstance(x, str):
+        return _SPECIAL.get(x, x)
+    if isinstance(x, list):
+        return [_floats(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _floats(v) for k, v in x.items()}
+    return x
+
+
+NUMBERS = _floats(json.loads((COURSE / "raw" / "numbers.json").read_text(encoding="utf-8")))
 
 HEX = re.compile(r"#([0-9a-fA-F]{6})\b|#([0-9a-fA-F]{3})\b")
 RGB = re.compile(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")
