@@ -75,6 +75,30 @@ def nav_cards(slug: str) -> str:
     return f'<nav class="chapter-nav" aria-label="Chapter navigation">{"".join(cards)}</nav>'
 
 
+def reference_page(slug: str, title: str, paint: str, lede: str, sections: list[dict], joke: str) -> dict:
+    """A root-level reference page (paper map, notation, glossary) with links back into the course."""
+    from .core import rich
+    others = " · ".join(f"[{t}]({s}.html)" for s, t, _ in REFERENCE if s != slug)
+    return {
+        "title": title,
+        "description": f"Attention Is All You Need, explained: {title}.",
+        "extraCss": CSS,
+        "hero": {
+            "eyebrow": "📚 Reference shelf",
+            "title": title,
+            "paint": paint,
+            "lede": {"html": f'<p class="lede">{rich(lede)}</p>'},
+            "note": {
+                "stamp": "📄 arXiv:1706.03762v7",
+                "headline": "🧭 Navigate",
+                "text": [{"html": rich("[🏠 Course home](index.html) · [🗺️ Chapter 00](chapters/00-welcome.html)")}, {"html": rich(others)}],
+            },
+        },
+        "sections": sections,
+        "footer": {"strong": "Attention Is All You Need, explained", "text": joke},
+    }
+
+
 def chapter_page(slug: str, paint: str, lede: str, learn: list[str], sections: list[dict], joke: str) -> dict:
     """Wraps a chapter's sections in the shared hero, navigation and footer."""
     from .core import rich

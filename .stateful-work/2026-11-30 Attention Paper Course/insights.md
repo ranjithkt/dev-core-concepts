@@ -48,5 +48,12 @@
 - Index page reads the Rust test count (#[test] occurrences) and the cross-check summary from raw/check_against_rust.txt: no hand-typed stats.
 - Page modules: build/pages/chNN.py with build(N); course.chapter_page wraps hero (progress ring stop i+1 of 23), nav cards, footer joke.
 
+## Accuracy decisions (2026-11-30)
+- Authors: eight total; Aidan Gomez (U Toronto) "work performed while at Google Brain"; Illia Polosukhin "while at Google Research". Conference: NIPS 2017 (now NeurIPS).
+- Avoid unverifiable hard numbers (citation counts); say "one of the most cited papers in computer science".
+- Claude internals not public: say so wherever modern LLMs are discussed (Part IV).
+- Public configs used in Part IV numbers: Llama-2-7B-like (32 layers, 32 heads, d_head 128); GQA 8 KV heads (Llama 3 8B); GPT-3 175B on 300B tokens; Chinchilla 70B on 1.4T; Llama 2 70B on 2T.
+- Figures 3-5 are schematic redraws (illustrative arc strengths), labelled as such.
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

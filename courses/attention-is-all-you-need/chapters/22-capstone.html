@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 22 · Capstone: read the paper with me</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 22: Capstone: read the paper with me. Section by section, every sentence linked to its chapter; the final quiz.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🎓</span> Capstone · Chapter 22</div><h1>Capstone: read the paper with me <span class=paint>read the paper with me</span></h1><p class="lede">The finish line: read the real paper, section by section, with this page as your companion. Every block quotes the paper, translates it into plain words, and links to the chapters that taught each piece. Then a final exam, and where to go next. 🎓</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: whole paper</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="100% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="263.9 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">100%</text></svg><span>Stop 23 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• read every section of the paper and explain it in your own words</p><p>• pass the final exam across all sections</p><p>• pick a next project to keep the knowledge alive</p><p><a href="21-inference-at-scale.html">⬅️ 21</a> · <a href="../index.html">🏠 Home</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#how">Open the paper next to this page</a><a href="#abstract">The pitch</a><a href="#background">Background: who else was trying</a><a href="#arch">The architecture</a><a href="#attention">Scaled dot-product attention</a><a href="#multihead">Multi-head attention</a><a href="#uses">Three uses of attention</a><a href="#ffn">Feed-forward networks, embeddings and softmax</a><a href="#pe">Positional encoding</a><a href="#why">Why self-attention</a><a href="#training">Training</a><a href="#results">Results</a><a href="#conclusion">Conclusion, future work, attention visualizations</a><a href="#final-quiz">Fifteen questions across the whole paper</a><a href="#next">Keep building</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="how" aria-labelledby="how-h"><p class=section-kicker><span aria-hidden="true">🎓</span> How to use this chapter</p><h2 id="how-h">Open the paper next to this page</h2><p>Open the paper itself: the <a href="https://arxiv.org/abs/1706.03762">arXiv abstract page</a>, the <a href="https://arxiv.org/html/1706.03762v7">HTML version</a> or your PDF. Read each section of the paper first, then the matching block below: a key sentence or two, what they mean in plain words, and the chapters where you learned the pieces. If any sentence still feels foggy, follow its link back. When you can read the paper without needing this page, you have finished the course. 🏁</p></section><section id="abstract" aria-labelledby="abstract-h"><p class=section-kicker><span aria-hidden="true">📄</span> Abstract and §1</p><h2 id="abstract-h">The pitch</h2><blockquote class="paper-quote"><p>“We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.”</p><span class="src">📄 The paper, Abstract</span></blockquote><blockquote class="paper-quote"><p>“In this work we propose the Transformer, a model architecture eschewing recurrence and instead relying entirely on an attention mechanism to draw global dependencies between input and output.”</p><span class="src">📄 The paper, §1 Introduction</span></blockquote><p>Translation systems in 2017 were recurrent encoder-decoders with attention bolted on. Recurrence forces step-by-step computation, which wastes parallel hardware. The paper keeps the attention and throws away the recurrence. The headline results (28.4 and 41.8 BLEU after 3.5 days on 8 GPUs) come later, in §6.</p><p class="section-intro">📚 Learned in: <a href="00-welcome.html">Ch 00</a> · <a href="01-the-job-tokens.html">Ch 01</a> · <a href="06-before-2017.html">Ch 06</a></p></section><section id="background" aria-labelledby="background-h"><p class=section-kicker><span aria-hidden="true">📄</span> §2</p><h2 id="background-h">Background: who else was trying</h2><blockquote class="paper-quote"><p>“Self-attention, sometimes called intra-attention is an attention mechanism relating different positions of a single sequence in order to compute a representation of the sequence.”</p><span class="src">📄 The paper, §2 Background</span></blockquote><p>Convolutional models (ByteNet, ConvS2S) already computed in parallel, but distant positions needed many layers to connect. Self-attention had been used before, always alongside an RNN. The novelty is relying on it alone, with multi-head attention countering the “reduced effective resolution due to averaging”.</p><p class="section-intro">📚 Learned in: <a href="06-before-2017.html">Ch 06</a> · <a href="09-multi-head.html">Ch 09</a> · <a href="14-why-self-attention.html">Ch 14</a></p></section><section id="arch" aria-labelledby="arch-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3, §3.1, Figure 1</p><h2 id="arch-h">The architecture</h2><blockquote class="paper-quote"><p>“The encoder is composed of a stack of N = 6 identical layers. Each layer has two sub-layers. The first is a multi-head self-attention mechanism, and the second is a simple, position-wise fully connected feed-forward network.”</p><span class="src">📄 The paper, §3.1</span></blockquote><blockquote class="paper-quote"><p>“That is, the output of each sub-layer is LayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer itself.”</p><span class="src">📄 The paper, §3.1</span></blockquote><p>An encoder-decoder, both stacks six layers deep, every sub-layer wrapped in a residual connection plus LayerNorm, every vector 512 wide so the additions work. The decoder adds cross-attention to the encoder output and masks its self-attention so position i only sees positions before it, which together with the one-position shift makes training parallel and honest.</p><p class="section-intro">📚 Learned in: <a href="10-masks-three-uses.html">Ch 10</a> · <a href="11-ffn-residual-norm.html">Ch 11</a> · <a href="13-full-architecture.html">Ch 13</a></p></section><section id="attention" aria-labelledby="attention-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3.2, §3.2.1, equation 1, footnote 4</p><h2 id="attention-h">Scaled dot-product attention</h2><blockquote class="paper-quote"><p>“An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors.”</p><span class="src">📄 The paper, §3.2</span></blockquote><blockquote class="paper-quote"><p>“We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values.”</p><span class="src">📄 The paper, §3.2.1</span></blockquote><p>A soft dictionary lookup: queries are compared with keys by dot products, the scores become weights by softmax, and the output is a weighted average of the values. All queries at once: softmax(QKᵀ/√d_k)V. The division by √d_k keeps scores at unit scale because a d_k-term dot product of unit-variance numbers has variance d_k (footnote 4); otherwise softmax saturates and gradients vanish. Dot products were chosen over additive attention because they are one fast matrix multiplication.</p><p class="section-intro">📚 Learned in: <a href="02-vectors-matrices.html">Ch 02</a> · <a href="04-softmax-loss.html">Ch 04</a> · <a href="07-qkv.html">Ch 07</a> · <a href="08-scaled-dot-product.html">Ch 08</a></p></section><section id="multihead" aria-labelledby="multihead-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3.2.2, Figure 2</p><h2 id="multihead-h">Multi-head attention</h2><blockquote class="paper-quote"><p>“Instead of performing a single attention function with dmodel-dimensional keys, values and queries, we found it beneficial to linearly project the queries, keys and values h times with different, learned linear projections to dk, dk and dv dimensions, respectively.”</p><span class="src">📄 The paper, §3.2.2</span></blockquote><p>Eight attention heads, each working in its own 64-dimensional projection, run in parallel; their outputs are concatenated and mixed by W^O. Same cost as one 512-wide head, but each head can attend to something different.</p><p class="section-intro">📚 Learned in: <a href="09-multi-head.html">Ch 09</a></p></section><section id="uses" aria-labelledby="uses-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3.2.3</p><h2 id="uses-h">Three uses of attention</h2><blockquote class="paper-quote"><p>“We need to prevent leftward information flow in the decoder to preserve the auto-regressive property. We implement this inside of scaled dot-product attention by masking out (setting to −∞) all values in the input of the softmax which correspond to illegal connections.”</p><span class="src">📄 The paper, §3.2.3</span></blockquote><p>Encoder self-attention (everyone sees everyone), decoder self-attention (masked: only the past) and encoder-decoder attention (decoder queries, encoder keys and values). The mask uses −∞ so softmax assigns exactly zero weight.</p><p class="section-intro">📚 Learned in: <a href="10-masks-three-uses.html">Ch 10</a></p></section><section id="ffn" aria-labelledby="ffn-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3.3, equation 2, §3.4</p><h2 id="ffn-h">Feed-forward networks, embeddings and softmax</h2><blockquote class="paper-quote"><p>“In addition to attention sub-layers, each of the layers in our encoder and decoder contains a fully connected feed-forward network, which is applied to each position separately and identically.”</p><span class="src">📄 The paper, §3.3</span></blockquote><blockquote class="paper-quote"><p>“In our model, we share the same weight matrix between the two embedding layers and the pre-softmax linear transformation, similar to [30]. In the embedding layers, we multiply those weights by √dmodel.”</p><span class="src">📄 The paper, §3.4</span></blockquote><p>Each token passes through a 512 → 2048 → 512 ReLU network on its own. Tokens become vectors through a learned embedding table, which is shared with the output layer (weight tying) and scaled by √512 so that word identity is not swamped by the positional signal.</p><p class="section-intro">📚 Learned in: <a href="03-neural-nets.html">Ch 03</a> · <a href="05-embeddings.html">Ch 05</a> · <a href="11-ffn-residual-norm.html">Ch 11</a></p></section><section id="pe" aria-labelledby="pe-h"><p class=section-kicker><span aria-hidden="true">📄</span> §3.5</p><h2 id="pe-h">Positional encoding</h2><blockquote class="paper-quote"><p>“We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions, since for any fixed offset k, PEpos+k can be represented as a linear function of PEpos.”</p><span class="src">📄 The paper, §3.5</span></blockquote><p>Attention is blind to order, so sine and cosine waves of geometrically spaced wavelengths are added to the embeddings. Shifting by k positions is a rotation of each sin/cos pair, a fixed linear map. Learned position embeddings worked just as well (Table 3, row E); sinusoids were kept in the hope of extrapolating to longer sequences.</p><p class="section-intro">📚 Learned in: <a href="12-positional-encoding.html">Ch 12</a></p></section><section id="why" aria-labelledby="why-h"><p class=section-kicker><span aria-hidden="true">📄</span> §4, Table 1</p><h2 id="why-h">Why self-attention</h2><blockquote class="paper-quote"><p>“As noted in Table 1, a self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.”</p><span class="src">📄 The paper, §4</span></blockquote><p>Three yardsticks: compute per layer (n²d versus nd²: cheaper when n &lt; d), sequential steps (O(1) versus O(n)), and path length between any two positions (O(1) versus O(n) or O(log n)). Self-attention wins all three for sentence-length inputs; for very long inputs, attention could be restricted to a neighbourhood.</p><p class="section-intro">📚 Learned in: <a href="14-why-self-attention.html">Ch 14</a> · <a href="21-inference-at-scale.html">Ch 21</a></p></section><section id="training" aria-labelledby="training-h"><p class=section-kicker><span aria-hidden="true">📄</span> §5</p><h2 id="training-h">Training</h2><blockquote class="paper-quote"><p>“We trained our models on one machine with 8 NVIDIA P100 GPUs.”</p><span class="src">📄 The paper, §5.2</span></blockquote><blockquote class="paper-quote"><p>“This corresponds to increasing the learning rate linearly for the first warmup_steps training steps, and decreasing it thereafter proportionally to the inverse square root of the step number. We used warmup_steps = 4000.”</p><span class="src">📄 The paper, §5.3</span></blockquote><p>About 4.5M English-German sentence pairs with a shared 37K BPE vocabulary, batches of about 25,000 + 25,000 tokens grouped by length, 100,000 steps (12 hours) for the base model. Adam with β₂ = 0.98 and ε = 10⁻⁹, a warmup-then-inverse-square-root learning rate (equation 3), residual dropout 0.1 and label smoothing 0.1 (which hurts perplexity but helps BLEU).</p><p class="section-intro">📚 Learned in: <a href="01-the-job-tokens.html">Ch 01</a> · <a href="15-training.html">Ch 15</a></p></section><section id="results" aria-labelledby="results-h"><p class=section-kicker><span aria-hidden="true">📄</span> §6, Tables 2, 3, 4</p><h2 id="results-h">Results</h2><blockquote class="paper-quote"><p>“Even our base model surpasses all previously published models and ensembles, at a fraction of the training cost of any of the competitive models.”</p><span class="src">📄 The paper, §6.1</span></blockquote><blockquote class="paper-quote"><p>“While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads.”</p><span class="src">📄 The paper, §6.2</span></blockquote><p>New state of the art on English-German (28.4) and English-French (41.8) with beam search (beam 4, length penalty 0.6) and checkpoint averaging, at a fraction of competitors' training FLOPs. The ablations show what matters: heads, key size, model size, dropout, label smoothing. And the same model, barely tuned, parses English sentences competitively.</p><p class="section-intro">📚 Learned in: <a href="16-decoding.html">Ch 16</a> · <a href="17-results.html">Ch 17</a></p></section><section id="conclusion" aria-labelledby="conclusion-h"><p class=section-kicker><span aria-hidden="true">📄</span> §7 and the appendix</p><h2 id="conclusion-h">Conclusion, future work, attention visualizations</h2><blockquote class="paper-quote"><p>“In this work, we presented the Transformer, the first sequence transduction model based entirely on attention, replacing the recurrent layers most commonly used in encoder-decoder architectures with multi-headed self-attention.”</p><span class="src">📄 The paper, §7 Conclusion</span></blockquote><blockquote class="paper-quote"><p>“We plan to extend the Transformer to problems involving input and output modalities other than text and to investigate local, restricted attention mechanisms to efficiently handle large inputs and outputs such as images, audio and video. Making generation less sequential is another research goals of ours.”</p><span class="src">📄 The paper, §7 Conclusion</span></blockquote><p>Every item on that future-work list happened: images (Vision Transformer, 2020), audio (Whisper), local attention (sliding windows), faster generation (speculative decoding). And the appendix figures show heads learning long-range links and pronoun resolution on their own. (Yes, “another research goals” is in the original. We left it alone.)</p><p class="section-intro">📚 Learned in: <a href="18-what-heads-learned.html">Ch 18</a> · <a href="19-decoder-only-and-modern-blocks.html">Ch 19</a> · <a href="20-scaling.html">Ch 20</a> · <a href="21-inference-at-scale.html">Ch 21</a></p></section><section id="final-quiz" aria-labelledby="final-quiz-h"><p class=section-kicker><span aria-hidden="true">🏆</span> The final exam</p><h2 id="final-quiz-h">Fifteen questions across the whole paper</h2><details class="more"><summary>❓ What two things did the Transformer remove from earlier sequence models?</summary><div class="det"><p>Recurrence and convolutions.</p></div></details><details class="more"><summary>❓ Write equation 1 and give the shape of each matrix for n tokens with d_k = d_v = 64.</summary><div class="det"><p>softmax(QKᵀ/√d_k)V. Q, K, V are n × 64; QKᵀ is n × n; the output is n × 64.</p></div></details><details class="more"><summary>❓ Why divide by √d_k?</summary><div class="det"><p>Dot products of d_k unit-variance terms have variance d_k; dividing by √d_k restores unit variance so softmax does not saturate and its gradients do not vanish.</p></div></details><details class="more"><summary>❓ What do multiple heads buy, and what do they cost?</summary><div class="det"><p>Several independent attention patterns per layer (different subspaces); the same parameters and roughly the same compute as one full-width head.</p></div></details><details class="more"><summary>❓ Name the three uses of attention in the model.</summary><div class="det"><p>Encoder self-attention, masked decoder self-attention, encoder-decoder attention.</p></div></details><details class="more"><summary>❓ Why does the decoder need a mask during training but the encoder does not?</summary><div class="det"><p>Training feeds the whole target at once (teacher forcing); without the mask a position could see the token it must predict. The source is fully known, so the encoder needs no causal mask.</p></div></details><details class="more"><summary>❓ Write the FFN and give its sizes in the base model.</summary><div class="det"><p>max(0, xW₁ + b₁)W₂ + b₂ with W₁: 512 × 2048 and W₂: 2048 × 512, applied to each position separately.</p></div></details><details class="more"><summary>❓ What exactly is “Add &amp; Norm”?</summary><div class="det"><p>LayerNorm(x + Sublayer(x)): a residual connection followed by layer normalisation.</p></div></details><details class="more"><summary>❓ Why does the model need positional encodings, and what property motivated sinusoids?</summary><div class="det"><p>Self-attention ignores order; sinusoids make PE(pos + k) a linear function (rotation) of PE(pos), so relative offsets are easy to learn.</p></div></details><details class="more"><summary>❓ What three matrices share weights in §3.4, and by what are embeddings multiplied?</summary><div class="det"><p>The encoder input embedding, the decoder input embedding and the pre-softmax output layer; the embeddings are multiplied by √d_model.</p></div></details><details class="more"><summary>❓ From Table 1: when is self-attention cheaper per layer than a recurrent layer?</summary><div class="det"><p>When the sequence length n is smaller than the representation width d (n²d &lt; nd²).</p></div></details><details class="more"><summary>❓ Describe the learning-rate schedule in one sentence.</summary><div class="det"><p>Linear warmup for 4,000 steps, then decay proportional to 1/√step, scaled by d_model^−0.5.</p></div></details><details class="more"><summary>❓ What does label smoothing do to perplexity and to BLEU, and why?</summary><div class="det"><p>Perplexity gets worse (the model is trained to stay slightly unsure) while BLEU improves (better generalisation).</p></div></details><details class="more"><summary>❓ Which decoding settings did the paper use for translation?</summary><div class="det"><p>Beam search with beam size 4, length penalty α = 0.6, maximum output length input + 50, plus checkpoint averaging (5 for base, 20 for big).</p></div></details><details class="more"><summary>❓ Name one slip in the paper.</summary><div class="det"><p>Any of: “three types of regularization” with two described (§5.4); 41.0 vs 41.8 BLEU (§6.1 vs abstract and Table 2); BPE cited as [3] instead of [31] (§5.1).</p></div></details></section><section id="next" aria-labelledby="next-h"><p class=section-kicker><span aria-hidden="true">🚀</span> Where to go next</p><h2 id="next-h">Keep building</h2><div class="card-grid"><article class="card coral"><span class=tag>🦀 Extend the crate</span><h3>Add training</h3><p>Implement backprop for the attention layer in <code>code/rust</code> and train the tiny model to copy or reverse a sequence. You will need everything from Chapters 03, 08 and 15.</p></article><article class="card coral"><span class=tag>📓 The Annotated Transformer</span><h3>Harvard NLP</h3><p><a href="https://nlp.seas.harvard.edu/annotated-transformer/">nlp.seas.harvard.edu/annotated-transformer</a>: the paper interleaved with a complete PyTorch implementation.</p></article><article class="card coral"><span class=tag>🎨 The Illustrated Transformer</span><h3>Jay Alammar</h3><p><a href="https://jalammar.github.io/illustrated-transformer/">jalammar.github.io/illustrated-transformer</a>: a classic visual walkthrough, good as a second angle.</p></article><article class="card coral"><span class=tag>🧑‍💻 nanoGPT</span><h3>Andrej Karpathy</h3><p><a href="https://github.com/karpathy/nanoGPT">github.com/karpathy/nanoGPT</a>: a small, readable decoder-only GPT you can train on a laptop or a single GPU.</p></article><article class="card coral"><span class=tag>📦 The original code</span><h3>tensor2tensor</h3><p><a href="https://github.com/tensorflow/tensor2tensor">github.com/tensorflow/tensor2tensor</a>: linked from the paper's conclusion (now archived).</p></article></div><div class="callout"><strong>🎓 Certificate of completion</strong> This certifies that you have read “Attention Is All You Need”, understood every equation, counted 65 million parameters by hand (give or take 2 million), and found three bugs in a famous paper. You may now explain Transformers at parties. Results at parties not guaranteed. 🥳</div></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="21-inference-at-scale.html"><small>⬅️ Previous · Chapter 21</small><strong>⚡ Inference at scale: KV cache, long context, sampling</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · You made it! Your attention was, in fact, all you needed. 🎉</div></footer>
+</body>
+</html>
