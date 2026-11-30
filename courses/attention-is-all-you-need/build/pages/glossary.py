@@ -10,7 +10,7 @@ TERMS = [
     ("Activation function", "A non-linear function applied element-wise between layers (ReLU, GELU, SiLU).", "03"),
     ("Adam", "An optimizer that adapts each parameter's step size using running averages of gradients and squared gradients.", "15"),
     ("Add & Norm", "LayerNorm(x + Sublayer(x)): a residual connection followed by layer normalisation.", "11"),
-    ("Additive attention", "Bahdanau's scoring with a small network, vᵀ tanh(qW₁ + kW₂).", "06"),
+    ("Additive attention", "Bahdanau's scoring with a small network, tanh(qW₁ + kW₂) · v (row vectors q and k).", "06"),
     ("Anaphora resolution", "Working out what a pronoun refers to (Figure 4).", "18"),
     ("Attention", "A differentiable lookup: weights from query-key similarity, output = weighted sum of values.", "07"),
     ("Autoregressive", "Generating one token at a time, each conditioned on the ones before.", "01"),

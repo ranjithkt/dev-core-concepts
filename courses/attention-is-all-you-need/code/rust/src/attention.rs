@@ -77,7 +77,8 @@ pub fn dot_product_attention_unscaled(q: &Matrix, k: &Matrix, v: &Matrix) -> Res
 }
 
 // ANCHOR: additive_scores
-/// Additive (Bahdanau) attention scores: `score(q, k) = vᵀ tanh(q W_q + k W_k)`.
+/// Additive (Bahdanau) attention scores: `score(q, k) = tanh(q W_q + k W_k) · v`
+/// (row vectors q and k, as everywhere in this crate).
 ///
 /// A tiny one-hidden-layer network judges each (query, key) pair. It works well,
 /// but it cannot be written as one big matrix multiply, so it is slower in practice:

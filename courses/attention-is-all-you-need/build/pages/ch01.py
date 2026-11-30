@@ -18,7 +18,7 @@ def three_ways() -> str:
     rows = [
         ("🔡 characters", list("The cats are unbelievably fluffy"), "coral_soft", "coral", "tiny vocabulary (~100), very long sequences"),
         ("📖 words", ["The", "cats", "are", "unbelievably", "fluffy"], "orange_soft", "orange", "short sequences, but a huge vocabulary and no plan for unseen words"),
-        ("🧩 subwords", ["The", "▁cat", "s", "▁are", "▁un", "believ", "ably", "▁fluff", "y"], "teal_soft", "teal", "the compromise: ~37,000 pieces, any word can be spelled"),
+        ("🧩 subwords", ["The", "▁cat", "s", "▁are", "▁un", "believ", "ably", "▁fluff", "y"], "teal_soft", "teal", "the compromise: ~37,000 pieces, any word made of known characters can be spelled"),
     ]
     for i, (label, toks, f, st, note) in enumerate(rows):
         y = 26 + i * 92
@@ -82,7 +82,7 @@ def build(N) -> dict:
             ),
             figure(three_ways(), "Characters make sequences very long. Words make the vocabulary enormous and break on any word never seen in training. **Subwords** split rare words into frequent pieces (the ▁ marks “starts a new word”; this split is illustrative, not from a real tokenizer)."),
             p(
-                "Subword tokenizers keep common words whole (“The”, “are”) and spell rare words from pieces (“un”, “believ”, “ably”). The vocabulary stays a manageable size, every possible word can still be written, and pieces like “un” or “ably” carry meaning the model can reuse. 🧩",
+                "Subword tokenizers keep common words whole (“The”, “are”) and spell rare words from pieces (“un”, “believ”, “ably”). The vocabulary stays a manageable size, any word made of characters the tokenizer knows can still be written (byte-level BPE, below, extends that to any text at all), and pieces like “un” or “ably” carry meaning the model can reuse. 🧩",
                 "If you have ever wondered why an LLM struggles to count the r's in “strawberry”: it may see something like “str” + “aw” + “berry”, not ten letters. Tokens are also what API bills and context windows are measured in. Now you know what you are paying for. 💸",
             ),
         ),
@@ -104,13 +104,13 @@ def build(N) -> dict:
             table(
                 ["Word", "Tokens after 10 merges", "Comment"],
                 [[f"`{w}`", " · ".join(f"`{t}`" for t in toks),
-                  {"low": "frequent: one token", "newest": "frequent: one token", "lowest": "never seen, built from `low` + `est</w>` 🎉", "newer": "never seen, spelled from pieces", "wider": "rare: mostly characters"}.get(w, "")]
+                  {"low": "frequent: one token", "newest": "frequent: one token", "lowest": "never seen, built from `low` + `est</w>` 🎉", "newer": "never seen, spelled from pieces", "wider": "never seen: mostly characters"}.get(w, "")]
                  for w, toks in c["tokenized"].items()],
-                note="The unseen word “lowest” still gets a sensible two-piece spelling. That is the whole point: no word is ever out of vocabulary.",
+                note="The unseen word “lowest” still gets a sensible two-piece spelling. That is the whole point: no word made of known characters is ever out of vocabulary.",
             ),
             code_pair("bpe.rs", "learn_merges", "tokenize_bpe.py", "learn_merges"),
             code_pair("bpe.rs", "apply_merges", "tokenize_bpe.py", "apply_merges",
-                      note="Tokenizing a new word replays the merges in the order they were learned. Production tokenizers (Hugging Face `tokenizers`, `sentencepiece`, `tiktoken`) do the same thing with faster data structures."),
+                      note="Tokenizing a new word replays the merges in the order they were learned. Production BPE tokenizers (Hugging Face `tokenizers`, `tiktoken`, SentencePiece in BPE mode) do the same thing with faster data structures; SentencePiece's unigram mode works differently, scoring whole segmentations."),
         ),
         section(
             "paper-data", "📦 What the paper fed it", "Datasets and vocabularies (§5.1)",
@@ -149,15 +149,15 @@ def build(N) -> dict:
                 ("Byte-level BPE", "BPE over raw bytes, so any text, emoji included, is representable.", "GPT-2 onwards, `tiktoken`, LLaMA 3.", "came later"),
             ], note="The paper used two of the six: BPE for German, word-piece for French. Both split rare words into frequent pieces; they differ in how they pick merges."),
             menu([
-                ("Autoregressive", "One token at a time, left to right, each conditioned on the previous ones.", "This paper, GPT, Claude, every chat LLM.", True),
-                ("Non-autoregressive", "Predict all output tokens in parallel (faster, usually worse).", "Research since 2018 (for example Gu et al.).", "named as future work in §7"),
+                ("Autoregressive", "One token at a time, left to right, each conditioned on the previous ones.", "This paper, GPT, Claude, almost every chat LLM.", True),
+                ("Non-autoregressive", "Predict all output tokens in parallel (faster, usually worse).", "Research since 2018 (for example Gu et al.).", "a later answer to §7's goal of “less sequential” generation"),
                 ("Diffusion-style text", "Start from noise or masks, refine the whole sequence over several steps.", "Research and some recent code models.", "came later"),
             ], heading="Ways to produce the output sequence"),
         ),
         section(
             "quiz", "❓ Quick check", "Tokens and generation",
             quiz(
-                ("Why not just use whole words as tokens?", "The vocabulary would be enormous (every inflection, name and typo) and any word not seen in training would be unknown. Subwords keep the vocabulary around 30 to 40 thousand while still spelling every word."),
+                ("Why not just use whole words as tokens?", "The vocabulary would be enormous (every inflection, name and typo) and any word not seen in training would be unknown. Subwords keep the vocabulary around 30 to 40 thousand while still spelling every word made of known characters (byte-level BPE covers any text)."),
                 ("In the toy corpus, why is `e s` the first merge?", "It occurs in “newest” (6 times) and “widest” (3 times): 9 in total, tied with `s t` and `t </w>`. Ties go to the alphabetically smallest pair, `e s`."),
                 (r"What does the product $\prod_t P(y_t \mid y_{<t}, x)$ mean in plain words?", "The probability of a whole output sentence is the product of the probabilities of each token given the source and all tokens before it. Generation picks tokens one by one using exactly these conditional probabilities."),
                 ("Why did the paper use one shared vocabulary for English and German?", "The languages share many subword pieces, and a shared table allows one embedding matrix for the encoder input, decoder input and output layer (weight tying, Chapter 05)."),

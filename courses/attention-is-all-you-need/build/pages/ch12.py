@@ -66,7 +66,7 @@ def build(N) -> dict:
         section(
             "problem", "🔀 Attention cannot count", "Self-attention treats a sentence as a bag of words",
             p(
-                "Look back at equation 1: every token is compared with every other by a dot product, and the results are summed. Nothing in it knows that “dog” came first and “man” came last. Shuffle the input rows and the output rows shuffle the same way, with exactly the same values (mathematicians call this **permutation equivariance**). For an RNN, order was built in (it reads left to right); for the Transformer, order must be injected. 🧩",
+                "Look back at equation 1: every token is compared with every other by a dot product, and the results are summed. Nothing in it knows that “dog” came first and “man” came last. Shuffle the input rows and the output rows shuffle the same way, with exactly the same values (mathematicians call this **permutation equivariance**; it holds for self-attention with no mask and no position information, which is the situation here). For an RNN, order was built in (it reads left to right); for the Transformer, order must be injected. 🧩",
             ),
             figure(bag_of_words(), "Same three words, two meanings, identical attention outputs (just reordered). The model needs to be told where each word sits."),
             quote("§3.5 Positional Encoding", "Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens in the sequence."),
@@ -85,7 +85,7 @@ def build(N) -> dict:
             table(
                 ["Pair i (d_model = 512)", "Frequency 1/10000^(2i/512)", "Wavelength (positions)"],
                 [[str(r["i"]), f"{r['frequency']:.6g}", f"{r['wavelength']:,.1f}"] for r in wl],
-                note="“The wavelengths form a geometric progression from 2π to 10000 · 2π” (§3.5): each pair's wavelength is a constant factor longer than the previous one.",
+                note="“The wavelengths form a geometric progression from 2π to 10000 · 2π” (§3.5): each pair's wavelength is a constant factor longer than the previous one. The last pair stops just short of 10000 · 2π (exactly 2π · 10000^(1 − 2/d_model)).",
             ),
             code_pair("positional.rs", "sinusoidal", "layers.py", "sinusoidal",
                       note="The PyTorch version computes 1/10000^(2i/d) as exp(−ln(10000) · 2i/d): the same number, the way most implementations write it."),
@@ -97,11 +97,11 @@ def build(N) -> dict:
             eq(r"\begin{pmatrix} \sin(\omega(p+k)) \\ \cos(\omega(p+k)) \end{pmatrix} = \begin{pmatrix} \cos(\omega k) & \sin(\omega k) \\ -\sin(\omega k) & \cos(\omega k) \end{pmatrix} \begin{pmatrix} \sin(\omega p) \\ \cos(\omega p) \end{pmatrix}"),
             p(r"The matrix depends only on the offset $k$, not on $p$. Stack one such 2 × 2 rotation per pair along the diagonal and you get a fixed matrix $M_k$ with $PE_{pos+k} = M_k\, PE_{pos}$ for **every** position. A linear layer can learn to apply such a shift, so “look 3 tokens back” is a pattern the model can learn once and use anywhere."),
             figures((rotation(), "Each sin/cos pair is a point on a circle; moving k positions rotates it by k·ωᵢ."),),
-            p(f"Checked numerically: at $d_{{\\text{{model}}}} = 8$, $PE_3 M_5$ equals $PE_8$ to within {c['shift_max_error']:.1e} (floating-point noise)."),
+            p(f"Checked numerically at $d_{{\\text{{model}}}} = 8$. The code stores encodings as **row** vectors and multiplies from the right, so it uses the transpose: $PE_3\\, M_5^T$ equals $PE_8$ to within {c['shift_max_error']:.1e} (floating-point noise). That is why the crate's `shift_operator` below builds each 2 × 2 block transposed."),
             code_rust("positional.rs", "shift_operator"),
             figure(line_chart([{"label": "PE(40) · PE(40 + offset)", "points": sim, "color": "purple"}], "Similarity of position 40 to nearby positions (d_model = 64)",
                               x_label="offset from position 40", y_label="dot product", h=320),
-                   "Dot products between encodings peak at offset 0 and fall off symmetrically with distance: nearby positions look alike, distant ones less so. Useful raw material for attention."),
+                   "Dot products between encodings peak at offset 0, are symmetric, and trend downward with distance, with small wobbles (they are sums of cosines, so the decline is not perfectly smooth). Nearby positions generally look more alike: useful raw material for attention."),
         ),
         section(
             "learned", "🎓 Learned or fixed?", "Table 3 row (E)",
@@ -115,7 +115,7 @@ def build(N) -> dict:
             menu([
                 ("Sinusoidal absolute", "Fixed sin/cos vectors added to the input.", "This paper.", True),
                 ("Learned absolute", "A trainable table of position vectors.", "Tested in Table 3 (E); BERT, GPT-2.", "tested: same quality"),
-                ("Relative (Shaw et al. 2018)", "Learned vectors for distances i − j inside attention.", "Transformer-XL family.", "came later"),
+                ("Relative (Shaw et al. 2018)", "Learned vectors for clipped distances i − j inside attention.", "Shaw et al.; Transformer-XL (2019) uses a related but different relative scheme.", "came later"),
                 ("T5 relative bias", "A learned scalar added to the score, per distance bucket.", "T5 (2019).", "came later"),
                 ("RoPE", "Rotate queries and keys by position; scores depend on i − j.", "LLaMA, Mistral, most 2023+ LLMs.", "came later"),
                 ("ALiBi", "Subtract a penalty proportional to distance from each score.", "BLOOM, MPT.", "came later"),
@@ -125,7 +125,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Positional encoding",
             quiz(
-                ("Why does the Transformer need positional encodings at all?", "Self-attention is permutation-equivariant: without position information it treats a sentence as an unordered set of tokens."),
+                ("Why does the Transformer need positional encodings at all?", "Unmasked self-attention without position information is permutation-equivariant: it treats a sentence as an unordered set of tokens. (The encoder has no causal mask, so it would be completely blind to order.)"),
                 ("What is the positional encoding of position 0?", "(0, 1, 0, 1, ...): sin(0) = 0 in even dimensions and cos(0) = 1 in odd ones."),
                 ("What property motivated sines and cosines?", "For any fixed offset k, PE(pos + k) is a fixed linear function (a rotation) of PE(pos), so relative offsets are easy to learn."),
                 ("Learned positions scored the same. Why keep sinusoids?", "The hope that a formula, unlike a fixed-size table, can extrapolate to longer sequences than seen in training."),

@@ -139,11 +139,11 @@ def build(N) -> dict:
             "menu", "🧭 The bigger menu", "Ways to measure similarity",
             menu([
                 ("Dot product", "Sum of products; grows with length and alignment.", "Luong et al. 2015 (“dot” attention).", "almost: the paper scales it"),
-                ("Scaled dot product", "Dot product divided by √d_k so its size does not grow with dimension.", "This paper; every Transformer since.", True),
+                ("Scaled dot product", "Dot product divided by √d_k so its size does not grow with dimension.", "This paper; the standard choice in Transformers since.", True),
                 ("Cosine similarity", "Dot product of unit-length vectors, between −1 and 1.", "Embedding search, retrieval, RAG.", False),
                 ("Euclidean distance", "Straight-line distance between the points; smaller is more similar.", "k-nearest neighbours, clustering.", False),
                 ("Bilinear (“general”)", "$q^T W k$: a learned matrix in the middle.", "Luong et al. 2015.", False),
-                ("Additive (MLP)", "A tiny neural network scores each pair: $v^T \\tanh(W_1 q + W_2 k)$.", "Bahdanau et al. 2014, the first attention.", "compared in §3.2.1"),
+                ("Additive (MLP)", "A tiny neural network scores each pair: $v^T \\tanh(W_1 q + W_2 k)$.", "Bahdanau et al. 2014, the first widely used attention for translation.", "compared in §3.2.1"),
             ], note="Six ways to ask “how similar are these two vectors?”. The paper picked the scaled dot product because it is a plain matmul (fast) and Chapter 08 shows why the scaling matters."),
         ),
         section(

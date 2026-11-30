@@ -90,14 +90,14 @@ def build(N) -> dict:
             "picture", "🖼️ The paper in one picture", "What happens when it translates “The cat sat”",
             figure(big_picture(), "The whole Transformer at a glance. Left: the **encoder** reads the English sentence all at once. Right: the **decoder** writes German one token at a time, looking at what it has written so far and at the encoder's memory. Every box gets its own chapter."),
             p(
-                "Read the picture bottom to top. Words become vectors (Chapter 05) with their positions mixed in (Chapter 12). The encoder's six layers let every English word gather context from every other one (Chapters 07 to 11). The decoder does the same over the German written so far, but with a blindfold over the future (Chapter 10), and it also peeks at the encoder's memory (cross-attention). A final layer scores every word in the vocabulary (Chapter 04), the best one is picked (Chapter 16), and it is fed back in to produce the next one. Repeat until the model says “I'm done” with an end-of-sentence token. 🏁",
+                "Read the picture bottom to top. Words become vectors (Chapter 05) with their positions mixed in (Chapter 12). The encoder's six layers let every English word gather context from every other one (Chapters 07 to 11). The decoder does the same over the German written so far, but with a blindfold over the future (Chapter 10), and it also peeks at the encoder's memory (cross-attention). A final layer scores every word in the vocabulary (Chapter 04), a token is chosen (Chapter 16; the picture shows the simplest rule, take the best one, while the paper's reported results use beam search, which keeps 4 candidate sentences alive), and it is fed back in to produce the next one. Repeat until the model says “I'm done” with an end-of-sentence token. 🏁",
             ),
         ),
         section(
             "then-now", "🐢 ➡️ ⚡ What it replaced", "Passing notes versus a group chat",
             figure(then_vs_now(), "Top: a recurrent network must process word 1 before word 2 before word 3, so training cannot run in parallel along the sentence, and information from early words fades over long distances. Bottom: self-attention links every pair of words directly in a single layer."),
             p(
-                "Before 2017, the best translation systems were **recurrent neural networks** (RNNs): they read one word per time step and carried a running summary forward. Two problems: they are **sequential** (step 8 waits for step 7, so a GPU with thousands of cores sits mostly idle), and information from far away words has to survive many hand-offs (it often does not). Chapter 06 shows both problems with numbers.",
+                "Before 2017, most strong translation systems were **recurrent neural networks** (RNNs), with convolutional models just catching up (Chapter 06). An RNN reads one word per time step and carries a running summary forward. Two problems: it is **sequential** (step 8 waits for step 7, so a GPU can only parallelise across a batch of sentences, never along one sentence, and memory limits the batch), and information from far away words has to survive many hand-offs (it often does not). Chapter 06 shows both problems with numbers.",
                 "The paper's bet: drop recurrence entirely and use only **attention**, a mechanism that lets each position pull information from every other position directly. The bet paid off: better translations, at a fraction of the training cost.",
             ),
             quote("§1 Introduction", "This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples."),
@@ -109,7 +109,7 @@ def build(N) -> dict:
                 ("n-gram models", "Count how often word sequences occur; predict from the last few words.", "Classic statistical translation and phone keyboards before ~2014.", False),
                 ("RNN / LSTM / GRU", "Read one token per step, carry a hidden state forward.", "Google Translate 2016 (GNMT), the paper's main rival.", "the baseline it beats"),
                 ("CNN seq2seq", "Slide filters over the sentence; stack layers to see further.", "ByteNet, ConvS2S (Facebook, 2017).", "compared in Table 1 and 2"),
-                ("Transformer", "Every position attends to every position; no recurrence, no convolution.", "This paper; then GPT, BERT, T5, every modern LLM.", True),
+                ("Transformer", "Every position attends to every position; no recurrence, no convolution.", "This paper; then GPT, BERT, T5 and most modern LLMs.", True),
                 ("State-space models", "A recurrence designed to train in parallel (Mamba, 2023).", "Research and some hybrid production models.", "came later"),
                 ("Hybrids", "Mostly attention plus some recurrent or state-space layers.", "Several 2024 and later models.", "came later"),
             ], note="Six families; the paper invented one of them. Chapter 06 covers the rivals; Chapter 14 compares them with the paper's own Big-O table."),
@@ -159,7 +159,7 @@ def build(N) -> dict:
             quiz(
                 ("What task did the paper mainly test the Transformer on?", "Machine translation (WMT 2014 English to German and English to French), plus English constituency parsing as a second task (§6.3). Not chatbots: those came later."),
                 ("What did the Transformer remove that its predecessors relied on?", "Recurrence (and convolutions). The title is the thesis: attention alone is enough to model the relationships between words."),
-                ("Why does reading one word per step make training slow?", "Each step depends on the previous step's result, so the steps along one sentence cannot run in parallel. A GPU is great at doing thousands of independent things at once, so a sequential chain wastes it."),
+                ("Why does reading one word per step make training slow?", "Each step depends on the previous step's result, so the steps along one sentence cannot run in parallel. A GPU is great at doing thousands of independent things at once; with a sequential chain it can only parallelise across a batch of sentences, and memory limits how big that batch can be."),
             ),
         ),
     ]

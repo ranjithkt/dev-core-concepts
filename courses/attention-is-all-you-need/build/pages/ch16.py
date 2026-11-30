@@ -76,7 +76,7 @@ def build(N) -> dict:
                 "Keep a **beam** of the k most probable partial sentences (k = beam size).",
                 "Extend each by every possible next token; score each extension by its total log-probability.",
                 "Keep the k best extensions overall. Those ending in `<eos>` are finished and set aside.",
-                "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence.",
+                "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence. (If nothing has finished by the limit, our functions return nothing; real systems usually fall back to the best unfinished hypothesis.)",
             ),
             p(f"With k = 2, step 2 keeps “a cat” (0.36) and “the cat” (0.20), and the search finds **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}). Greedy is just beam search with k = 1. The paper used k = 4."),
             code_pair("decoding.rs", "beam_search", "decoding.py", "beam_search",
@@ -84,7 +84,7 @@ def build(N) -> dict:
         ),
         section(
             "penalty", "📏 The length penalty", "Stopping beam search from loving short answers",
-            p("Every extra token multiplies in another probability below 1, so longer sentences always have lower total probability. Unchecked, beam search prefers translations that stop early. The fix the paper borrowed from Google's GNMT (reference [38]): divide the log-probability by a length penalty."),
+            p("Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT (reference [38]): divide the log-probability by a length penalty."),
             eq(r"\text{score}(Y) = \frac{\log P(Y \mid X)}{lp(Y)}, \qquad lp(Y) = \frac{(5 + |Y|)^{\alpha}}{(5 + 1)^{\alpha}}", None,
                r"$\alpha = 0$: no penalty. Larger $\alpha$: long outputs are forgiven more. The paper uses $\alpha = 0.6$."),
             table(
@@ -107,18 +107,18 @@ def build(N) -> dict:
                     ["Beam size", "4", "21"],
                     ["Length penalty α", "0.6", "0.3"],
                     ["Maximum output length", "input length + 50 (stop early when possible)", "input length + 300"],
-                    ["Checkpoint averaging", "base: last 5 checkpoints; big: last 20 (written every 10 minutes)", "(not stated)"],
+                    ["Checkpoint averaging", "base: last 5 checkpoints, written at 10-minute intervals; big: last 20", "(not stated)"],
                 ],
             ),
             quote("§6.1 Machine Translation", "For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set."),
-            callout("🧮 Checkpoint averaging", "Training saves the weights every 10 minutes. Instead of using only the last snapshot, the paper averages the last 5 (or 20) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it."),
+            callout("🧮 Checkpoint averaging", "Training saves the weights regularly (every 10 minutes for the base model). Instead of using only the last snapshot, the paper averages the last 5 (base) or 20 (big) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to turn a model into text",
             menu([
                 ("Greedy", "Take the argmax every step.", "Fast baselines; deterministic chat settings (temperature 0).", "beam size 1"),
                 ("Beam search", "Keep the k best partial outputs.", "This paper (k = 4); translation and speech systems.", True),
-                ("Sampling with temperature", "Draw the next token at random from softmax(z/T).", "Chat LLMs (Chapter 21).", "came later"),
+                ("Sampling with temperature", "Draw the next token at random from softmax(z/T).", "An older idea (for example char-RNN text samplers, 2015); the norm for chat LLMs (Chapter 21).", False),
                 ("Top-k / top-p sampling", "Sample only from the k most likely tokens, or the smallest set covering probability p.", "GPT-2 onwards (Chapter 21).", "came later"),
                 ("Diverse / constrained beam", "Force variety or required words into the beam.", "Research and production translation.", False),
                 ("Speculative decoding", "A small model drafts, the big one verifies several tokens at once.", "Fast LLM serving (Chapter 21).", "came later"),
@@ -129,7 +129,7 @@ def build(N) -> dict:
             quiz(
                 ("Why not just compute the probability of every possible output?", "There are vocabulary^length candidates (37,000^20 for 20 tokens): astronomically many. Search approximates the best."),
                 ("What is greedy search in beam-search terms?", "Beam search with beam size 1."),
-                ("Without a length penalty, what kind of output does beam search favour, and why?", "Short outputs, because every extra token multiplies the probability by a number below 1."),
+                ("Without a length penalty, what kind of output does beam search tend to favour, and why?", "Short outputs, because extending a hypothesis by another token multiplies its probability by a number below 1."),
                 ("What does checkpoint averaging cost at inference time?", "Nothing: the averaged weights form a single model of the same size."),
             ),
         ),

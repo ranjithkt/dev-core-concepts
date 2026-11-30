@@ -22,14 +22,21 @@ def build(N) -> dict:
     pts = [(r[3], r[1], r[0]) for r in t2 if r[1] is not None and r[3] is not None]
     t3 = paper.TABLE3
     lessons = {
-        "(A)": "heads: 1 is clearly worse, too many also hurts (Ch 09)",
-        "(B)": "smaller d_k hurts: judging compatibility needs width (Ch 08)",
-        "(C)": "bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)",
+        "(A)": "heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)",
+        "(B)": "smaller d_k hurts, at fewer parameters (Ch 08)",
+        "(C)": "bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)",
         "(D)": "dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)",
         "(E)": "learned positions tie with sinusoids (Ch 12)",
-        "big": "the big model wins on everything (Ch 13)",
+        "big": "best on both metrics, but it is bigger, uses more dropout and trains 3× longer (Ch 13)",
         "base": "the reference point",
     }
+
+    def params(group, prm):
+        if prm:
+            return f"{prm}"
+        if group in ("(A)", "(D)"):
+            return "blank (= base, 65)"
+        return "blank (≈ base + a position table)" if group == "(E)" else "blank"
 
     def change(d):
         return ", ".join(f"{k} = {v}" for k, v in d.items()) or "(base settings)"
@@ -74,19 +81,19 @@ def build(N) -> dict:
                 "English-German BLEU versus training cost", x_label="training FLOPs (log scale)", y_label="BLEU", x_log=True, legend=None,
                 x_range=(1.5e18, 5e20), y_range=(24, 29),
                 annotations=[(x, y, name.replace(" [", " [").split(" [")[0], "#006f69" if name.startswith("Transformer") else "#b83d50") for x, y, name in pts], h=380),
-                "Up and to the left is better. Both Transformers sit above every earlier model, including ensembles, while costing less to train than most of them."),
+                "Higher and further left is better. Both Transformers score above every earlier model, ensembles included. The base model cost less to train than every earlier model with a reported cost; the big model cost less than the two ensembles, the same as GNMT + RL, and more than ConvS2S and MoE."),
             quote("§6.1", "On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4."),
-            p(f"**Where the FLOP numbers come from.** Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 8 × 9.5 TFLOPS = {c['flops_base']:.2e} (Table 2: 3.3 · 10¹⁸); big 84 h × 8 × 9.5 = {c['flops_big']:.2e} (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20) gives {c['six_nd_base']:.2e} and {c['six_nd_big']:.2e}: the same ballpark, which suggests the GPUs were kept quite busy."),
+            p(f"**Where the FLOP numbers come from.** Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 8 × 9.5 TFLOPS = {c['flops_base']:.2e} (Table 2: 3.3 · 10¹⁸); big 84 h × 8 × 9.5 = {c['flops_big']:.2e} (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20) gives {c['six_nd_base']:.2e} and {c['six_nd_big']:.2e}: the same order of magnitude. Neither is a measurement: the paper multiplies hours by an assumed throughput, and 6ND is a decoder-only rule that here treats every parameter as active for every source and target token, which overcounts an encoder-decoder."),
             code_pair("scaling.rs", "paper_flops", "scaling.py", "flops"),
-            callout("🐞 41.0 or 41.8?", "The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper; Chapter 18 lists it with two other slips."),
+            callout("🐞 41.0 or 41.8?", "The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper. It matters for one comparison: 41.8 beats the earlier English-French ensembles (41.16 and 41.29) while 41.0 would not; either value beats every earlier single model (best: 40.56). Chapter 18 lists it with two other slips."),
         ),
         section(
             "table3", "🧪 Table 3: the ablations", "What each design choice is worth",
-            p("Table 3 changes one thing at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
+            p("Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
             table(
                 ["Group", "Change from base", "PPL (dev)", "BLEU (dev)", "Params (M)", "Lesson"],
-                [[g, change(d), f"{ppl:.2f}", f"{bleu:.1f}", f"{prm}" if prm else "–", lessons.get(g, "")] for g, d, ppl, bleu, prm in t3],
-                note="Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps.",
+                [[g, change(d), f"{ppl:.2f}", f"{bleu:.1f}", params(g, prm), lessons.get(g, "")] for g, d, ppl, bleu, prm in t3],
+                note="Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps. “Blank” means the paper leaves the parameter cell empty; its caption says unlisted values equal the base model's, which is exact for rows (A) and (D), while learned positions (E) add a small position table the paper does not count separately.",
             ),
             figure(line_chart(
                 [{"label": "", "points": [(ppl, bleu)], "color": "#6340a7", "markers": True} for _, _, ppl, bleu, _ in t3],
@@ -102,8 +109,9 @@ def build(N) -> dict:
                 ["Parser", "Training", "WSJ 23 F1"],
                 [[f"**{m}**" if m.startswith("Transformer") else m, t_, f"{f1:g}"] for m, t_, f1 in paper.TABLE4],
             ),
-            p("A 4-layer Transformer with $d_{\\text{model}} = 1024$ and almost no task-specific tuning beats every previous model except the Recurrent Neural Network Grammar of Dyer et al. (2016), and in the small-data setting (40K sentences) it even beats the BerkeleyParser, where RNN seq2seq models had failed."),
+            p("A 4-layer Transformer with $d_{\\text{model}} = 1024$ and almost no task-specific tuning does very well. Trained on the WSJ alone (40K sentences) it reaches 91.3, behind only Dyer et al.'s discriminative Recurrent Neural Network Grammar (91.7), and ahead of the BerkeleyParser, in a small-data setting where RNN seq2seq models had failed. With semi-supervised data it reaches 92.7, the best semi-supervised entry. Two entries trained differently score higher: Luong et al.'s multi-task model (93.0) and Dyer et al.'s generative RNNG (93.3)."),
             quote("§6.3 English Constituency Parsing", "Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8]."),
+            callout("🐞 The sentence and the table disagree", "The sentence says only the RNNG did better, but the paper's own Table 4 also lists Luong et al.'s multi-task parser at 93.0, above the Transformer's 92.7. A different training setup (multi-task) may be why the authors set it aside, but the paper does not say so. Chapter 18 counts this among the slips."),
         ),
         section(
             "menu", "🧭 The bigger menu", "How translation quality is measured",
@@ -122,7 +130,7 @@ def build(N) -> dict:
                 ("Why does BLEU clip n-gram counts?", "So a candidate cannot score by repeating a word that appears once in the reference: each n-gram is credited at most as often as the reference contains it."),
                 ("A model scores BLEU 0 on one sentence. Is it a terrible model?", "Not necessarily: a single missing 4-gram level zeroes a sentence's geometric mean. BLEU is meant for whole test sets."),
                 ("How did the paper estimate training FLOPs?", "Training time × number of GPUs × an assumed sustained single-precision throughput per GPU (9.5 TFLOPS for a P100, footnote 5)."),
-                ("Which Table 3 rows show that bigger models are better?", "Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the big model improves everything."),
+                ("Which Table 3 rows show that bigger models are better?", "Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the two wider settings also improve BLEU (N = 8 does not). The big model is best on both metrics, though it also differs in dropout and training length."),
             ),
         ),
     ]

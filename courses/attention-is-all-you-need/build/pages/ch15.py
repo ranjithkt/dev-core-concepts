@@ -1,5 +1,7 @@
 """Chapter 15: training (section 5): data, batching, hardware, Adam, warmup schedule, regularization."""
 
+import math
+
 from lib import course, paper
 from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, stats, table
 from lib.svg import Svg, bar_chart, line_chart
@@ -101,6 +103,7 @@ def build(N) -> dict:
                 note=f"With one-hot targets, more confidence is always better. With smoothing, the best prediction puts exactly 0.92 on the right token (a logit gap of ln 46 ≈ {c['smoothed_gap']:.2f}), and the very confident prediction is penalised.",
             ),
             code_pair("label_smoothing.rs", "smoothed_targets", "training.py", "label_smoothing"),
+            callout("⚖️ Two conventions, same idea", f"The paper only says ε_ls = 0.1. The demo above (and PyTorch) spreads ε over **all** K tokens, so the target gets 1 − ε + ε/K = 0.92. The authors' own tensor2tensor code puts exactly 1 − ε = 0.9 on the target and ε/(K − 1) = 0.025 on each other token (for K = 5), so its best logit gap is ln 36 ≈ {math.log(36):.2f} instead of ln 46 ≈ {math.log(46):.2f}. With a 37,000-token vocabulary the two are practically identical."),
             quote("§5.4", "Label Smoothing: During training, we employed label smoothing of value ϵls = 0.1 [36]. This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score."),
             table(
                 ["Table 3 row", "ε_ls", "PPL (dev)", "BLEU (dev)"],
@@ -131,7 +134,7 @@ def build(N) -> dict:
                 ("Weight decay", "Pull weights toward zero.", "AdamW; most LLMs.", False),
                 ("Checkpoint averaging", "Average the last few saved weight snapshots.", "This paper, §6.1 (Chapter 16).", True),
                 ("Early stopping", "Stop when dev quality stops improving.", "Everywhere.", False),
-            ], heading="Regularizers", note="The paper says it uses “three types of regularization” and then describes two. Chapter 18 has the details of this little slip."),
+            ], heading="Regularizers", note="The paper announces “three types of regularization” under two headings; Chapter 18 discusses how the count might work."),
         ),
         section(
             "quiz", "❓ Quick check", "Training",

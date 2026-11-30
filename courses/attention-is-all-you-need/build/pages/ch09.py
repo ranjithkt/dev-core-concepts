@@ -122,7 +122,7 @@ def build(N) -> dict:
                  "Lower is better. The same story from the other side."),
             ),
             quote("§6.2 Model Variations", "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads."),
-            p("Why does 32 hurt? Each head is then only 16 wide, and Table 3 (B) shows that shrinking $d_k$ hurts: a 16-number query and key are not enough to judge compatibility well. More heads means more views, but each view gets blurrier. 🔍"),
+            p("Why does 32 hurt? The table cannot isolate the cause, because rows (A) change $h$, $d_k$ and $d_v$ together. A plausible contributor: each head is then only 16 wide, and Table 3 (B) shows that shrinking $d_k$ (at 8 heads) hurts, as if a 16-number query and key were not enough to judge compatibility well. More heads means more views, but each view may get blurrier. 🔍"),
         ),
         section(
             "menu", "🧭 The bigger menu", "Variants of multi-head attention",
@@ -140,7 +140,7 @@ def build(N) -> dict:
                 ("With d_model = 512 and h = 8, what are d_k and d_v?", "512 / 8 = 64 each."),
                 ("Why does going from 1 head to 8 not increase the parameter count?", "Each head projects to a 64-wide subspace instead of 512; eight 512 × 64 matrices add up to one 512 × 512. W^O stays 512 × 512 either way."),
                 ("What is W^O for?", "After concatenating the heads (n × 512), W^O mixes their outputs into one representation per token, letting information found by different heads combine."),
-                ("Why did 32 heads do worse than 16 in Table 3?", "Each head becomes only 16 wide, and small d_k hurts the quality of the compatibility scores (rows B). There is a sweet spot between many views and sharp views."),
+                ("Why did 32 heads do worse than 16 in Table 3?", "The experiment does not isolate the cause (h, d_k and d_v change together), but a plausible contributor is that each head becomes only 16 wide, and rows (B) show that a small d_k hurts. There seems to be a sweet spot between many views and sharp views."),
             ),
         ),
     ]

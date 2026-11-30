@@ -45,7 +45,7 @@ def build(N) -> dict:
                     ["$(\\dots)\\,V$", "$n_q \\times d_v$", "weighted sum of values", "Ch 07"],
                 ],
             ),
-            figure(pipeline(), "The paper's Figure 2 (left) as a pipeline. The mask step is optional and only used in the decoder (Chapter 10)."),
+            figure(pipeline(), "The paper's Figure 2 (left) as a pipeline. The mask step is optional: the decoder's causal mask, or a padding mask when a batch contains padding (Chapter 10)."),
             quote("§3.2.1 Scaled Dot-Product Attention", "We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values."),
         ),
         section(
@@ -63,7 +63,7 @@ def build(N) -> dict:
             ),
             figure(heatmap(c["output"], tok, ["out1", "out2"], "Attention(Q, K, V)", cell=70, digits=3, hi="teal"), "The final output of equation 1 for “the cat sat”."),
             code_pair("attention.rs", "scaled_dot_product_attention", "attention.py", "scaled_dot_product_attention",
-                      note="The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in `F.scaled_dot_product_attention` returns only the output, and on a GPU it dispatches to fused kernels such as FlashAttention (Chapter 21). The cross-check confirms all three agree."),
+                      note="The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in `F.scaled_dot_product_attention` returns only the output, and on a GPU it may dispatch to fused kernels such as FlashAttention, depending on device, data type and shapes (Chapter 21). The cross-check confirms all three agree here."),
         ),
         section(
             "footnote4", "🔍 Footnote 4", "Why dot products grow with the dimension",
@@ -115,7 +115,7 @@ def build(N) -> dict:
         section(
             "matrix", "🧮 All queries at once", "Why this is fast, and what it costs",
             p(
-                r"For a sentence of $n$ tokens, $QK^T$ is $n \times n$: $n^2$ dot products of length $d_k$, so about $n^2 d_k$ multiply-adds, and the same again for weights $\times V$. All of them are independent, so a GPU computes them in parallel. That $n^2$ is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).",
+                r"For a sentence of $n$ tokens, $QK^T$ is $n \times n$: $n^2$ dot products of length $d_k$, so about $n^2 d_k$ multiply-adds; weights $\times V$ costs about $n^2 d_v$ more. Within each of the two stages the entries are independent, so a GPU computes them in parallel (the second stage waits for the first stage's softmax). That $n^2$ is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).",
             ),
         ),
         section(
@@ -132,7 +132,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Scaled dot-product attention",
             quiz(
-                ("If d_k = 256 and q, k have independent unit-variance entries, what is the standard deviation of q · k?", "√256 = 16. After dividing by √d_k it becomes 1."),
+                ("If d_k = 256 and q, k have independent, zero-mean, unit-variance entries, what is the standard deviation of q · k?", "√256 = 16. After dividing by √d_k it becomes 1."),
                 ("Why does a saturated softmax stop learning?", "When one weight is ≈ 1 and the rest ≈ 0, small changes to the scores barely change the weights, so the gradients flowing back through softmax are nearly zero."),
                 ("What does dividing by √d_k correspond to, in Chapter 04's terms?", "Softmax with temperature √d_k: a flatter starting distribution."),
                 ("The paper's d_k is 64. What exactly does it divide the scores by?", "√64 = 8."),

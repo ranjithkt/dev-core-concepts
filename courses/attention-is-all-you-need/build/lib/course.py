@@ -22,7 +22,7 @@ CHAPTERS = [
     ("03-neural-nets", "03", "Neural networks and learning in one chapter", "I", "🧠", "Layers, ReLU, loss, gradients, backprop: learning as walking downhill.", "§3.3, §5"),
     ("04-softmax-loss", "04", "Softmax, cross-entropy and perplexity", "I", "🎲", "Turning scores into probabilities and measuring how wrong they are.", "§3.2.1, §3.4, Table 3"),
     ("05-embeddings", "05", "Embeddings: tokens become vectors", "I", "🧲", "Lookup tables, meaning as geometry, and weight tying.", "§3.4"),
-    ("06-before-2017", "06", "The world before 2017: RNNs and the first attention", "I", "🏚️", "Recurrence, LSTMs, seq2seq, Bahdanau attention, convolutions.", "§1, §2"),
+    ("06-before-2017", "06", "The world before 2017: RNNs and early attention", "I", "🏚️", "Recurrence, LSTMs, seq2seq, Bahdanau attention, convolutions.", "§1, §2"),
     ("07-qkv", "07", "Attention as a soft dictionary lookup", "II", "🔍", "Queries, keys and values, with the running example.", "§3.2"),
     ("08-scaled-dot-product", "08", "Scaled dot-product attention", "II", "⚖️", "Equation 1 and the √d_k mystery, solved with footnote 4.", "§3.2.1, footnote 4"),
     ("09-multi-head", "09", "Multi-head attention", "II", "🐙", "Eight small heads instead of one big one, at the same cost.", "§3.2.2"),

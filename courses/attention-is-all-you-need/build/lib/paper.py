@@ -17,7 +17,8 @@ TABLE2 = [
 ]
 
 # Table 3: variations on newstest2013 (development set). Only the changed columns are given;
-# everything else equals the base row. params in millions; None = not reported.
+# everything else equals the base row. params in millions; None = the paper leaves the cell
+# blank (its caption: "Unlisted values are identical to those of the base model").
 TABLE3_BASE = dict(N=6, d_model=512, d_ff=2048, h=8, d_k=64, d_v=64, P_drop=0.1, eps_ls=0.1, steps="100K", PPL=4.92, BLEU=25.8, params=65)
 TABLE3 = [
     ("base", {}, 4.92, 25.8, 65),

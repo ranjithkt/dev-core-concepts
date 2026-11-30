@@ -42,7 +42,7 @@ def build(N) -> dict:
         ["$a \\cdot b$, $\\sum_i a_i b_i$", "dot product", L("02")],
         ["$AB$", "matrix product", L("02")],
         ["$K^T$", "transpose", L("02")],
-        ["$\\mathbb{R}^{a \\times b}$", "an $a$ by $b$ matrix of real numbers (read it as a type)", L("02")],
+        ["$\\mathbb{R}^{a \\times b}$", "the set of all $a$ by $b$ real matrices: read it as a type; $A \\in \\mathbb{R}^{a \\times b}$ says $A$ is one of them", L("02")],
         ["$\\text{softmax}$", "exponentiate and normalise each row into probabilities", L("04")],
         ["$\\max(0, \\cdot)$", "ReLU activation", L("03", "11")],
         ["$\\text{LayerNorm}(\\cdot)$", "per-token normalisation with learned scale and shift", L("11")],

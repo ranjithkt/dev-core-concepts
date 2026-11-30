@@ -21,6 +21,8 @@ def moe_fig() -> str:
             s.arrow(650, y + 14, 760, 145, "teal", 2.4)
     s.circle(780, 145, 20, "yellow_soft", "yellow", 2)
     s.text(780, 145, "Σ", 16, "ink", weight=800)
+    s.text(780, 185, "Σ gᵢ · Eᵢ(x)", 12, "muted", weight=700)
+    s.text(780, 200, "(gates from the router)", 11, "muted")
     s.arrow(800, 145, 860, 145, "ink", 2)
     s.box(860, 120, 110, 50, "output", "purple_soft", "purple", 15)
     s.text(500, 292, "all 8 experts are stored; only 2 run for this token (top-2 routing)", 12, "muted", italic=True)
@@ -69,14 +71,14 @@ def build(N) -> dict:
             ),
             figure(bar_chart([(r["model"].split(" (")[0], r["flops"], col) for r, col in zip(models, ["#6340a7", "#b83d50", "#006f69", "#a34f12"])],
                              "Training compute (FLOPs, log scale)", w=760, h=320, y_label="FLOPs", log=True, y_fmt=lambda v: f"{v:.1e}"),
-                   "Each bar is roughly 100,000 times the previous era's budget. Log scale, or the 2017 bar would be invisible."),
+                   f"From the 2017 base model to GPT-3 is a factor of about {models[1]['flops'] / models[0]['flops']:,.0f}; the next two bars differ by only {models[2]['flops'] / models[1]['flops']:.1f}× and {models[3]['flops'] / models[2]['flops']:.1f}×. Log scale, or the 2017 bar would be invisible."),
         ),
         section(
             "six-nd", "🧮 The 6ND rule", "How to estimate a training bill on a napkin",
             eq(r"C \approx 6 \cdot N \cdot D", None, r"$C$ = training FLOPs, $N$ = parameters, $D$ = training tokens."),
             p(
-                r"Why 6? In the forward pass, every parameter takes part in one multiply-add per token: 2 FLOPs per parameter per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
-                f"Sanity check against the paper (Chapter 17): 6 × 65M × 5 billion tokens = {N['ch17']['six_nd_base']:.2e} FLOPs, versus the paper's GPU-hours estimate of 3.3e18. Same ballpark: about 60% of the P100s' assumed peak was doing useful work.",
+                r"Why 6? For a decoder-only model, every parameter takes part in one multiply-add per token in the forward pass: 2 FLOPs per parameter per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
+                f"Rough comparison with the paper (Chapter 17): 6 × 65M × 5 billion tokens = {N['ch17']['six_nd_base']:.2e} FLOPs, versus the paper's GPU-hours estimate of 3.3e18. Same order of magnitude, but neither measures how busy the GPUs were: the paper multiplies hours by an assumed throughput, and here 6ND overcounts an encoder-decoder by treating all 65M parameters as active for every source and target token (the encoder only sees source tokens, the decoder only target tokens).",
             ),
             code_pair("scaling.rs", "six_nd", "scaling.py", "flops"),
         ),
@@ -100,7 +102,7 @@ def build(N) -> dict:
         ),
         section(
             "moe", "🧑‍🔬 Mixture of experts", "More parameters without more compute per token",
-            figure(moe_fig(), "An MoE layer replaces the single FFN with many expert FFNs and a small router. Each token visits only the top-k experts."),
+            figure(moe_fig(), "An MoE layer replaces the single FFN with many expert FFNs and a small router. Each token visits only the top-k experts, and the output is their sum weighted by the router's gate values gᵢ."),
             p(
                 f"Example: 1B shared parameters plus 8 experts of 5B each, 2 active per token: {c['moe_total'] / 1e9:.0f}B parameters stored, but only {c['moe_active'] / 1e9:.0f}B used per token. Knowledge capacity of a big model, compute bill of a small one (memory bill of the big one, though).",
                 "Fun connection: “MoE [32]” in the paper's Table 2 is Shazeer et al. 2017, “Outrageously large neural networks”, an RNN with mixture-of-experts layers. Noam Shazeer co-authored both papers. Later the Switch Transformer (2021), GShard, Mixtral (2023) and DeepSeek-V3 (2024) put MoE inside Transformer FFNs.",
@@ -121,7 +123,7 @@ def build(N) -> dict:
                 ("3. Preference training", "Teach the model which of two responses is better. RLHF (InstructGPT, 2022): train a reward model on human preferences, then optimise the language model against it with reinforcement learning (PPO). DPO (2023): a simpler loss that skips the separate reward model. Constitutional AI (Anthropic, 2022): AI feedback guided by a written set of principles."),
                 ("4. Evaluation and safety testing", "Benchmarks, red-teaming, and checks before release."),
             ),
-            callout("🏷️ Beyond the paper", "None of this is in the 2017 paper, which trained one supervised translation model. It is included because it is the bridge from “Transformer” to the assistants you use. The underlying network is still the stack you have just learned."),
+            callout("🏷️ Beyond the paper", "None of this is in the 2017 paper, which trained supervised translation models (base and big, two language pairs, many variants) and parsers, with no assistant-style post-training. It is included because it is the bridge from “Transformer” to the assistants you use. The underlying network is still the stack you have just learned."),
         ),
         section(
             "menu", "🧭 The bigger menu", "What to scale, and how to post-train",

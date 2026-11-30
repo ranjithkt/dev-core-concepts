@@ -122,7 +122,7 @@ def build(N) -> dict:
             p(
                 "That is self-attention. Each token's new vector is built from the tokens it found relevant. After one layer, “the” already carries information about “cat”; after six layers (the paper's $N = 6$), every token has had six rounds of gathering context from everyone else. These are **contextual embeddings**: the vector for “bank” in “river bank” ends up different from “bank” in “bank account”. 🏦🌊",
             ),
-            callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Three matrix multiplications and a softmax. Chapter 08 adds a single division and you have equation 1 of the paper."),
+            callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Two matrix multiplications and a softmax, after the three projections that produced $Q$, $K$ and $V$. Chapter 08 adds a single division and you have equation 1 of the paper."),
         ),
         section(
             "self-cross", "🪞 Self and cross", "Where queries, keys and values come from",

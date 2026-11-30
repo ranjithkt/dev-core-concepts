@@ -36,7 +36,7 @@ def cache_fig() -> str:
         s.arrow(110 + (step + 1) * 80 + 6, y + 18, 110 + (step + 1) * 80 + 60, y + 18, "coral", 2)
         s.box(110 + (step + 1) * 80 + 64, y, 120, 36, f"q{step + 1} attends", "coral_soft", "coral", 12)
     s.text(780, 120, "new token: compute only its q, k, v", 13, "teal", anchor="start", weight=800)
-    s.text(780, 140, "old keys and values: read from the cache", 13, "muted", anchor="start")
+    s.text(780, 140, "earlier keys and values: read from the cache", 13, "muted", anchor="start")
     return s.render()
 
 
@@ -63,8 +63,8 @@ def spec_fig() -> str:
         s.box(270 + i * 90, 47, 76, 36, w, "teal_soft" if ok else "coral_soft", "teal" if ok else "coral", 13)
     s.arrow(630, 65, 700, 65, "ink", 2)
     s.box(700, 40, 270, 50, "big model: one parallel pass", "purple_soft", "purple", 14, sub="accepts 3, replaces “up” with “down”")
-    s.text(500, 140, "3 accepted + 1 corrected = 4 tokens for the price of roughly one big-model step", 14, "ink", weight=800)
-    s.text(500, 166, "a clever acceptance rule keeps the output distribution exactly that of the big model", 12, "muted", italic=True)
+    s.text(500, 140, "3 accepted + 1 replaced = 4 tokens from one big-model pass over 4 positions", 14, "ink", weight=800)
+    s.text(500, 166, "a probabilistic acceptance rule keeps the output distribution exactly that of the big model", 12, "muted", italic=True)
     return s.render()
 
 
@@ -86,8 +86,8 @@ def build(N) -> dict:
             p(
                 "At decode step t, the new token's query must attend to the keys and values of **all** previous tokens. Those keys and values never change (the causal mask means earlier tokens never see later ones). So store them: the **KV cache**. Each step computes q, k, v for the new token only, appends k and v to the cache, and attends over it.",
             ),
-            figure(cache_fig(), "Each step adds one key-value row; the new query reads the whole cache. No mask needed: the cache contains only the past."),
-            p(f"Correctness check from the crate: generating five tokens one by one with a cache gives exactly the same outputs as full causal attention over the whole sequence (maximum difference {c['max_diff']:.1e}; PyTorch agrees)."),
+            figure(cache_fig(), "Each step adds one key-value row; the new query reads the whole cache. No mask needed: the cache holds only the current token and earlier ones."),
+            p(f"Correctness check from the crate: feeding five given input vectors one at a time through cached attention gives the same outputs as full causal attention over all five at once (single head; maximum difference {c['max_diff']:.1e}; PyTorch agrees). A real generator would produce each next input itself; the attention arithmetic is the same."),
             code_pair("kv_cache.rs", "attend_next", "modern.py", "kv_cache"),
             table(
                 ["Tokens generated (d = 4,096)", "K, V projection work without a cache", "with a cache", "saving"],
@@ -115,12 +115,12 @@ def build(N) -> dict:
                 ["Tokens", "n × n scores, 32 heads, 16-bit, one layer"],
                 [[f"{n:,.0f}", f"{g:,.1f} GiB"] for n, g in att_mem],
             ),
-            figure(tiles(), "FlashAttention (Dao et al. 2022) never stores the full grid: it walks over tiles of K and V, keeping a running max and sum for the softmax, so the result is exactly equation 1 with a fraction of the memory traffic."),
+            figure(tiles(), "FlashAttention (Dao et al. 2022) never stores the full grid: it walks over tiles of K and V, keeping a running max and sum for the softmax, so it computes the same math as equation 1 (up to floating-point rounding) with a fraction of the memory traffic."),
             bullets(
-                "**FlashAttention**: exact attention, tiled to live in fast on-chip memory. Behind PyTorch's `F.scaled_dot_product_attention` on modern GPUs.",
+                "**FlashAttention**: exact attention, tiled to live in fast on-chip memory. One of the backends PyTorch's `F.scaled_dot_product_attention` can choose on modern GPUs, depending on data type and shapes.",
                 "**Sliding-window attention**: each token attends to the last few thousand tokens only, the “restricted self-attention” the paper proposed in §4.",
                 "**RoPE scaling** (position interpolation, YaRN, ...): stretch RoPE's rotation frequencies so a model trained on 8K positions can handle 128K, plus some extra training.",
-                "**Paged attention** (vLLM): store the KV cache in fixed-size pages like virtual memory, so many conversations share GPU memory without fragmentation.",
+                "**Paged attention** (vLLM): store the KV cache in fixed-size pages like virtual memory, so many conversations share GPU memory with little waste (at most one partly filled page per sequence).",
             ),
         ),
         section(
@@ -140,15 +140,15 @@ def build(N) -> dict:
         ),
         section(
             "speculative", "🏎️ Speculative decoding", "Guess cheaply, verify in parallel",
-            figure(spec_fig(), "A small model proposes several tokens; the large model scores all of them in one parallel pass (like prefill) and accepts the longest correct prefix."),
-            p("Decoding is slow because each big-model step does a full pass for one token. Verification of k drafted tokens costs about one pass, because checking is parallel (Chapter 10's teacher-forcing trick, reused at inference). With a good draft model this gives roughly 2 to 3 times faster generation, and the acceptance rule (Leviathan et al. 2023; Chen et al. 2023) guarantees the same output distribution as the big model alone."),
+            figure(spec_fig(), "A small model proposes several tokens; the large model scores all of them in one parallel pass (like prefill) and accepts them one by one until the first rejection."),
+            p("Decoding is slow because each big-model step does a full pass for one token. Checking k drafted tokens takes one big-model forward pass over k positions, because checking is parallel (Chapter 10's teacher-forcing trick, reused at inference). Each drafted token x is accepted with probability min(1, p(x)/q(x)), where p is the big model's probability and q the draft's; at the first rejection a replacement is sampled from the leftover probability mass, and if every draft passes, one bonus token comes for free. This rule (Leviathan et al. 2023; Chen et al. 2023) keeps the output distribution exactly that of the big model. With greedy decoding it reduces to “keep drafts while they match the big model's top choice”. Speedups of about 2 to 3× are commonly reported, depending on the draft model, batch size and hardware."),
         ),
         section(
             "quant", "🗜️ Quantization", "Fewer bits per number",
             table(
                 ["Number format", "Bytes per parameter", "7B model weights"],
                 [[name, f"{b:g}", f"{7e9 * b / 2 ** 30:,.1f} GiB"] for name, b in bytes_per],
-                note="The paper trained in 32-bit floats. Models are now trained in bf16 and often served in 8 or 4 bits, with careful methods (GPTQ, AWQ, ...) to limit the quality loss. Decode is memory-bound, so fewer bytes means more tokens per second.",
+                note="The paper priced its training with single-precision (32-bit) GPU throughput. Models are now usually trained in bf16 and often served in 8 or 4 bits, with careful methods (GPTQ, AWQ, ...) to limit the quality loss. When decoding is limited by memory traffic (common at small batch sizes) and efficient low-bit kernels exist, fewer bytes per weight means more tokens per second.",
             ),
         ),
         section(
@@ -172,7 +172,7 @@ def build(N) -> dict:
             menu([
                 ("Beam search", "Keep the k best hypotheses.", "This paper; translation.", True),
                 ("Greedy", "Argmax every step.", "Deterministic settings.", "beam size 1"),
-                ("Temperature sampling", "Sample from softmax(z/T).", "Chat models.", "came later"),
+                ("Temperature sampling", "Sample from softmax(z/T).", "An older idea; the norm for chat models.", False),
                 ("Top-k / top-p", "Truncate the tail, then sample.", "GPT-2 onward.", "came later"),
             ], heading="Choosing the next token"),
         ),
@@ -181,7 +181,7 @@ def build(N) -> dict:
             quiz(
                 ("Why can the KV cache be reused across decode steps?", "Because of the causal mask, earlier tokens never attend to later ones, so their keys and values never change once computed."),
                 ("A 7B-class model with MHA needs 16 GiB of KV cache for a 32K-token conversation. What would GQA with 8 KV heads need?", "A quarter of that: 4 GiB (32 query heads share 8 key-value heads)."),
-                ("Does FlashAttention change the model's output?", "No: it computes exactly equation 1, just in tiles that avoid writing the n × n grid to slow memory."),
+                ("Does FlashAttention change the model's output?", "Mathematically no: it computes equation 1, just in tiles that avoid writing the n × n grid to slow memory. Only floating-point rounding can differ, in the last bits."),
                 ("Why are cached prompt tokens cheaper in LLM APIs?", "Their keys and values were already computed for a previous request with the same prefix, so the server skips most of the prefill work for them."),
             ),
         ),

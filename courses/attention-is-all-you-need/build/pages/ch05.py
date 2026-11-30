@@ -75,7 +75,7 @@ def build(N) -> dict:
         section(
             "tying", "🔗 Weight tying", "Using the embedding table backwards to score the next token",
             p(
-                r"At the top of the decoder sits a vector $h$ (512 numbers) that “describes” the next token. To score every vocabulary entry, the paper multiplies by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token whose embedding points most in the direction of $h$ wins.** Input and output speak the same geometric language.",
+                r"At the top of the decoder sits a vector $h$ (512 numbers) that “describes” the next token. To score every vocabulary entry, the paper multiplies by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token with the largest dot product wins**: mostly the one pointing in $h$'s direction, though a longer embedding also scores higher. Input and output speak the same geometric language.",
             ),
             eq(r"\text{logits} = h\,E^{T} \in \mathbb{R}^{1 \times V} \qquad P(\text{next token}) = \text{softmax}(h\,E^{T})"),
             figure(bar_chart([(w, v, "#6340a7" if w == "queen" else "#cdbbf1") for w, v in zip(words, c["tied_probs"])],

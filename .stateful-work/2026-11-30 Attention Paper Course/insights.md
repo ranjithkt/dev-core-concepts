@@ -55,5 +55,16 @@
 - Public configs used in Part IV numbers: Llama-2-7B-like (32 layers, 32 heads, d_head 128); GQA 8 KV heads (Llama 3 8B); GPT-3 175B on 300B tokens; Chinchilla 70B on 1.4T; Llama 2 70B on 2T.
 - Figures 3-5 are schematic redraws (illustrative arc strengths), labelled as such.
 
+## Verification results (2026-11-30)
+- Quotes: 61/61 verbatim (script scratchpad scripts/check_quotes.py vs PDF text + arXiv HTML text; 2 math-bearing quotes confirmed by reading).
+- Equations 1, 2, 3, MultiHead, head_i, PE, Adam settings match arXiv HTML LaTeX.
+- Rust: fmt, clippy -D warnings, 90 tests pass. Python cross-check 105/105 (raw/check_against_rust.txt).
+- Phone width: headless Edge cannot go below ~500px window width; test phone layout with a 380px iframe wrapper (scratchpad shots/phone.html). Pages fit at 380px; kit tables (min-width 640) scroll inside .table-wrap.
+
+## Completed Work: accuracy review (Astra 6.2, 2026-11-30)
+- Child terminated normally with a Completion Summary; 74 findings (21 BLOCKER, 14 HIGH, 37 MEDIUM, 2 LOW). Reviewed each against the paper text, raw/numbers.json and code; all accepted (severity labels inflated, but every item was either a real error or a fair precision fix).
+- Real errors fixed: hand-typed vanishing-gradient caption (said 1e-5; data 2.3e-3), "100,000x per bar" (actual 162,000x, 1.9x, 1.4x), "60% utilization" inference (unsupported), capstone mask wording (position i sees <= i), row/column convention in the PE shift check, parsing claim vs Table 4 (Luong 93.0 > 92.7: now a documented paper slip), t2t label-smoothing convention (0.9 / eps/(K-1), gap ln 36) now explained beside the PyTorch one.
+- Lesson: every number in prose must be formatted from data, never typed; claims like "every", "always", "first", "only" need a check against counterexamples.
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

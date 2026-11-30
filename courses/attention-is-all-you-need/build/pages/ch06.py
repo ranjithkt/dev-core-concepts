@@ -87,7 +87,7 @@ def build(N) -> dict:
         ),
         section(
             "problems", "😩 Two problems", "Sequential computation, and fading gradients",
-            p("**Problem 1: no parallelism along the sentence.** A 50-token sentence needs 50 sequential steps, each waiting for the last. GPUs have thousands of cores; an RNN keeps most of them idle. The paper's very first argument:"),
+            p("**Problem 1: no parallelism along the sentence.** A 50-token sentence needs 50 sequential steps, each waiting for the last. Within a step the GPU can still work on a whole batch of sentences at once, but the chain of steps cannot be shortened, and memory limits how large that batch can get. The paper's very first argument:"),
             quote("§1 Introduction", "This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples."),
             p(r"**Problem 2: long-distance information fades.** To learn that word 2 influences word 50, the gradient must travel back through 48 steps, multiplying by a local slope at each one. In a one-number RNN $h_t = \tanh(w\,h_{t-1})$ that slope is $w(1 - h_t^2)$. Below 1, the product shrinks geometrically (the **vanishing gradient**); above 1 it can blow up (**exploding gradient**)."),
             figure(line_chart([
@@ -95,7 +95,7 @@ def build(N) -> dict:
                 {"label": "w = 0.5 with tanh (vanishing faster)", "points": v05, "color": "purple", "markers": True},
                 {"label": "factor 1.5 per step (exploding)", "points": ex, "color": "teal", "markers": True},
             ], "How much the first state still influences the last", x_label="steps between the two positions", y_label="gradient size (log scale)", y_log=True),
-                "After 50 steps the signal from the start is about 10⁻⁵ of its size (w = 0.9) or effectively gone (w = 0.5), unless it explodes instead. Computed by `rnn::gradient_through_time`, verified with PyTorch autograd."),
+                f"After 50 steps the influence of the first state has shrunk to about {v09[-1][1]:.1e} (w = 0.9) or {v05[-1][1]:.0e} (w = 0.5); with a factor of 1.5 per step it explodes to about {ex[-1][1]:.1e} instead. Computed by `rnn::gradient_through_time`; the w = 0.9 series is verified with PyTorch autograd."),
             quote("§4 Why Self-Attention", "The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]."),
         ),
         section(
@@ -104,11 +104,11 @@ def build(N) -> dict:
             p("LSTMs and GRUs made RNNs practical for translation, and by 2016 they powered Google Translate (GNMT, reference [38], 8 LSTM layers per side). But they are still sequential: gates fix the fading, not the waiting."),
         ),
         section(
-            "seq2seq", "🍾 Encoder-decoder and the first attention", "seq2seq (2014) and Bahdanau attention (2014)",
+            "seq2seq", "🍾 Encoder-decoder and attention", "seq2seq (2014) and Bahdanau attention (2014)",
             figure(seq2seq(), "Top: the 2014 sequence-to-sequence model squeezes the whole source sentence into one vector. Bottom: attention lets the decoder take a weighted look at every source position at every step."),
             p(
                 "**Seq2seq** (Sutskever et al. 2014 and Cho et al. 2014, references [35] and [5]) introduced the encoder-decoder shape the Transformer keeps: one network reads the source, another writes the target. Early versions passed only the encoder's final state to the decoder, one fixed-size vector for the whole sentence. Long sentences did not fit through that keyhole. 🔑",
-                r"**Attention** (Bahdanau, Cho and Bengio 2014, reference [2]) removed the keyhole: at every output step, the decoder scores every encoder state, softmaxes the scores into weights (Chapter 04), and takes the weighted average. Their scoring function was a tiny neural network, now called **additive attention**: $\text{score}(q, k) = v^T \tanh(qW_q + kW_k)$.",
+                r"**Attention** for translation (Bahdanau, Cho and Bengio 2014, reference [2]) removed the keyhole: at every output step, the decoder scores every encoder state, softmaxes the scores into weights (Chapter 04), and takes the weighted average. (A soft, learned alignment had already appeared in Graves's 2013 handwriting generator, reference [10]; Bahdanau's version is the one that took over translation.) Their scoring function was a tiny neural network, now called **additive attention**: $\text{score}(q, k) = \tanh(qW_q + kW_k) \cdot v$, with row vectors $q$ and $k$ as everywhere in this course.",
             ),
             figures(
                 (heatmap(c["additive_scores"], tok, tok, "Additive attention scores", cell=60, hi="orange"), "Additive scores on the running example's queries and keys (toy weights)."),
@@ -124,7 +124,7 @@ def build(N) -> dict:
                 "In 2016 and 2017, ByteNet (reference [18]) and ConvS2S (Facebook, reference [9]) replaced recurrence with **convolutions**: each layer looks at a small window of neighbours, so all positions compute in parallel. The catch: to connect word 1 with word 50, the signal must climb through enough layers for the windows to overlap. That takes $O(n/k)$ layers for kernel width $k$, or $O(\\log_k n)$ with dilated (gappy) kernels.",
             ),
             quote("§2 Background", "In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet. ... In the Transformer this is reduced to a constant number of operations."),
-            p("Self-attention also existed already, as “intra-attention” in reading-comprehension and summarisation models, but always alongside an RNN. The paper's claim to fame is using attention **alone**."),
+            p("Self-attention also existed already, as “intra-attention” in reading-comprehension and summarisation models, almost always alongside an RNN (§1 notes a few exceptions, such as the decomposable attention model of Parikh et al., reference [27]). The paper's claim to fame is a full sequence-transduction model built on attention **alone**."),
             quote("§2 Background", "To the best of our knowledge, however, the Transformer is the first transduction model relying entirely on self-attention to compute representations of its input and output without using sequence-aligned RNNs or convolution."),
         ),
         section(
@@ -148,11 +148,11 @@ def build(N) -> dict:
                 ("No recurrence", "Replace the whole idea with attention.", "This paper.", True),
             ], heading="Recurrent cells"),
             menu([
-                ("Additive (concat)", r"$v^T \tanh(qW_q + kW_k)$, Bahdanau 2014.", "The first attention for translation.", "compared, not used"),
+                ("Additive (concat)", r"$\tanh(qW_q + kW_k) \cdot v$, Bahdanau 2014.", "The first widely used attention for translation.", "compared, not used"),
                 ("Dot", r"$q \cdot k$, Luong 2015.", "Simplest multiplicative attention.", "used, but scaled"),
                 ("General (bilinear)", r"$q^T W k$, Luong 2015.", "Older NMT systems.", False),
                 ("Location-based", "Score from the decoder state alone, ignoring keys.", "Luong 2015 variant.", False),
-                ("Scaled dot", r"$q \cdot k / \sqrt{d_k}$.", "This paper (Chapter 08); all Transformers.", True),
+                ("Scaled dot", r"$q \cdot k / \sqrt{d_k}$.", "This paper (Chapter 08); the standard in Transformers.", True),
             ], heading="Attention scoring functions", note="Five ways to score a query against a key. The paper took the fastest one and fixed its one weakness with a square root."),
         ),
         section(
@@ -167,8 +167,8 @@ def build(N) -> dict:
     ]
     return course.chapter_page(
         "06-before-2017",
-        paint="RNNs and the first attention",
-        lede="To appreciate the Transformer, meet what it replaced: recurrent networks that read one word at a time, gates that kept their memory alive, the 2014 encoder-decoder, and the first attention mechanism. Spoiler: the villain is the word “sequential”. 🦹",
+        paint="RNNs and early attention",
+        lede="To appreciate the Transformer, meet what it replaced: recurrent networks that read one word at a time, gates that kept their memory alive, the 2014 encoder-decoder, and the attention mechanism that rescued it. Spoiler: the villain is the word “sequential”. 🦹",
         learn=[
             "explain why RNNs cannot parallelise along a sentence",
             "show the vanishing gradient with numbers",

@@ -49,11 +49,11 @@ def build(N) -> dict:
         ),
         section(
             "fig4", "🎯 Figure 4: who is “its”?", "Two heads doing anaphora resolution",
-            figure(arcs(FIG4, its, [([law], 4.5), ([app], 3.0)], "From 'its', two heads attend sharply to 'Law' and 'application'",
+            figure(arcs(FIG4, its, [([law], 4.5), ([law, app], 2.4)], "From 'its', one head attends sharply to 'Law'; another splits between 'Law' and 'application'",
                         ["#b83d50", "#006f69"], "From “its”: heads 5 and 6 of layer 5 (schematic)"),
-                   "“its application” refers to the Law's application. The paper shows two heads whose attention from “its” is very sharp, concentrated on “Law” and “application”."),
+                   "“its application” refers to the Law's application. In the paper's plot, head 5's attention from “its” lands almost entirely on “Law”, and head 6 splits between “Law” and “application”. Very sharp, concentrated attention."),
             quote("Figure 4 caption", "Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top: Full attentions for head 5. Bottom: Isolated attentions from just the word ‘its’ for attention heads 5 and 6. Note that the attentions are very sharp for this word."),
-            p("**Anaphora resolution**: working out what a pronoun refers to. Nobody programmed this. It emerged because getting “its” right helps predict the translation (German must pick “ihre” or “seine” by the gender of the noun it refers to). Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp when that pays off. 🎯"),
+            p("**Anaphora resolution**: working out what a pronoun refers to. Nobody programmed this. A plausible reason it emerged: resolving “its” helps the translation (in German the possessive's stem follows the possessor, “sein-” for das Gesetz, while its ending follows the noun it modifies). The figure shows the pattern, though, not proof of why it was learned or whether the model needs it. Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp. 🎯"),
         ),
         section(
             "fig5", "🌳 Figure 5: heads with different jobs", "Structure without supervision",
@@ -71,16 +71,17 @@ def build(N) -> dict:
             quote("§4", "Not only do individual attention heads clearly learn to perform different tasks, many appear to exhibit behavior related to the syntactic and semantic structure of the sentences."),
         ),
         section(
-            "bugs", "🐞 Spot the bug", "Three slips we found reading the paper closely",
-            p("Even a paper this famous ships with typos. Finding them is a great test of having really read it. All three are in version 7 (August 2023) on arXiv:"),
+            "bugs", "🐞 Spot the bug", "Three slips (and one puzzle) found by reading the paper closely",
+            p("Even a paper this famous ships with slips. Finding them is a great test of having really read it. All of these are in version 7 (August 2023) on arXiv:"),
             table(
                 ["Where", "What it says", "What is off"],
                 [
-                    ["§5.4 Regularization", "“We employ three types of regularization during training:”", "Only two are described: Residual Dropout and Label Smoothing. (Checkpoint averaging in §6.1 is sometimes counted as a third, but it is not listed here.)"],
                     ["§6.1 vs abstract and Table 2", "§6.1: “our big model achieves a BLEU score of 41.0”", "The abstract and Table 2 both say 41.8 for English-French."],
                     ["§5.1 Training Data", "“Sentences were encoded using byte-pair encoding [3]”", "Reference [3] is Britz et al. (architecture exploration). Byte-pair encoding is reference [31], Sennrich et al."],
+                    ["§6.3 vs Table 4", "“better results than all previously reported models with the exception of the Recurrent Neural Network Grammar”", "Table 4 also lists Luong et al.'s multi-task parser at 93.0, above the Transformer's 92.7 (a different training setup, which the text does not mention)."],
+                    ["🧩 Puzzle: §5.4 Regularization", "“We employ three types of regularization during training:”", "Two headings follow (Residual Dropout, Label Smoothing). The dropout heading covers two placements (sub-layer outputs, embedding sums), and §6.3 also mentions attention dropout, so the intended count of three is ambiguous rather than clearly wrong."],
                 ],
-                note="None of these changes any conclusion. They are reminders that reading carefully means checking claims against tables, and citations against the bibliography.",
+                note="The main conclusions survive all of them. One ranking does depend on the 41.0 vs 41.8 slip: with 41.8 the big model also beats the earlier English-French ensembles, with 41.0 it would not. Reading carefully means checking claims against tables, and citations against the bibliography.",
             ),
             callout("😂 Bonus trivia from the first page", "The footnote says the eight authors are listed in random order and describes everyone's contribution: Jakob proposed replacing RNNs with self-attention, Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation, and so on. A refreshingly honest credits section. 🎬"),
         ),
@@ -88,8 +89,8 @@ def build(N) -> dict:
             "menu", "🧭 The bigger menu", "Ways to look inside a Transformer",
             menu([
                 ("Attention visualisation", "Plot one head's weights as arcs or a heat map.", "This paper's appendix; BertViz.", True),
-                ("Probing classifiers", "Train a small model to read a property (say, part of speech) from hidden vectors.", "BERTology (2019 onward).", "came later"),
-                ("Attribution methods", "Gradient-based scores of input importance.", "Integrated gradients, saliency maps.", "came later"),
+                ("Probing classifiers", "Train a small model to read a property (say, part of speech) from hidden vectors.", "Adi et al. 2016; applied to Transformers in “BERTology” from 2019.", False),
+                ("Attribution methods", "Gradient-based scores of input importance.", "Saliency maps; integrated gradients (March 2017); applied to Transformers later.", False),
                 ("Ablation", "Remove a head or layer and measure the damage.", "Michel et al. 2019 (“Are sixteen heads really better than one?”).", "Table 3 does it for design choices"),
                 ("Mechanistic interpretability", "Reverse-engineer circuits and features.", "Induction heads, sparse autoencoders.", "came later"),
             ]),
@@ -107,11 +108,11 @@ def build(N) -> dict:
     return course.chapter_page(
         "18-what-heads-learned",
         paint="and spot the bug",
-        lede="The appendix of the paper shows attention heads doing things nobody programmed: linking a verb to words seven tokens away, resolving pronouns, tracking sentence structure. Then we put on our code-reviewer hats and find three slips in the paper itself. 🔬🐞",
+        lede="The appendix of the paper shows attention heads doing things nobody programmed: linking a verb to words seven tokens away, apparently resolving pronouns, tracking sentence structure. Then we put on our code-reviewer hats and find three slips (and one puzzle) in the paper itself. 🔬🐞",
         learn=[
             "explain what Figures 3, 4 and 5 show and which chapter predicts each",
             "state the limits of reading attention maps",
-            "name the three slips in the paper",
+            "name the three slips (and the puzzle) in the paper",
         ],
         sections=sections,
         joke="We found three bugs in one of the most cited papers in computer science. Our code-review rates are very reasonable. 🐞",

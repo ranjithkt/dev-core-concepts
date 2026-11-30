@@ -80,16 +80,16 @@ def build(N) -> dict:
         ),
         section(
             "numbers", "🔢 Plug in real numbers", "Where self-attention wins, and where it loses",
-            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. With $n = 50$ and $d = 512$: self-attention costs {n50['self_attention']:,.0f} multiply-adds per layer, a recurrent layer {n50['recurrent']:,.0f} (10× more), a kernel-3 convolution {n50['convolution_k3']:,.0f}. Self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line."),
+            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and $d = 512$ into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} (10× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
             quote("§4", "In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence length n is smaller than the representation dimensionality d, which is most often the case with sentence representations used by state-of-the-art models in machine translations."),
             figure(line_chart([
                 {"label": "self-attention n²d", "points": [(r["n"], r["self_attention"]) for r in ser], "color": "teal", "markers": True},
                 {"label": "recurrent nd²", "points": [(r["n"], r["recurrent"]) for r in ser], "color": "coral", "markers": True},
                 {"label": "convolution k·n·d² (k = 3)", "points": [(r["n"], r["convolution_k3"]) for r in ser], "color": "purple", "markers": True},
                 {"label": "restricted attention r·n·d (r = 32)", "points": [(r["n"], r["restricted_r32"]) for r in ser], "color": "orange", "markers": True, "dash": "6 4"},
-            ], "Multiply-adds per layer at d = 512", x_label="sequence length n (log scale)", y_label="multiply-adds (log scale)", x_log=True, y_log=True,
-                vlines=[(512, "n = d = 512: crossover", "#59647c")], legend="top-left"),
-                "Below n = d, self-attention is cheaper than recurrence; above it, the n² term takes over. Restricted attention stays linear in n."),
+            ], "Leading-order cost per layer (Table 1 formulas) at d = 512", x_label="sequence length n (log scale)", y_label="cost proxy (log scale)", x_log=True, y_log=True,
+                vlines=[(512, "n = d = 512", "#59647c")], legend="top-left"),
+                "By the leading-order terms, self-attention is cheaper than recurrence below n = d and the n² term takes over above it. Restricted attention stays linear in n. These are scaling proxies: the exact crossover on real hardware depends on constants, projections and kernels."),
             table(
                 ["n (tokens)", "projections 4nd²", "attention matrix 2n²d", "feed-forward 2n·d·d_ff", "attention-matrix share"],
                 [[f"{r['n']:,.0f}", f"{r['projections']:.2e}", f"{r['attention_matrix']:.2e}", f"{r['feed_forward']:.2e}", f"{r['attention_share']:.1%}"] for r in layer],
@@ -121,7 +121,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Table 1",
             quiz(
-                ("For n = 100 and d = 1024, which is cheaper per layer: self-attention or recurrence?", "Self-attention: n²d = 10⁷ versus nd² ≈ 1.05 × 10⁸. Self-attention wins whenever n < d."),
+                ("For n = 100 and d = 1024, which is cheaper per layer by Table 1's formulas: self-attention or recurrence?", "Self-attention: n²d ≈ 1.0 × 10⁷ versus nd² ≈ 1.05 × 10⁸. By these leading-order terms self-attention wins whenever n < d (real layers add projection costs to both)."),
                 ("Why does the number of sequential operations matter so much?", "Sequential steps cannot run in parallel. A recurrent layer needs n of them; self-attention needs a constant number, so all positions are computed at once on a GPU."),
                 ("What is the maximum path length through one self-attention layer, and why does it help learning?", "1: any two positions are connected directly. Short paths mean gradients do not fade through long chains (the vanishing-gradient problem of Chapter 06)."),
                 ("What does restricted attention trade away?", "Path length: with a window of r, distant positions need about n/r layers to connect, in exchange for O(r·n·d) instead of O(n²·d) compute."),

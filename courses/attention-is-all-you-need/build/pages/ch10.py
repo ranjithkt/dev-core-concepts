@@ -58,9 +58,9 @@ def build(N) -> dict:
                 [
                     ["Encoder self-attention", "previous encoder layer", "previous encoder layer", "padding only", "$n_{src} \\times n_{src}$"],
                     ["Decoder masked self-attention", "previous decoder layer", "previous decoder layer", "causal (+ padding)", "$n_{tgt} \\times n_{tgt}$"],
-                    ["Encoder-decoder attention", "previous decoder layer", "**final** encoder output", "padding of the source", "$n_{tgt} \\times n_{src}$"],
+                    ["Encoder-decoder attention", "the same layer's masked self-attention output (after its Add & Norm)", "**final** encoder output", "padding of the source", "$n_{tgt} \\times n_{src}$"],
                 ],
-                note="Cross-attention is the only non-square one: each target position scores every source position.",
+                note="During full-sequence training the self-attention grids are square; the cross-attention grid is n_tgt × n_src, rectangular whenever the two lengths differ. The paper's §3.2.3 says the cross-attention queries “come from the previous decoder layer”; in Figure 1 (and in our code) they are the output of the same layer's first Add & Norm, which itself started from the previous layer.",
             ),
             quote("§3.2.3 Applications of Attention in our Model", "In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence."),
         ),
@@ -75,7 +75,7 @@ def build(N) -> dict:
         ),
         section(
             "causal", "🚧 The causal mask", "Minus infinity above the diagonal",
-            p(r"Mechanically, the mask is applied to the scores, **before** the softmax: every forbidden (query $i$, key $j > i$) score is set to $-\infty$. Softmax turns $e^{-\infty}$ into exactly 0 (Chapter 04), so the future gets zero weight and the remaining weights still sum to 1."),
+            p(r"Mechanically, the mask is applied to the scores, **before** the softmax: every forbidden (query $i$, key $j > i$) score is set to $-\infty$. Softmax turns $e^{-\infty}$ into exactly 0 (Chapter 04), so the future gets zero weight and the remaining weights still sum to 1. One precondition: every query must keep at least one allowed key. A row of all $-\infty$ makes softmax compute 0/0 (NaN in both our Rust and PyTorch code); the causal mask always leaves the diagonal, so this cannot happen with it alone."),
             eq(r"\text{scores}_{ij} = \begin{cases} \dfrac{q_i \cdot k_j}{\sqrt{d_k}} & j \le i \\[4pt] -\infty & j > i \end{cases}"),
             figures(
                 (heatmap(c["causal"], tok, tok, "Causal mask (1 = allowed)", cell=56, digits=0, hi="green"), "The mask: lower triangle allowed."),
@@ -86,7 +86,7 @@ def build(N) -> dict:
             quote("§3.2.3", "We implement this inside of scaled dot-product attention by masking out (setting to −∞) all values in the input of the softmax which correspond to illegal connections."),
             code_pair("mask.rs", "causal", "attention.py", "masks"),
             code_rust("mask.rs", "apply_mask"),
-            callout("🧪 Tested, not trusted", "The Rust test suite changes the last target token and checks that the logits at all earlier positions stay bit-identical, while the last one changes. If the mask were wrong, the future would leak backwards and that test would fail."),
+            callout("🧪 Tested, not trusted", "The Rust test suite changes the last target token and checks that the logits at all earlier positions stay the same (to within 10⁻¹²), while those at the last position change (by more than 10⁻⁶). If the mask were wrong, the future would leak backwards and that test would fail."),
         ),
         section(
             "padding", "📦 The padding mask", "Batches are rectangles; sentences are not",
@@ -104,12 +104,12 @@ def build(N) -> dict:
             "menu", "🧭 The bigger menu", "Mask patterns and the models that use them",
             menu([
                 ("Bidirectional (no mask)", "Every token sees every token.", "This paper's encoder; BERT.", True),
-                ("Causal", "Each token sees only itself and the past.", "This paper's decoder; GPT; every chat LLM.", True),
-                ("Padding", "Hide `<pad>` keys.", "Every batched implementation, this one included.", True),
+                ("Causal", "Each token sees only itself and the past.", "This paper's decoder; GPT; almost every chat LLM.", True),
+                ("Padding", "Hide `<pad>` keys.", "Any batch that contains padding (shown standalone in this chapter; our toy full model takes one sentence at a time and needs none).", True),
                 ("Prefix-LM", "Bidirectional over a prompt prefix, causal after it.", "UniLM, T5 variants, PaLM-style experiments.", "came later"),
-                ("Sliding window", "Each token sees only the last w tokens.", "Longformer, Mistral 7B.", "close to §4's “restricted” attention"),
+                ("Sliding window", "Each token sees only a window of nearby tokens.", "Mistral 7B (causal window); Longformer (two-sided window plus a few global tokens).", "close to §4's “restricted” attention"),
                 ("Block-sparse / dilated", "Fixed sparse patterns to cut the n² cost.", "Sparse Transformer (2019), BigBird.", "came later"),
-            ], note="The paper uses three mask types: none in the encoder, causal and padding in the decoder, padding in cross-attention."),
+            ], note="In the paper: no causal mask in the encoder (only padding, when present), causal plus padding in the decoder, source padding in cross-attention."),
         ),
         section(
             "quiz", "❓ Quick check", "Masks",
