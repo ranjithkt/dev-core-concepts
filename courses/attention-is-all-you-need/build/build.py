@@ -100,7 +100,10 @@ def main(only: list[str]) -> int:
         spec_path = SPECS / f"{slug}.json"
         spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
         res = subprocess.run([sys.executable, str(KIT_RENDER), str(spec_path), str(out)], capture_output=True, text=True, encoding="utf-8")
-        if res.returncode != 0 or res.stderr.strip():
+        # The kit warns about relative links whose target does not exist yet; pages are built one by one, so this
+        # script re-checks every link after the whole course is built (scan below) and ignores that one warning here.
+        stderr = [ln for ln in res.stderr.splitlines() if ln.strip() and not ln.startswith("warning: broken local link")]
+        if res.returncode != 0 or stderr:
             failures += 1
             print(f"FAIL  {slug}: {res.stdout.strip()} {res.stderr.strip()}")
             continue

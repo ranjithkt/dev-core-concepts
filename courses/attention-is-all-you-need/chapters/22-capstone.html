@@ -915,15 +915,78 @@ code {
   font-size: 0.86em;
   overflow-wrap: anywhere;
 }
+/* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
+   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). */
+.code-card { margin: 18px 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
-  overflow-x: auto;
-  padding: 14px 16px;
-  border-radius: 14px;
-  color: #f4f1ea;
-  background: #2e2a33;
+  max-height: 640px;
+  margin: 0;
+  overflow: auto;
+  padding: 14px 16px 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: #2e2a33;
+  background: #ffffff;
+  box-shadow: inset 4px 0 0 var(--edge, #cdbbf1), var(--shadow);
   font-size: 0.86rem;
+  line-height: 1.5;
 }
 pre.code code { padding: 0; color: inherit; background: none; }
+.lang-rust { --edge: #e6a1ab; }
+.lang-python { --edge: #9fd9d1; }
+.lang-csharp { --edge: #cdbbf1; }
+.lang-javascript, .lang-typescript { --edge: #ecd27a; }
+.lang-bash, .lang-powershell { --edge: #a9dcbc; }
+.lang-json { --edge: #e6bb78; }
+.tk-kw { color: #b0284a; font-weight: 600; }
+.tk-str { color: #1d6b3a; }
+.tk-com { color: #6b655b; font-style: italic; }
+.tk-num { color: #00706a; }
+.tk-ty { color: #6a3fb0; }
+.tk-fn { color: #9a4a00; }
+.tk-mac, .tk-var { color: #b23c86; }
+.code-card.dark pre.code { color: #f4f1ea; background: #2e2a33; border-color: #2e2a33; }
+.code-card.dark .tk-kw { color: #ff9eb0; }
+.code-card.dark .tk-str { color: #f5d77a; }
+.code-card.dark .tk-com { color: #b3ada4; }
+.code-card.dark .tk-num { color: #8fe3d6; }
+.code-card.dark .tk-ty { color: #d2c2ff; }
+.code-card.dark .tk-fn { color: #ffc58a; }
+.code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
+.code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
+.code-pair .code-card { margin: 0; }
+
+/* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto;
+      border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+.math-src { white-space: pre-wrap; }
+.quote-block { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px;
+               background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.quote-block p { margin: 0 0 6px; }
+.quote-block p:first-of-type::before { content: "“"; }
+.quote-block p:last-of-type::after { content: "”"; }
+.quote-block .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif;
+                    font-size: 0.82rem; font-weight: 900; }
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff;
+          box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg, .figure img { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.figure-row .figure { margin: 0; }
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+.link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
+             box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.link-card:hover { border-color: #cdbbf1; }
+.link-card small { display: block; color: var(--coral); font-weight: 900; }
+.link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.link-card span { color: var(--muted); font-size: 0.92rem; }
 
 ul.bullets { margin: 0 0 14px; padding-left: 22px; }
 ul.bullets li { margin: 4px 0; }

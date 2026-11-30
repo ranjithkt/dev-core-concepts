@@ -43,6 +43,14 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #12: harvest course controls into the work-summary kit (agent-artifacts templates/work-summary-kit)
+- [x] render.py (stdlib only; latex2mathml optional): code (lang highlight rust/python/csharp/js/ts/json/bash/powershell, label, theme light default | dark), codepair, math (latex | mathml, tag, note) + inline {{math:...}}, quote, figure (svg | src | chart | heatmap; items row), chart (line | bar; log ticks 1-2-5 when < 3 decades), heatmap, links; house-check warnings (navy, literal asterisks, flag emoji, broken local links)
+- [x] controls.css: light white 3D code cards + dark variant, code-pair, eq, quote-block, figure, link cards (no navy)
+- [x] README controls table + inline syntax + checks + uv command for math; example.json 'visuals' section using every new control; example.html + ../work-summary-template.html re-rendered via uv with latex2mathml; screenshots checked; warnings spec (5 warnings) and 6 error specs behave as designed
+- [x] course build.py: ignores the kit's "broken local link" warning (re-checks after full build); course rebuilt 0 problems; ch01 screenshot unchanged
+- [x] commit + push agent-artifacts (pull WSL clone) and dev-core-concepts
+- Not ported (reason): menu = table + chips; quiz = details; chapter skeleton = course-specific; hand-drawn diagrams = figure with svg
+
 ## Follow-up #11: 3D shadow like the tables
 - [x] pre.code uses the kit's --shadow token (0 22px 55px rgba(76,54,117,0.13)) and 18px radius, same as .table-wrap; accent edges kept; code-pair gap 22px; 27 pages rebuilt 0 problems; screenshot checked; committed + pushed
 

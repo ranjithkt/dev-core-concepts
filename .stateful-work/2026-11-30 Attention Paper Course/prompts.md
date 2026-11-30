@@ -44,3 +44,6 @@ Oh also, if there are any comparative concepts for the concepts given in the pap
 ## [#11] 2026-11-30 time unknown
 [Image: image.png; ref=image_ed0c6111-858b-4f13-872c-00fb032a8f4f] Great, can you increase that soft shadow to make it more 3d effect, like this block [Image: image.png; ref=image_ed0c6111-858b-4f13-872c-00fb032a8f4f]
 (attachment: screenshot of the chapter 01 BPE results table (kit table with its large soft shadow); saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-d473ba64-696c-461d-9f83-39d704fe8cec.png)
+
+## [#12] 2026-11-30 time unknown
+Ok nice. So any new controls you have created manually for this course, see which ones would be good to put back into the work template in the user profile and add them as controls which can be rendered using the json itself. Go.

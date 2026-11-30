@@ -66,5 +66,11 @@
 - Real errors fixed: hand-typed vanishing-gradient caption (said 1e-5; data 2.3e-3), "100,000x per bar" (actual 162,000x, 1.9x, 1.4x), "60% utilization" inference (unsupported), capstone mask wording (position i sees <= i), row/column convention in the PE shift check, parsing claim vs Table 4 (Luong 93.0 > 92.7: now a documented paper slip), t2t label-smoothing convention (0.9 / eps/(K-1), gap ln 36) now explained beside the PyTorch one.
 - Lesson: every number in prose must be formatted from data, never typed; claims like "every", "always", "first", "only" need a check against counterexamples.
 
+## Kit controls harvest (#12, 2026-11-30)
+- Added to work-summary kit: code (lang highlight, label, theme), codepair, math + {{math:}}, quote, figure, chart (line/bar), heatmap, links; house checks for navy, asterisks, flags, broken local links. Not ported: menu (= table + chips), quiz (= details), course page skeleton, hand-drawn diagrams (= figure svg).
+- Windows system Python (uv-managed 3.14) is PEP 668 externally managed: pip install refused; do not force. Math route: `uv run --no-project --with latex2mathml python render.py ...`; without it the kit falls back to LaTeX source + warning.
+- Kit default code look changed from charcoal to the owner's white 3D light theme; `"theme": "dark"` restores charcoal per block.
+- Kit link check runs per page, so multi-page builds that render pages in sequence must tolerate "broken local link" until all pages exist (course build.py now ignores it and checks links itself afterwards).
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.
