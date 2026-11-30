@@ -1,0 +1,22 @@
+[package]
+name = "attention_course"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Dependency-free, from-scratch building blocks of the 2017 Transformer, written to teach 'Attention Is All You Need'."
+license = "MIT"
+publish = false
+
+# No dependencies on purpose: every line of the Transformer is in this crate, so you can
+# read it, step through it in a debugger, and check every number on the course pages.
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+needless_range_loop = "allow" # index loops mirror the paper's subscripts (i, j, k); clarity beats iterator style here
+
+[profile.release]
+debug = true

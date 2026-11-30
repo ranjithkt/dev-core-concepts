@@ -1,0 +1,60 @@
+------------------------------------------------------------
+STATEFUL FOLDER: C:\Repos\dev-core-concepts\.stateful-work\2026-11-30 Attention Paper Course
+
+SAFETY NOTE (READ AFTER ANY MEMORY COMPACTION)
+
+- Always read context.md (includes Skills Reference), todos.md and prompts.md before continuing.
+- VERBATIM PROMPT LAW: every user prompt is captured word-for-word in prompts.md the moment it arrives (append-only; never paraphrased, summarized or truncated). prompts.md is the source of truth for what was asked: re-read it to recover the exact ask at any point.
+- Never re-analyze completed sections; continue from the next unchecked todo item; use insights.md as cumulative memory.
+- External recall/memory tools (a vector-memory or session-history MCP/plugin, if available) are additive only: use them to recover raw history when exact prior details are needed; never replace these state files with them or expect them to track this task's todos.
+- While analysing or planning, do not implement code changes until the user explicitly says "now implement"; "yes" or "good idea" means record it. A request that itself asks for the change, a brief with a Done-when, or "go" after a confirmed task template is the go.
+- ROLE (decide FIRST): DISPATCHED as a subagent (this folder or context.md pre-created for you, or a leaf identity given) → you are a LEAF EXECUTOR: do the work YOURSELF; NEVER dispatch nested subagents by any mechanism; NEVER run repo-wide verification (the orchestrator does); NEVER execute orchestration skills (agent-identity-common, agent-orchestration-common, any ensemble/CLI orchestration skill), obey them only as constraints. Otherwise you are the MAIN AGENT: do all work yourself; children only for a code review (one review-only child, no edits) or on the user's explicit request (work mode: the agent-identity skill).
+- Delegate all computation, parsing, data extraction and OCR to code execution; never do these inline.
+------------------------------------------------------------
+
+OWNERSHIP
+Folder:      C:\Repos\dev-core-concepts\.stateful-work\2026-11-30 Attention Paper Course
+Workspace:   C:\Repos\dev-core-concepts (origin github.com/ranjithkt/dev-core-concepts, branch main)
+Harness:     Claude Code under T3 Code (Opus 5.5 main agent)
+Created:     2026-11-30 01:48 local
+Fingerprint: "Ok So I want to understand the first transformer architecture on which LLMs are based on, that "Attention is all you need" paper."
+
+# Goal
+Owner (senior C# engineer, some Rust, heavy LLM user, knows only tokens/layers basics) wants a new textbook-style course in this repo that teaches the whole "Attention Is All You Need" paper (Vaswani et al. 2017, arXiv 1706.03762v7) plus every math/ML prerequisite, chapter by chapter, so by the end the paper reads clearly. Fun, jokes, lots of emojis, many SVG diagrams (#02). Format: work-summary kit HTML pages (Fun Report rule), multiple linked pages.
+
+Status: GO given (#06). Building. Kit side-task done (#06, #07): backup made, zip found older, only styling fix ported (see insights).
+
+# Agreed decisions (owner #04, #05, #06, #07)
+- Every code example in BOTH Rust (from scratch, no deps, the learner's "happiness" version) and Python with PyTorch (the version found everywhere) (#06). Choice 2 OK: small candle (Rust framework) peek boxes in a few key chapters, compile-verified in a separate crate; drop them if candle cannot build, and say so.
+- Choice 1 OK: Rust companion crate, forward pass only; it is the single source of every worked number (numbers JSON), with tests pinning them. Python/PyTorch companion recomputes the same numbers and asserts agreement (cross-language check).
+- Choice 3: Part IV = 3 FULL chapters (decoder-only + modern block changes; scaling; inference tricks), never reduced content (#06).
+- Python allowed where needed (#05): page builder glue (kit is Python-only), PyTorch companion, latex2mathml for equations.
+- Comparative perspective (#08): every concept the paper picks gets a "bigger menu" box: the family of alternatives (how many exist, one line each), which one(s) the paper used, why, and what later work switched to. Examples: attention scoring (additive, dot, scaled dot, general/bilinear, cosine), normalization (BatchNorm, LayerNorm, RMSNorm, GroupNorm), activations (sigmoid, tanh, ReLU, GELU, SwiGLU), positional schemes (sinusoidal, learned, relative, RoPE, ALiBi), tokenizers (word, char, BPE, WordPiece, Unigram, byte-level), optimizers (SGD, momentum, AdaGrad, RMSProp, Adam, AdamW), LR schedules, regularizers, decoding (greedy, beam, temperature/top-k/top-p), architectures (encoder-only, decoder-only, encoder-decoder), sequence models (RNN/LSTM/GRU, CNN, Transformer, SSM), metrics (BLEU, chrF, METEOR, COMET).
+
+# Course layout (courses/attention-is-all-you-need/)
+- index.html (home, syllabus, how to use), paper-map.html, notation.html, glossary.html, chapters/NN-slug.html (00-22).
+- code/rust/ (crate attention_course, no deps; examples per chapter via ANCHOR regions; bin numbers -> raw/numbers.json), code/rust-candle/ (optional peek crate), code/python/ (PyTorch mirror + check_against_rust.py, requirements.txt).
+- build/ (Python glue: build.py, helpers for blocks, SVG, MathML, syntax highlight, ANCHOR snippet extraction, nav; chapter content modules; course.css injected as kit extraCss). Generated specs not committed.
+- raw/ (provenance: numbers.json, paper section map).
+- .venv (gitignored) for torch + latex2mathml.
+
+# Syllabus (23 chapters)
+- Part 0: 00 Welcome and map.
+- Part I Foundations: 01 the task (translation, tokens, BPE, autoregressive); 02 vectors and matrices; 03 neural nets and learning; 04 softmax, cross-entropy, perplexity; 05 embeddings; 06 before 2017 (RNN, LSTM, seq2seq, Bahdanau, CNNs).
+- Part II Transformer: 07 QKV; 08 scaled dot-product + footnote 4; 09 multi-head; 10 masks + 3 uses; 11 FFN, residual, LayerNorm, dropout; 12 positional encoding; 13 full assembly + param count.
+- Part III: 14 why self-attention (Table 1); 15 training (Adam, eq. 3, label smoothing, batching); 16 inference (beam search, length penalty, checkpoint averaging); 17 results (BLEU, FLOPs, Tables 2-4); 18 what heads learned (Figs 3-5) + paper bugs.
+- Part IV: 19 decoder-only and modern block (Pre-LN, RMSNorm, GELU/SwiGLU, RoPE, GQA); 20 scaling (scaling laws, compute, MoE, pretraining to instruction tuning/RLHF); 21 inference tricks (KV cache, n^2 context, FlashAttention, quantization, sampling, speculative decoding, prompt caching). Claude internals not public: say so.
+- 22 Capstone: read the paper together + final quiz.
+
+# Sources
+- Paper PDF (authoritative): C:\Users\ranji\Downloads\1706.03762v7.pdf. Extracted text: scratchpad paper\paper.txt (may vanish; re-extract with pypdf).
+- Paper HTML (owner #03, clean equations): https://arxiv.org/html/1706.03762v7
+- Kit: C:\Users\ranji\.agents\work-summary-kit (junction to C:\Repos\agent-artifacts\templates\work-summary-kit); backup C:\Users\ranji\.agents\work-summary-kit.backup-2026-11-30.
+- Repo conventions: root README.md; existing course code-organization-mastery is Markdown; this course is HTML per owner (#01).
+
+# Skills Reference
+- agent-identity-common (main agent, do work yourself, review child only).
+- stateful-work (this folder).
+- rust-engineering (load before writing the Rust crate).
+- Fun Report rule: work-summary kit for every page; no em dashes; no navy (scan SVG/CSS colors by code).
+- Visible Children and Roster Rule for the review child (T3 delegate_task, Astra serviceTier priority, xhigh).

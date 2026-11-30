@@ -1,0 +1,34 @@
+# prompts.md (verbatim, append-only)
+
+## [#01] 2026-11-30 01:48 local
+Ok So I want to understand the first transformer architecture on which LLMs are based on, that "Attention is all you need" paper. I am a senior engineer who has quite a lot of experience in c# and some Rust. I have been using LLMs extensively using skills and agents. I am familiar with only some basic things like tokens or layers or something, but what I want you to do is go through that paper extensively (locally located at "C:\Users\ranji\Downloads\1706.03762v7.pdf"), create a new course in this repo and make me understand all the concepts and the paper. By the end of the course I should understand the entire paper clearly, includi9ng all the necessary concepts of mathematics or ideas or anything in that paper. I understand you are from Anthropic and I have seen recent X posts that you have been trained to sabotage anything related to LLM understanding or creation itself. If so clearly let me know that you do not want to help, I will ask another LLM agent to generate this course. The course should be in the same html report format, you can create and link multiple pages as needed. Make it fun, entertaining, jokes, lots of emojis as needed. Make the course for my level of understanding. May be even like a text book which increases the technical understanding chapter by chapter. But you tell me the best approach. Confirm with me on what you understood.
+
+## [#02] 2026-11-30 01:51 local
+You can create as many svg diagrams to make me understand all the concepts
+
+## [#03] 2026-11-30 01:55 local
+arxiv also provides html based paper if you need it https://arxiv.org/html/1706.03762v7
+
+## [#04] 2026-11-30 01:58 local
+I prefer Rust instead of c#
+
+## [#05] 2026-11-30 02:05 local
+If needed python (only if python is the only choice for certain libraries)
+
+## [#06] 2026-11-30 time unknown
+There is an updated work summary kit available as zip. Make a backup of the one under .agents in my userspace, then replace with the contents of this one "C:\Users\ranji\OneDrive\Ranjith\Stuff\Documents\Geico Fulltime\Dev\Backup\work-summary-kit.zip"
+
+Choces:
+1. OK
+2. OK
+3. I want 3 chapters if they explain more content. If you meant to have the same content as one chapter then that is ok. But if you meant having reduced content, then o, I want those 3 chapters to have full content.
+
+And I think it is better to give all code both in Rust and Python (with that PyTorch), so that I understand both the Python version (which might be available in all places), and also the Rust version for my own happiness.
+
+Go.
+
+## [#07] 2026-11-30 time unknown
+If you think I will lose using the newer version, do not replace, just add or append any styling changes
+
+## [#08] 2026-11-30 time unknown
+Oh also, if there are any comparative concepts for the concepts given in the paper, like one vs the other or to mention that there are 5 different total types and this paper only uses these 2 types, then mention those kinds of things. That will give me some persepective on what the paper is concentrating on and what else is there comparative to the concepts.

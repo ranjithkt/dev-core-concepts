@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 03 · Neural networks and learning in one chapter</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 03: Neural networks and learning in one chapter. Layers, ReLU, loss, gradients, backprop: learning as walking downhill.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🧠</span> Part I · Foundations (zero ML assumed) · Chapter 03</div><h1>Neural networks and learning in one chapter <span class=paint>knobs, slopes and the chain rule</span></h1><p class="lede">Everything you need about neural networks to read the paper: a layer is a matmul plus a bend, a loss says how wrong you are, and gradient descent walks downhill using slopes computed by backpropagation. 🧠⛰️</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.3, §5</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="17% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="44.9 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">17%</text></svg><span>Stop 4 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• write a layer as y = f(xW + b) and explain why f must be non-linear</p><p>• describe gradient descent and the role of the learning rate</p><p>• explain backpropagation as the chain rule, and verify a gradient numerically</p><p><a href="02-vectors-matrices.html">⬅️ 02</a> · <a href="../index.html">🏠 Home</a> · <a href="04-softmax-loss.html">04 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#what">A function with millions of knobs</a><a href="#neuron">Weighted sum, bias, activation</a><a href="#loss">Learning is walking downhill</a><a href="#backprop">The chain rule, applied to a whole network</a><a href="#words">Words the paper uses without defining</a><a href="#menu">Activation functions</a><a href="#quiz">Learning</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="what" aria-labelledby="what-h"><p class=section-kicker><span aria-hidden="true">🤖</span> What a neural network is</p><h2 id="what-h">A function with millions of knobs</h2><p>A neural network is a function whose behaviour is set by a big pile of numbers called <strong>parameters</strong> (or weights). Training is a robot turning those knobs, a tiny bit at a time, until the function's outputs stop being embarrassing on the training examples. That is genuinely all of it; the rest is details about which function and how to turn knobs efficiently. 🎛️</p><p>The paper's base model has about 65 million knobs. We will count them ourselves in Chapter 13. Here we start with one.</p></section><section id="neuron" aria-labelledby="neuron-h"><p class=section-kicker><span aria-hidden="true">⚪</span> Neurons and layers</p><h2 id="neuron-h">Weighted sum, bias, activation</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="One artificial neuron: weighted sum, plus bias, through an activation" style="max-width:760px"><title>One artificial neuron: weighted sum, plus bias, through an activation</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="ah-59647c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker><marker id="as-59647c" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker></defs><circle cx="70.0" cy="60.0" r="26" fill="#fff0d8" stroke="#a34f12" stroke-width="2"/><text x="70.0" y="65.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#a34f12" text-anchor="middle">x₁</text><line x1="96.0" y1="60.0" x2="300.0" y2="150.0" stroke="#59647c" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-59647c)"/><circle cx="70.0" cy="150.0" r="26" fill="#fff0d8" stroke="#a34f12" stroke-width="2"/><text x="70.0" y="155.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#a34f12" text-anchor="middle">x₂</text><line x1="96.0" y1="150.0" x2="300.0" y2="150.0" stroke="#59647c" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-59647c)"/><circle cx="70.0" cy="240.0" r="26" fill="#fff0d8" stroke="#a34f12" stroke-width="2"/><text x="70.0" y="245.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#a34f12" text-anchor="middle">x₃</text><line x1="96.0" y1="240.0" x2="300.0" y2="150.0" stroke="#59647c" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-59647c)"/><text x="190.0" y="74.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="middle">× w₁</text><text x="200.0" y="144.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="middle">× w₂</text><text x="190.0" y="232.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="middle">× w₃</text><circle cx="340.0" cy="150.0" r="44" fill="#eee6ff" stroke="#6340a7" stroke-width="2.5"/><text x="340.0" y="146.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#6340a7" text-anchor="middle">Σ + b</text><text x="340.0" y="169.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="500" fill="#59647c" text-anchor="middle">weighted sum</text><line x1="384.0" y1="150.0" x2="470.0" y2="150.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="470.0" y="120.0" width="120.0" height="60.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="530.0" y="148.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">ReLU</text><text x="530.0" y="166.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">max(0, ·)</text><line x1="590.0" y1="150.0" x2="680.0" y2="150.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="720.0" y="157.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="800" fill="#b83d50" text-anchor="middle">y</text><text x="380.0" y="275.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">y = max(0, x₁w₁ + x₂w₂ + x₃w₃ + b)</text></svg><figcaption>One neuron: multiply each input by a weight, add them up, add a bias, then apply a non-linear activation. A layer is many neurons side by side, which is exactly a matrix multiplication.</figcaption></figure><p>A <strong>layer</strong> of neurons is just <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi><mo>&#x0003D;</mo><mi>f</mi><mo stretchy="false">&#x00028;</mo><mi>x</mi><mi>W</mi><mo>&#x0002B;</mo><mi>b</mi><mo stretchy="false">&#x00029;</mo></mrow></math>: a matrix multiply (Chapter 02), a bias vector added to every row, and an <strong>activation function</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>f</mi></mrow></math> applied element by element. The paper's feed-forward network (§3.3) is two such layers with ReLU in between:</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>FFN</mtext><mo stretchy="false">&#x00028;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mo>max</mo><mo stretchy="false">&#x00028;</mo><mn>0</mn><mo>&#x0002C;</mo><mspace width="0.278em" /><mi>x</mi><msub><mi>W</mi><mn>1</mn></msub><mo>&#x0002B;</mo><msub><mi>b</mi><mn>1</mn></msub><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><msub><mi>W</mi><mn>2</mn></msub><mo>&#x0002B;</mo><msub><mi>b</mi><mn>2</mn></msub></mrow></math><span class="eq-tag">(2)</span></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>max</mo><mo stretchy="false">&#x00028;</mo><mn>0</mn><mo>&#x0002C;</mo><mo>&#x000B7;</mo><mo stretchy="false">&#x00029;</mo></mrow></math> is <strong>ReLU</strong>, the “rectified linear unit”: negative numbers become 0, positive ones pass through. Chapter 11 is all about this equation.</p><div class="callout"><strong>🤔 Why the activation function?</strong> <p>Without it, two layers collapse into one: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mi>x</mi><msub><mi>W</mi><mn>1</mn></msub><mo stretchy="false">&#x00029;</mo><msub><mi>W</mi><mn>2</mn></msub><mo>&#x0003D;</mo><mi>x</mi><mo stretchy="false">&#x00028;</mo><msub><mi>W</mi><mn>1</mn></msub><msub><mi>W</mi><mn>2</mn></msub><mo stretchy="false">&#x00029;</mo></mrow></math>, and a product of matrices is just another matrix. Stacking linear layers buys nothing. The non-linearity (ReLU, tanh, ...) between them is what lets deep networks bend their way around complicated patterns, like XOR below.</p></div></section><section id="loss" aria-labelledby="loss-h"><p class=section-kicker><span aria-hidden="true">📉</span> Loss and gradient descent</p><h2 id="loss-h">Learning is walking downhill</h2><p>To learn, we need a number that says how wrong the model is: the <strong>loss</strong>. Then we nudge every parameter in the direction that makes the loss smaller. The direction comes from the <strong>gradient</strong>: for each parameter, the slope of the loss with respect to it. Step size is the <strong>learning rate</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B7;</mi></mrow></math> (eta):</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>w</mi><mo>&#x02190;</mo><mi>w</mi><mo>&#x02212;</mo><mi>&#x003B7;</mi><mspace width="0.167em" /><mfrac><mrow><mo>&#x02202;</mo><mi>L</mi></mrow><mrow><mo>&#x02202;</mo><mi>w</mi></mrow></mfrac></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mfrac><mrow><mo>&#x02202;</mo><mi>L</mi></mrow><mrow><mo>&#x02202;</mo><mi>w</mi></mrow></mfrac></mrow></math> reads “how much the loss changes when <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi></mrow></math> wiggles”. Positive slope: decrease <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi></mrow></math>. Negative slope: increase it. That is gradient descent.</p><p>The smallest possible example: fit a line <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi><mo>&#x0003D;</mo><mi>w</mi><mi>x</mi><mo>&#x0002B;</mo><mi>b</mi></mrow></math> to four points that really lie on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi><mo>&#x0003D;</mo><mn>2</mn><mi>x</mi><mo>&#x0002B;</mo><mn>1</mn></mrow></math>, using mean squared error as the loss, starting from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi><mo>&#x0003D;</mo><mi>b</mi><mo>&#x0003D;</mo><mn>0</mn></mrow></math> with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B7;</mi><mo>&#x0003D;</mo><mn>0.05</mn></mrow></math>.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="Loss while fitting a line" style="max-width:760px"><title>Loss while fitting a line</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="280.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="283.8" x2="736.0" y2="283.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="287.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-10</text><line x1="74.0" y1="260.9" x2="736.0" y2="260.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="264.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-09</text><line x1="74.0" y1="237.9" x2="736.0" y2="237.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="241.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-08</text><line x1="74.0" y1="215.0" x2="736.0" y2="215.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="218.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-07</text><line x1="74.0" y1="192.0" x2="736.0" y2="192.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="195.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-06</text><line x1="74.0" y1="169.1" x2="736.0" y2="169.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="172.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-05</text><line x1="74.0" y1="146.1" x2="736.0" y2="146.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="150.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.0001</text><line x1="74.0" y1="123.2" x2="736.0" y2="123.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="127.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.001</text><line x1="74.0" y1="100.2" x2="736.0" y2="100.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="104.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.01</text><line x1="74.0" y1="77.3" x2="736.0" y2="77.3" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="81.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.1</text><line x1="74.0" y1="54.3" x2="736.0" y2="54.3" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="58.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1</text><line x1="74.0" y1="31.4" x2="736.0" y2="31.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="35.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">10</text><line x1="74.0" y1="24.0" x2="74.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0</text><line x1="294.7" y1="24.0" x2="294.7" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="294.7" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">100</text><line x1="515.3" y1="24.0" x2="515.3" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="515.3" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">200</text><line x1="736.0" y1="24.0" x2="736.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">300</text><path d="M74.0,24.0 L85.0,78.3 L96.1,124.0 L107.1,132.4 L118.1,135.5 L129.2,138.5 L140.2,141.5 L151.2,144.5 L162.3,147.5 L173.3,150.5 L184.3,153.5 L195.4,156.5 L206.4,159.5 L217.4,162.6 L228.5,165.6 L239.5,168.6 L250.5,171.6 L261.6,174.6 L272.6,177.6 L283.6,180.6 L294.7,183.6 L305.7,186.6 L316.7,189.6 L327.8,192.7 L338.8,195.7 L349.8,198.7 L360.9,201.7 L371.9,204.7 L382.9,207.7 L394.0,210.7 L405.0,213.7 L416.0,216.7 L427.1,219.7 L438.1,222.7 L449.1,225.8 L460.2,228.8 L471.2,231.8 L482.2,234.8 L493.3,237.8 L504.3,240.8 L515.3,243.8 L526.4,246.8 L537.4,249.8 L548.4,252.8 L559.5,255.8 L570.5,258.9 L581.5,261.9 L592.6,264.9 L603.6,267.9 L614.6,270.9 L625.7,273.9 L636.7,276.9 L647.7,279.9 L658.8,282.9 L669.8,285.9 L680.8,289.0 L691.9,292.0 L702.9,295.0 L713.9,298.0 L725.0,301.0 L736.0,304.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><line x1="702.0" y1="38.0" x2="720.0" y2="38.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">loss (mean squared error)</text><text x="405.0" y="352.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">gradient-descent step</text><text x="16.0" y="168.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 164.0)">loss</text></svg><figcaption>The loss drops fast, then keeps creeping toward zero (log scale on the vertical axis). Computed by <code>mlp::line_fit_step</code>.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Step</th><th>w</th><th>b</th><th>loss</th></tr></thead><tbody><tr><td>0</td><td>0.0000</td><td>0.0000</td><td>21.000000</td></tr><tr><td>1</td><td>0.8500</td><td>0.4000</td><td>7.058750</td></tr><tr><td>2</td><td>1.3425</td><td>0.6325</td><td>2.373022</td></tr><tr><td>3</td><td>1.6278</td><td>0.7679</td><td>0.798103</td></tr><tr><td>5</td><td>1.8883</td><td>0.8933</td><td>0.090787</td></tr><tr><td>10</td><td>2.0093</td><td>0.9576</td><td>0.000920</td></tr><tr><td>20</td><td>2.0132</td><td>0.9716</td><td>0.000292</td></tr><tr><td>50</td><td>2.0054</td><td>0.9885</td><td>0.000048</td></tr><tr><td>100</td><td>2.0012</td><td>0.9975</td><td>0.000002</td></tr><tr><td>200</td><td>2.0001</td><td>0.9999</td><td>0.000000</td></tr><tr><td>500</td><td>2.0000</td><td>1.0000</td><td>0.000000</td></tr><tr><td>1000</td><td>2.0000</td><td>1.0000</td><td>0.000000</td></tr><tr><td>2000</td><td>2.0000</td><td>1.0000</td><td>0.000000</td></tr></tbody></table></div>After 2,000 steps <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>b</mi></mrow></math> have landed on the true 2 and 1. Nobody told the code the answer; it walked downhill to it.<div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/mlp.rs</code></figcaption><pre class="code"><code><span class="tk-com">// loss = mean((w x + b - y)^2); its slopes with respect to w and b:</span>
+<span class="tk-kw">let</span> <span class="tk-kw">mut</span> loss = <span class="tk-num">0.0</span>;
+<span class="tk-kw">let</span> (<span class="tk-kw">mut</span> dw, <span class="tk-kw">mut</span> db) = (<span class="tk-num">0.0</span>, <span class="tk-num">0.0</span>);
+<span class="tk-kw">for</span> (&amp;x, &amp;y) <span class="tk-kw">in</span> xs.iter().zip(ys) {
+    <span class="tk-kw">let</span> err = w * x + b - y;
+    loss += err * err / n;
+    dw += <span class="tk-num">2.0</span> * err * x / n;
+    db += <span class="tk-num">2.0</span> * err / n;
+}
+<span class="tk-com">// Walk downhill: move each parameter against its slope.</span>
+<span class="tk-ty">Ok</span>((w - lr * dw, b - lr * db, loss))</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/learning.py</code></figcaption><pre class="code"><code>xs = torch.tensor([<span class="tk-num">0.0</span>, <span class="tk-num">1.0</span>, <span class="tk-num">2.0</span>, <span class="tk-num">3.0</span>])
+ys = <span class="tk-num">2</span> * xs + <span class="tk-num">1</span>
+w = torch.zeros((), requires_grad=<span class="tk-kw">True</span>)  <span class="tk-com"># "track every operation on me"</span>
+b = torch.zeros((), requires_grad=<span class="tk-kw">True</span>)
+<span class="tk-kw">for</span> _ <span class="tk-kw">in</span> range(steps):
+    loss = ((w * xs + b - ys) ** <span class="tk-num">2</span>).mean()
+    loss.backward()  <span class="tk-com"># autograd: fills w.grad and b.grad (the slopes)</span>
+    <span class="tk-kw">with</span> torch.no_grad():  <span class="tk-com"># the update itself must not be tracked</span>
+        w -= lr * w.grad
+        b -= lr * b.grad
+        w.grad.zero_()
+        b.grad.zero_()</code></pre></figure></div><p class="section-intro">Left: the slopes written by hand. Right: PyTorch's <strong>autograd</strong> records every operation on <code>w</code> and <code>b</code>, and <code>loss.backward()</code> computes the slopes for us. That is the superpower that made deep learning practical.</p></section><section id="backprop" aria-labelledby="backprop-h"><p class=section-kicker><span aria-hidden="true">⛓️</span> Backpropagation</p><h2 id="backprop-h">The chain rule, applied to a whole network</h2><p>A deep network is a chain of functions. To get the gradient for a weight deep inside, apply the calculus <strong>chain rule</strong>: multiply the local slopes along the path from the loss back to that weight. <strong>Backpropagation</strong> does this for every weight in one backward sweep, reusing shared pieces. It costs about twice the forward pass, which is why the training-cost rule of thumb in Chapter 20 is “6 FLOPs per parameter per token”: 2 forward, 4 backward.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="Backpropagation: the forward pass computes values, the backward pass sends blame back through the same graph" style="max-width:1000px"><title>Backpropagation: the forward pass computes values, the backward pass sends blame back through the same graph</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><rect x="20.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="92.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">X</text><text x="92.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">input</text><rect x="185.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="257.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">z₁ = XW₁ + b₁</text><text x="257.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">linear</text><line x1="165.0" y1="88.0" x2="185.0" y2="88.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="185.0" y1="112.0" x2="165.0" y2="112.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ah-b83d50)"/><rect x="350.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="422.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">h = tanh(z₁)</text><text x="422.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">activation</text><line x1="330.0" y1="88.0" x2="350.0" y2="88.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="350.0" y1="112.0" x2="330.0" y2="112.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ah-b83d50)"/><rect x="515.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="587.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">z₂ = hW₂ + b₂</text><text x="587.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">linear</text><line x1="495.0" y1="88.0" x2="515.0" y2="88.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="515.0" y1="112.0" x2="495.0" y2="112.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ah-b83d50)"/><rect x="680.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="752.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">p = σ(z₂)</text><text x="752.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">probability</text><line x1="660.0" y1="88.0" x2="680.0" y2="88.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="680.0" y1="112.0" x2="660.0" y2="112.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ah-b83d50)"/><rect x="845.0" y="70.0" width="145.0" height="56.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="917.5" y="96.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">L = BCE(p, y)</text><text x="917.5" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">loss</text><line x1="825.0" y1="88.0" x2="845.0" y2="88.0" stroke="#2e2a33" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><line x1="845.0" y1="112.0" x2="825.0" y2="112.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ah-b83d50)"/><text x="20.0" y="44.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">➡️ forward: compute every value, left to right</text><text x="20.0" y="174.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#b83d50" text-anchor="start">⬅️ backward: chain rule, right to left. Each box multiplies the incoming gradient by its own local slope.</text><text x="20.0" y="204.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="500" fill="#59647c" text-anchor="start">dL/dW₁ = (how L changes with z₂) × (how z₂ changes with h) × (how h changes with z₁) × (how z₁ changes with W₁)</text></svg><figcaption>Our tiny network for XOR: 2 inputs, 4 hidden tanh units, 1 sigmoid output, binary cross-entropy loss.</figcaption></figure><p>XOR (output 1 when exactly one input is 1) is the classic problem a single linear layer cannot solve, because no straight line separates the 1s from the 0s. A hidden layer with a non-linearity can. Below, the Rust crate computes every gradient by hand; PyTorch computes them with autograd; the cross-check script confirms they agree to about <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>17</mn></mrow></msup></mrow></math>.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Check</th><th>Value</th></tr></thead><tbody><tr><td>Initial loss (random weights)</td><td>0.7091 (≈ ln 2 = 0.693: a coin flip)</td></tr><tr><td>Backprop: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02202;</mo><mi>L</mi><mo>&#x0002F;</mo><mo>&#x02202;</mo><msub><mi>W</mi><mn>1</mn></msub><mo stretchy="false">[</mo><mn>1</mn><mo stretchy="false">]</mo><mo stretchy="false">[</mo><mn>2</mn><mo stretchy="false">]</mo></mrow></math></td><td>-0.0322184989</td></tr><tr><td>Finite difference: nudge that weight by ±10⁻⁶</td><td>-0.0322184989</td></tr><tr><td>Loss after 3,000 steps (η = 0.5)</td><td>0.0017</td></tr><tr><td>Predictions for (0,0), (0,1), (1,0), (1,1)</td><td>0.000 · 0.998 · 0.998 · 0.003  (targets 0, 1, 1, 0) 🎉</td></tr></tbody></table></div><p class="section-intro">The finite-difference check is how you test a hand-written gradient: wiggle the weight, watch the loss, compare slopes. The Rust test suite does exactly this.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/mlp.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Backpropagation written out by hand: the chain rule, applied from the loss back</span>
+<span class="tk-com">/// to every weight. PyTorch's `loss.backward()` computes exactly these numbers.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// See [`TinyMlp::forward`].</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">gradients</span>(&amp;<span class="tk-kw">self</span>, x: &amp;<span class="tk-ty">Matrix</span>, y: &amp;[f64]) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">MlpGrads</span>&gt; {
+    <span class="tk-kw">let</span> n = y.len() <span class="tk-kw">as</span> f64;
+    <span class="tk-kw">let</span> (h, p) = <span class="tk-kw">self</span>.forward(x)?;
+    <span class="tk-com">// Sigmoid + binary cross-entropy have a famously simple joint slope: (p - y).</span>
+    <span class="tk-kw">let</span> dz2 = <span class="tk-ty">Matrix</span>::new(p.len(), <span class="tk-num">1</span>, p.iter().zip(y).map(|(p, y)| (p - y) / n).collect())?;
+    <span class="tk-kw">let</span> w2 = h.transpose().matmul(&amp;dz2)?; <span class="tk-com">// dL/dW2 = hᵀ dz2</span>
+    <span class="tk-kw">let</span> b2 = dz2.as_slice().iter().sum(); <span class="tk-com">// dL/db2 = sum of dz2</span>
+    <span class="tk-kw">let</span> dh = dz2.matmul(&amp;<span class="tk-kw">self</span>.w2.transpose())?; <span class="tk-com">// send the error back through W2</span>
+    <span class="tk-com">// tanh'(z) = 1 - tanh(z)^2 = 1 - h^2</span>
+    <span class="tk-kw">let</span> dz1 = <span class="tk-ty">Matrix</span>::from_fn(h.rows(), h.cols(), |r, c| dh.get(r, c) * (<span class="tk-num">1.0</span> - h.get(r, c).powi(<span class="tk-num">2</span>)));
+    <span class="tk-kw">let</span> w1 = x.transpose().matmul(&amp;dz1)?; <span class="tk-com">// dL/dW1 = Xᵀ dz1</span>
+    <span class="tk-kw">let</span> b1 = (<span class="tk-num">0</span>..dz1.cols()).map(|c| (<span class="tk-num">0</span>..dz1.rows()).map(|r| dz1.get(r, c)).sum()).collect();
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">MlpGrads</span> { w1, b1, w2, b2 })
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/learning.py</code></figcaption><pre class="code"><code>loss = torch.nn.functional.binary_cross_entropy(net(x), y)
+loss.backward()  <span class="tk-com"># one line replaces the whole hand-written backprop</span></code></pre></figure></div><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="XOR training loss" style="max-width:760px"><title>XOR training loss</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="280.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="222.0" x2="736.0" y2="222.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="225.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.01</text><line x1="74.0" y1="115.0" x2="736.0" y2="115.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="118.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.1</text><line x1="74.0" y1="24.0" x2="74.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0</text><line x1="294.7" y1="24.0" x2="294.7" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="294.7" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1000</text><line x1="515.3" y1="24.0" x2="515.3" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="515.3" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">2000</text><line x1="736.0" y1="24.0" x2="736.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">3000</text><path d="M74.0,24.0 L85.0,38.7 L96.1,91.6 L107.1,130.1 L118.1,153.2 L129.2,169.1 L140.2,181.2 L151.2,190.9 L162.3,199.0 L173.3,205.9 L184.3,212.0 L195.4,217.3 L206.4,222.2 L217.4,226.5 L228.5,230.6 L239.5,234.3 L250.5,237.7 L261.6,240.9 L272.6,243.9 L283.6,246.7 L294.7,249.3 L305.7,251.9 L316.7,254.3 L327.8,256.5 L338.8,258.7 L349.8,260.8 L360.9,262.8 L371.9,264.7 L382.9,266.5 L394.0,268.2 L405.0,269.9 L416.0,271.6 L427.1,273.2 L438.1,274.7 L449.1,276.2 L460.2,277.6 L471.2,279.0 L482.2,280.4 L493.3,281.7 L504.3,283.0 L515.3,284.2 L526.4,285.4 L537.4,286.6 L548.4,287.8 L559.5,288.9 L570.5,290.0 L581.5,291.1 L592.6,292.1 L603.6,293.2 L614.6,294.2 L625.7,295.1 L636.7,296.1 L647.7,297.1 L658.8,298.0 L669.8,298.9 L680.8,299.8 L691.9,300.7 L702.9,301.5 L713.9,302.4 L725.0,303.2 L736.0,304.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><line x1="702.0" y1="38.0" x2="720.0" y2="38.0" stroke="#6340a7" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">XOR training loss</text><text x="405.0" y="352.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">step</text><text x="16.0" y="168.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 164.0)">binary cross-entropy</text></svg><figcaption>Learning XOR: slow start, a sudden “aha” as the hidden units find useful features, then polishing.</figcaption></figure></section><section id="words" aria-labelledby="words-h"><p class=section-kicker><span aria-hidden="true">🗣️</span> The vocabulary of training</p><h2 id="words-h">Words the paper uses without defining</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Term</th><th>Meaning</th><th>In the paper</th></tr></thead><tbody><tr><td>parameters, weights</td><td>The learned numbers (<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>b</mi></mrow></math>).</td><td>65M (base), 213M (big), Table 3</td></tr><tr><td>hyperparameters</td><td>Settings chosen by humans, not learned: sizes, learning rate, dropout.</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>N</mi></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi></mrow></math>, warmup_steps, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>P</mi><mrow><mi>d</mi><mi>r</mi><mi>o</mi><mi>p</mi></mrow></msub></mrow></math></td></tr><tr><td>step</td><td>One parameter update from one batch.</td><td>100,000 steps for the base model (§5.2)</td></tr><tr><td>batch</td><td>The group of examples used for one step.</td><td>about 25,000 source + 25,000 target tokens (§5.1)</td></tr><tr><td>training / dev / test set</td><td>Learn on train; tune choices on dev; report on test, once.</td><td>dev = newstest2013, test = newstest2014</td></tr><tr><td>overfitting</td><td>Memorising training data instead of learning patterns that generalise.</td><td>fought with dropout and label smoothing (§5.4)</td></tr><tr><td>regularization</td><td>Anything that discourages overfitting.</td><td>§5.4, Chapter 15</td></tr></tbody></table></div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Activation functions</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Sigmoid</strong></td><td>Squashes to (0, 1); flat at both ends, so gradients vanish.</td><td>Old networks; gates inside LSTMs; our XOR output.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>tanh</strong></td><td>Squashes to (−1, 1); zero-centred sigmoid.</td><td>RNNs (Chapter 06), our XOR hidden layer.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>ReLU</strong></td><td>max(0, x): cheap, does not saturate for positive inputs.</td><td>This paper's feed-forward network (eq. 2), CNNs.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>GELU</strong></td><td>A smooth ReLU that lets small negatives leak through.</td><td>BERT, GPT-2 and GPT-3.</td><td>came later</td></tr><tr><td><strong>SiLU / Swish</strong></td><td>x · sigmoid(x), another smooth ReLU.</td><td>Inside SwiGLU.</td><td>came later</td></tr><tr><td><strong>SwiGLU</strong></td><td>A gated pair of projections, one controlling the other.</td><td>LLaMA, PaLM, most 2023+ LLMs (Chapter 19).</td><td>came later</td></tr></tbody></table></div><p class="section-intro">The paper picked ReLU, the simple default of 2017. Chapter 19 plots the newer ones side by side.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Learning</h2><details class="more"><summary>❓ Why do we need a non-linear activation between layers?</summary><div class="det"><p>Without it, stacked linear layers multiply out to a single linear layer, so depth adds nothing. The non-linearity lets the network represent curved decision boundaries such as XOR.</p></div></details><details class="more"><summary>❓ In <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi><mo>&#x02190;</mo><mi>w</mi><mo>&#x02212;</mo><mi>&#x003B7;</mi><mspace width="0.167em" /><mo>&#x02202;</mo><mi>L</mi><mo>&#x0002F;</mo><mo>&#x02202;</mo><mi>w</mi></mrow></math>, what happens if <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B7;</mi></mrow></math> is far too large?</summary><div class="det"><p>Each step overshoots the bottom of the valley; the loss bounces around or blows up. Too small, and training crawls. Chapter 15 shows the paper's trick: start small, warm up, then decay.</p></div></details><details class="more"><summary>❓ How do you test a hand-written gradient?</summary><div class="det"><p>Finite differences: nudge one parameter up and down by a tiny amount, measure the change in loss, divide by the nudge. It should match the analytic gradient to many digits.</p></div></details><details class="more"><summary>❓ What does PyTorch's <code>loss.backward()</code> do?</summary><div class="det"><p>Runs backpropagation through the recorded computation graph and stores, in each parameter's <code>.grad</code>, the derivative of the loss with respect to that parameter.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="02-vectors-matrices.html"><small>⬅️ Previous · Chapter 02</small><strong>📐 Vectors and matrices for engineers</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="04-softmax-loss.html"><small>Next · Chapter 04 ➡️</small><strong>🎲 Softmax, cross-entropy and perplexity</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Gradient descent: the only hiking trip where you hope to end up at the lowest point. ⛰️</div></footer>
+</body>
+</html>

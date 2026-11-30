@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 06 · The world before 2017: RNNs and the first attention</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 06: The world before 2017: RNNs and the first attention. Recurrence, LSTMs, seq2seq, Bahdanau attention, convolutions.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🏚️</span> Part I · Foundations (zero ML assumed) · Chapter 06</div><h1>The world before 2017: RNNs and the first attention <span class=paint>RNNs and the first attention</span></h1><p class="lede">To appreciate the Transformer, meet what it replaced: recurrent networks that read one word at a time, gates that kept their memory alive, the 2014 encoder-decoder, and the first attention mechanism. Spoiler: the villain is the word “sequential”. 🦹</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §1, §2</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="30% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="79.2 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">30%</text></svg><span>Stop 7 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain why RNNs cannot parallelise along a sentence</p><p>• show the vanishing gradient with numbers</p><p>• describe seq2seq, Bahdanau attention and the CNN alternatives the paper compares against</p><p><a href="05-embeddings.html">⬅️ 05</a> · <a href="../index.html">🏠 Home</a> · <a href="07-qkv.html">07 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#rnn">Reading one token at a time, with a running summary</a><a href="#problems">Sequential computation, and fading gradients</a><a href="#lstm">Gates as a partial fix</a><a href="#seq2seq">seq2seq (2014) and Bahdanau attention (2014)</a><a href="#cnn">Parallel, but far-away words need many layers</a><a href="#timeline">How we got to June 2017</a><a href="#menu">Recurrent cells and attention scoring functions</a><a href="#quiz">The world before</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="rnn" aria-labelledby="rnn-h"><p class=section-kicker><span aria-hidden="true">🔁</span> Recurrent networks</p><h2 id="rnn-h">Reading one token at a time, with a running summary</h2><p>Before 2017, the go-to architecture for sequences was the <strong>recurrent neural network</strong> (RNN). It walks along the sentence and keeps a <strong>hidden state</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>h</mi><mi>t</mi></msub></mrow></math>, a vector that summarises everything read so far. Each step mixes the new token into the summary using the same weights:</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>h</mi><mi>t</mi></msub><mo>&#x0003D;</mo><mi>tanh</mi><mspace width="negativethinmathspace" /><mo minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>x</mi><mi>t</mi></msub><msub><mi>W</mi><mi>x</mi></msub><mo>&#x0002B;</mo><msub><mi>h</mi><mrow><mi>t</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><msub><mi>W</mi><mi>h</mi></msub><mo>&#x0002B;</mo><mi>b</mi><mo minsize="1.2em" maxsize="1.2em">)</mo></mrow></math></div><p class="eq-note">The paper's §1 puts it in words: recurrent models “generate a sequence of hidden states <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>h</mi><mi>t</mi></msub></mrow></math>, as a function of the previous hidden state <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>h</mi><mrow><mi>t</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub></mrow></math> and the input for position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>t</mi></mrow></math>”.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="An RNN unrolled over four time steps" style="max-width:1000px"><title>An RNN unrolled over four time steps</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-a34f12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="as-a34f12" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><rect x="90.0" y="90.0" width="120.0" height="60.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="150.0" y="118.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">RNN cell</text><text x="150.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">same weights</text><rect x="110.0" y="190.0" width="80.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="150.0" y="212.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">x1</text><line x1="150.0" y1="190.0" x2="150.0" y2="152.0" stroke="#a34f12" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><line x1="150.0" y1="90.0" x2="150.0" y2="46.0" stroke="#006f69" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-006f69)"/><text x="150.0" y="35.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">h1</text><line x1="210.0" y1="120.0" x2="310.0" y2="120.0" stroke="#b83d50" stroke-width="2.6" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="260.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#b83d50" text-anchor="middle">h1</text><rect x="310.0" y="90.0" width="120.0" height="60.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="370.0" y="118.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">RNN cell</text><text x="370.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">same weights</text><rect x="330.0" y="190.0" width="80.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="370.0" y="212.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">x2</text><line x1="370.0" y1="190.0" x2="370.0" y2="152.0" stroke="#a34f12" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><line x1="370.0" y1="90.0" x2="370.0" y2="46.0" stroke="#006f69" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-006f69)"/><text x="370.0" y="35.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">h2</text><line x1="430.0" y1="120.0" x2="530.0" y2="120.0" stroke="#b83d50" stroke-width="2.6" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="480.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#b83d50" text-anchor="middle">h2</text><rect x="530.0" y="90.0" width="120.0" height="60.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="590.0" y="118.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">RNN cell</text><text x="590.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">same weights</text><rect x="550.0" y="190.0" width="80.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="590.0" y="212.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">x3</text><line x1="590.0" y1="190.0" x2="590.0" y2="152.0" stroke="#a34f12" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><line x1="590.0" y1="90.0" x2="590.0" y2="46.0" stroke="#006f69" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-006f69)"/><text x="590.0" y="35.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">h3</text><line x1="650.0" y1="120.0" x2="750.0" y2="120.0" stroke="#b83d50" stroke-width="2.6" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="700.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#b83d50" text-anchor="middle">h3</text><rect x="750.0" y="90.0" width="120.0" height="60.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="810.0" y="118.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">RNN cell</text><text x="810.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">same weights</text><rect x="770.0" y="190.0" width="80.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="810.0" y="212.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">x4</text><line x1="810.0" y1="190.0" x2="810.0" y2="152.0" stroke="#a34f12" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><line x1="810.0" y1="90.0" x2="810.0" y2="46.0" stroke="#006f69" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-006f69)"/><text x="810.0" y="35.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">h4</text><line x1="20.0" y1="120.0" x2="88.0" y2="120.0" stroke="#b83d50" stroke-width="2.6" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="40.0" y="112.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#b83d50" text-anchor="middle">h0 = 0</text><text x="500.0" y="248.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">each arrow → is a dependency: step t cannot start before step t − 1 finishes</text></svg><figcaption>The same cell applied at every step, passing its state to the right. Lovely for streaming; terrible for parallel hardware.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Step t</th><th>Input xₜ</th><th>Hidden state hₜ (2 numbers)</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>(0.4621, -0.1974)</td></tr><tr><td>2</td><td>0.5</td><td>(0.5778, -0.1410)</td></tr><tr><td>3</td><td>-1</td><td>(-0.0096, 0.3444)</td></tr><tr><td>4</td><td>0</td><td>(-0.0764, 0.3276)</td></tr></tbody></table></div><p class="section-intro">A 2-unit RNN on a 4-step input, computed by <code>rnn::rnn_forward</code> and checked against <code>torch.nn.RNN</code>.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/rnn.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// A plain (Elman) RNN: `h_t = tanh(x_t W_x + h_{t-1} W_h + b)`.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// Look at the loop: step `t` needs `h_{t-1}`, so the steps cannot run in parallel.</span>
+<span class="tk-com">/// That one data dependency is the bottleneck the paper attacks (section 1).</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// # Errors</span>
+<span class="tk-com">/// [`crate::Error::Shape`] when the weights do not fit the inputs.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">rnn_forward</span>(x: &amp;<span class="tk-ty">Matrix</span>, w_x: &amp;<span class="tk-ty">Matrix</span>, w_h: &amp;<span class="tk-ty">Matrix</span>, b: &amp;[f64]) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> hidden = w_h.cols();
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> h = <span class="tk-ty">Matrix</span>::zeros(<span class="tk-num">1</span>, hidden); <span class="tk-com">// h_0 = 0</span>
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> states = <span class="tk-ty">Vec</span>::with_capacity(x.rows());
+    <span class="tk-kw">for</span> t <span class="tk-kw">in</span> <span class="tk-num">0</span>..x.rows() {
+        <span class="tk-kw">let</span> x_t = x.slice_rows(t, t + <span class="tk-num">1</span>)?;
+        h = x_t.matmul(w_x)?.add(&amp;h.matmul(w_h)?)?.add_row(b)?.map(f64::tanh);
+        states.push(h.clone());
+    }
+    <span class="tk-ty">Matrix</span>::vconcat(&amp;states)
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/rnn.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">rnn_forward</span>(x, w_x, w_h, b):
+    <span class="tk-str">"""h_t = tanh(x_t W_x + h_{t-1} W_h + b): a Python loop over time, by necessity."""</span>
+    h = torch.zeros(<span class="tk-num">1</span>, w_h.shape[<span class="tk-num">1</span>])
+    states = []
+    <span class="tk-kw">for</span> t <span class="tk-kw">in</span> range(x.shape[<span class="tk-num">0</span>]):  <span class="tk-com"># step t waits for step t-1: no parallelism here</span>
+        h = torch.tanh(x[t : t + <span class="tk-num">1</span>] @ w_x + h @ w_h + b)
+        states.append(h)
+    <span class="tk-kw">return</span> torch.cat(states)</code></pre></figure></div><p class="section-intro">Notice the loop in both languages. No amount of clever vectorisation removes it: step t needs h at step t − 1. In PyTorch, <code>torch.nn.RNN</code> hides the loop in C++ but cannot parallelise it across time.</p></section><section id="problems" aria-labelledby="problems-h"><p class=section-kicker><span aria-hidden="true">😩</span> Two problems</p><h2 id="problems-h">Sequential computation, and fading gradients</h2><p><strong>Problem 1: no parallelism along the sentence.</strong> A 50-token sentence needs 50 sequential steps, each waiting for the last. GPUs have thousands of cores; an RNN keeps most of them idle. The paper's very first argument:</p><blockquote class="paper-quote"><p>“This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples.”</p><span class="src">📄 The paper, §1 Introduction</span></blockquote><p><strong>Problem 2: long-distance information fades.</strong> To learn that word 2 influences word 50, the gradient must travel back through 48 steps, multiplying by a local slope at each one. In a one-number RNN <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>h</mi><mi>t</mi></msub><mo>&#x0003D;</mo><mi>tanh</mi><mo stretchy="false">&#x00028;</mo><mi>w</mi><mspace width="0.167em" /><msub><mi>h</mi><mrow><mi>t</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow></math> that slope is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>w</mi><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><msubsup><mi>h</mi><mi>t</mi><mn>2</mn></msubsup><mo stretchy="false">&#x00029;</mo></mrow></math>. Below 1, the product shrinks geometrically (the <strong>vanishing gradient</strong>); above 1 it can blow up (<strong>exploding gradient</strong>).</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="How much the first state still influences the last" style="max-width:760px"><title>How much the first state still influences the last</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="280.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="303.0" x2="736.0" y2="303.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="306.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-15</text><line x1="74.0" y1="291.3" x2="736.0" y2="291.3" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="295.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-14</text><line x1="74.0" y1="279.5" x2="736.0" y2="279.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="283.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-13</text><line x1="74.0" y1="267.8" x2="736.0" y2="267.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="271.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-12</text><line x1="74.0" y1="256.1" x2="736.0" y2="256.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="260.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-11</text><line x1="74.0" y1="244.4" x2="736.0" y2="244.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="248.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-10</text><line x1="74.0" y1="232.7" x2="736.0" y2="232.7" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="236.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-09</text><line x1="74.0" y1="220.9" x2="736.0" y2="220.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="224.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-08</text><line x1="74.0" y1="209.2" x2="736.0" y2="209.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="213.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-07</text><line x1="74.0" y1="197.5" x2="736.0" y2="197.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="201.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-06</text><line x1="74.0" y1="185.8" x2="736.0" y2="185.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="189.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e-05</text><line x1="74.0" y1="174.1" x2="736.0" y2="174.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="177.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.0001</text><line x1="74.0" y1="162.3" x2="736.0" y2="162.3" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="166.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.001</text><line x1="74.0" y1="150.6" x2="736.0" y2="150.6" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="154.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.01</text><line x1="74.0" y1="138.9" x2="736.0" y2="138.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="142.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0.1</text><line x1="74.0" y1="127.2" x2="736.0" y2="127.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="131.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1</text><line x1="74.0" y1="115.5" x2="736.0" y2="115.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="119.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">10</text><line x1="74.0" y1="103.7" x2="736.0" y2="103.7" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="107.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">100</text><line x1="74.0" y1="92.0" x2="736.0" y2="92.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="95.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1000</text><line x1="74.0" y1="80.3" x2="736.0" y2="80.3" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="84.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">10000</text><line x1="74.0" y1="68.6" x2="736.0" y2="68.6" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="72.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">100000</text><line x1="74.0" y1="56.9" x2="736.0" y2="56.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="60.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e+06</text><line x1="74.0" y1="45.1" x2="736.0" y2="45.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="49.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e+07</text><line x1="74.0" y1="33.4" x2="736.0" y2="33.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="37.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1e+08</text><line x1="195.6" y1="24.0" x2="195.6" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="195.6" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">10</text><line x1="330.7" y1="24.0" x2="330.7" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="330.7" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">20</text><line x1="465.8" y1="24.0" x2="465.8" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="465.8" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">30</text><line x1="600.9" y1="24.0" x2="600.9" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="600.9" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">40</text><line x1="736.0" y1="24.0" x2="736.0" y2="304.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="323.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">50</text><path d="M74.0,128.7 L87.5,130.0 L128.0,132.8 L195.6,136.3 L330.7,142.0 L736.0,158.2" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="128.7" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="87.5" cy="130.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="128.0" cy="132.8" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="195.6" cy="136.3" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="330.7" cy="142.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="158.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M74.0,131.0 L87.5,134.6 L128.0,145.2 L195.6,162.9 L330.7,198.2 L736.0,304.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="131.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="87.5" cy="134.6" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="128.0" cy="145.2" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="195.6" cy="162.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="330.7" cy="198.2" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="304.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M74.0,125.1 L87.5,123.1 L128.0,116.9 L195.6,106.5 L330.7,85.9 L736.0,24.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="125.1" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="87.5" cy="123.1" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="128.0" cy="116.9" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="195.6" cy="106.5" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="330.7" cy="85.9" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="24.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><line x1="702.0" y1="38.0" x2="720.0" y2="38.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">w = 0.9 with tanh (vanishing)</text><line x1="702.0" y1="56.0" x2="720.0" y2="56.0" stroke="#6340a7" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="60.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">w = 0.5 with tanh (vanishing faster)</text><line x1="702.0" y1="74.0" x2="720.0" y2="74.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><text x="696.0" y="78.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">factor 1.5 per step (exploding)</text><text x="405.0" y="352.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">steps between the two positions</text><text x="16.0" y="168.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 164.0)">gradient size (log scale)</text></svg><figcaption>After 50 steps the signal from the start is about 10⁻⁵ of its size (w = 0.9) or effectively gone (w = 0.5), unless it explodes instead. Computed by <code>rnn::gradient_through_time</code>, verified with PyTorch autograd.</figcaption></figure><blockquote class="paper-quote"><p>“The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12].”</p><span class="src">📄 The paper, §4 Why Self-Attention</span></blockquote></section><section id="lstm" aria-labelledby="lstm-h"><p class=section-kicker><span aria-hidden="true">🛤️</span> LSTMs and GRUs</p><h2 id="lstm-h">Gates as a partial fix</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 230" role="img" aria-label="An LSTM cell: a conveyor belt of memory controlled by three gates" style="max-width:1000px"><title>An LSTM cell: a conveyor belt of memory controlled by three gates</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="ah-a34f12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="as-a34f12" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><line x1="60.0" y1="60.0" x2="940.0" y2="60.0" stroke="#6340a7" stroke-width="5" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><text x="500.0" y="40.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#6340a7" text-anchor="middle">cell state cₜ: the memory conveyor belt 🛤️ (mostly additive updates, so gradients survive longer)</text><rect x="110.0" y="110.0" width="220.0" height="64.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="220.0" y="140.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">forget gate</text><text x="220.0" y="157.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">how much old memory to keep</text><line x1="220.0" y1="110.0" x2="220.0" y2="66.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><rect x="400.0" y="110.0" width="220.0" height="64.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="510.0" y="140.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">input gate</text><text x="510.0" y="157.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">how much new information to write</text><line x1="510.0" y1="110.0" x2="510.0" y2="66.0" stroke="#006f69" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-006f69)"/><rect x="690.0" y="110.0" width="220.0" height="64.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="800.0" y="140.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">output gate</text><text x="800.0" y="157.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.700000000000001" font-weight="500" fill="#59647c" text-anchor="middle">how much memory to reveal as hₜ</text><line x1="800.0" y1="110.0" x2="800.0" y2="66.0" stroke="#a34f12" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><text x="500.0" y="218.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">each gate is a sigmoid layer: 0 = closed, 1 = open. Still one step at a time.</text></svg><figcaption>Long short-term memory (Hochreiter and Schmidhuber 1997, the paper's reference [13]) adds a memory “conveyor belt” whose updates are mostly additive, so gradients survive many more steps. The GRU (reference [7]) is a lighter two-gate cousin.</figcaption></figure><p>LSTMs and GRUs made RNNs practical for translation, and by 2016 they powered Google Translate (GNMT, reference [38], 8 LSTM layers per side). But they are still sequential: gates fix the fading, not the waiting.</p></section><section id="seq2seq" aria-labelledby="seq2seq-h"><p class=section-kicker><span aria-hidden="true">🍾</span> Encoder-decoder and the first attention</p><h2 id="seq2seq-h">seq2seq (2014) and Bahdanau attention (2014)</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 270" role="img" aria-label="Seq2seq with a single summary vector versus with attention" style="max-width:1000px"><title>Seq2seq with a single summary vector versus with attention</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><text x="250.0" y="26.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#b83d50" text-anchor="middle">🍾 2014: everything squeezed through one vector</text><rect x="30.0" y="60.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="75.0" y="82.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="140.0" y="60.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="185.0" y="82.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><line x1="120.0" y1="78.0" x2="140.0" y2="78.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><rect x="250.0" y="60.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="295.0" y="82.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><line x1="230.0" y1="78.0" x2="250.0" y2="78.0" stroke="#b83d50" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><line x1="340.0" y1="78.0" x2="400.0" y2="78.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><circle cx="420.0" cy="78.0" r="18" fill="#b83d50" stroke="#b83d50" stroke-width="1.5"/><text x="420.0" y="116.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="middle">bottleneck</text><line x1="440.0" y1="78.0" x2="470.0" y2="78.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><rect x="470.0" y="60.0" width="0.1" height="36.0" rx="12" fill="#ffffff" stroke="#ffffff" stroke-width="1.8"/><text x="470.1" y="82.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle"></text><text x="560.0" y="82.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="middle">decoder →</text><text x="250.0" y="156.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#006f69" text-anchor="middle">🔦 2014-2015: attention lets the decoder look back at every source state</text><rect x="30.0" y="200.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="75.0" y="222.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="140.0" y="200.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="185.0" y="222.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="250.0" y="200.0" width="90.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="295.0" y="222.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><rect x="640.0" y="200.0" width="120.0" height="36.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="700.0" y="222.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Die Katze …</text><path d="M75,200 Q387.5,140 700,200" stroke="#006f69" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><path d="M185,200 Q442.5,146 700,200" stroke="#006f69" fill="none" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><path d="M295,200 Q497.5,152 700,200" stroke="#006f69" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><text x="830.0" y="222.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="middle">weights 0.15 · 0.70 · 0.15</text><text x="830.0" y="239.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">(illustrative)</text></svg><figcaption>Top: the 2014 sequence-to-sequence model squeezes the whole source sentence into one vector. Bottom: attention lets the decoder take a weighted look at every source position at every step.</figcaption></figure><p><strong>Seq2seq</strong> (Sutskever et al. 2014 and Cho et al. 2014, references [35] and [5]) introduced the encoder-decoder shape the Transformer keeps: one network reads the source, another writes the target. Early versions passed only the encoder's final state to the decoder, one fixed-size vector for the whole sentence. Long sentences did not fit through that keyhole. 🔑</p><p><strong>Attention</strong> (Bahdanau, Cho and Bengio 2014, reference [2]) removed the keyhole: at every output step, the decoder scores every encoder state, softmaxes the scores into weights (Chapter 04), and takes the weighted average. Their scoring function was a tiny neural network, now called <strong>additive attention</strong>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mtext>score</mtext><mo stretchy="false">&#x00028;</mo><mi>q</mi><mo>&#x0002C;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><msup><mi>v</mi><mi>T</mi></msup><mi>tanh</mi><mo stretchy="false">&#x00028;</mo><mi>q</mi><msub><mi>W</mi><mi>q</mi></msub><mo>&#x0002B;</mo><mi>k</mi><msub><mi>W</mi><mi>k</mi></msub><mo stretchy="false">&#x00029;</mo></mrow></math>.</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 226" role="img" aria-label="Additive attention scores" style="max-width:240px"><title>Additive attention scores</title><defs></defs><text x="78.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="138.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="198.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="38.0" y="68.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#bc7d4d" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.73</text><rect x="109.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.00</text><rect x="169.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#b97746" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.76</text><text x="38.0" y="128.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1.00</text><rect x="109.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#ab5e26" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.90</text><rect x="169.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#b87745" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.76</text><text x="38.0" y="188.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#a65419" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.96</text><rect x="109.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#a65418" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.96</text><rect x="169.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#a34f12" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1.99</text></svg><figcaption>Additive scores on the running example's queries and keys (toy weights).</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 226" role="img" aria-label="Dot-product scores" style="max-width:240px"><title>Dot-product scores</title><defs></defs><text x="78.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="138.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="198.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="38.0" y="68.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="109.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="169.0" y="35.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="68.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">4</text><text x="38.0" y="128.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="109.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="169.0" y="95.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="128.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><text x="38.0" y="188.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#b19dcc" stroke="#ffffff" stroke-width="1"/><text x="78.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">4</text><rect x="109.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#8a6eb9" stroke="#ffffff" stroke-width="1"/><text x="138.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">6</text><rect x="169.0" y="155.0" width="58.0" height="58.0" rx="4" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><text x="198.0" y="188.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">8</text></svg><figcaption>Plain dot-product scores, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math>, on the same queries and keys.</figcaption></figure></div><div class="code-solo"><figure class="code-card"><figcaption>🦀 Rust · <code>code/rust/src/attention.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Additive (Bahdanau) attention scores: `score(q, k) = vᵀ tanh(q W_q + k W_k)`.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// A tiny one-hidden-layer network judges each (query, key) pair. It works well,</span>
+<span class="tk-com">/// but it cannot be written as one big matrix multiply, so it is slower in practice:</span>
+<span class="tk-com">/// the reason the Transformer chose dot products (section 3.2.1).</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// Shapes: `q` n_q x d, `k` n_k x d, `w_q` d x a, `w_k` d x a, `v` length a.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">additive_scores</span>(q: &amp;<span class="tk-ty">Matrix</span>, k: &amp;<span class="tk-ty">Matrix</span>, w_q: &amp;<span class="tk-ty">Matrix</span>, w_k: &amp;<span class="tk-ty">Matrix</span>, v: &amp;[f64]) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">let</span> qp = q.matmul(w_q)?; <span class="tk-com">// n_q x a</span>
+    <span class="tk-kw">let</span> kp = k.matmul(w_k)?; <span class="tk-com">// n_k x a</span>
+    <span class="tk-kw">if</span> qp.cols() != kp.cols() || qp.cols() != v.len() {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"additive_scores"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"hidden sizes {} / {} / {}"</span>, qp.cols(), kp.cols(), v.len())));
+    }
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span>::from_fn(q.rows(), k.rows(), |i, j| {
+        (<span class="tk-num">0</span>..v.len()).map(|h| v[h] * (qp.get(i, h) + kp.get(j, h)).tanh()).sum()
+    }))
+}</code></pre></figure></div><p>Both rank the keys sensibly. The difference is cost in practice: dot-product scores for all pairs are one matrix multiplication; additive scores need a little network evaluated for every (query, key) pair. The paper's §3.2.1 makes exactly this argument for choosing dot products.</p><blockquote class="paper-quote"><p>“While the two are similar in theoretical complexity, dot-product attention is much faster and more space-efficient in practice, since it can be implemented using highly optimized matrix multiplication code.”</p><span class="src">📄 The paper, §3.2.1 Scaled Dot-Product Attention</span></blockquote></section><section id="cnn" aria-labelledby="cnn-h"><p class=section-kicker><span aria-hidden="true">🧱</span> The convolution detour</p><h2 id="cnn-h">Parallel, but far-away words need many layers</h2><p>In 2016 and 2017, ByteNet (reference [18]) and ConvS2S (Facebook, reference [9]) replaced recurrence with <strong>convolutions</strong>: each layer looks at a small window of neighbours, so all positions compute in parallel. The catch: to connect word 1 with word 50, the signal must climb through enough layers for the windows to overlap. That takes <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>O</mi><mo stretchy="false">&#x00028;</mo><mi>n</mi><mo>&#x0002F;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo></mrow></math> layers for kernel width <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math>, or <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>O</mi><mo stretchy="false">&#x00028;</mo><msub><mi>log</mi><mi>k</mi></msub><mi>n</mi><mo stretchy="false">&#x00029;</mo></mrow></math> with dilated (gappy) kernels.</p><blockquote class="paper-quote"><p>“In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet. ... In the Transformer this is reduced to a constant number of operations.”</p><span class="src">📄 The paper, §2 Background</span></blockquote><p>Self-attention also existed already, as “intra-attention” in reading-comprehension and summarisation models, but always alongside an RNN. The paper's claim to fame is using attention <strong>alone</strong>.</p><blockquote class="paper-quote"><p>“To the best of our knowledge, however, the Transformer is the first transduction model relying entirely on self-attention to compute representations of its input and output without using sequence-aligned RNNs or convolution.”</p><span class="src">📄 The paper, §2 Background</span></blockquote></section><section id="timeline" aria-labelledby="timeline-h"><p class=section-kicker><span aria-hidden="true">🕰️</span> Timeline</p><h2 id="timeline-h">How we got to June 2017</h2><ol class="timeline"><li><span class="when">1997</span><div><p>LSTM (Hochreiter and Schmidhuber): gates to keep gradients alive. Reference [13].</p></div></li><li><span class="when">2013</span><div><p>word2vec: learned word embeddings with arithmetic like king − man + woman ≈ queen (Chapter 05).</p></div></li><li><span class="when">2014</span><div><p>Seq2seq (Sutskever; Cho): encoder-decoder RNNs for translation. GRU (Cho). Bahdanau's additive attention.</p></div></li><li><span class="when">2015</span><div><p>Luong et al.: simpler multiplicative (dot-product) attention variants. Byte-pair encoding for translation (Sennrich).</p></div></li><li><span class="when">2016</span><div><p>GNMT: Google's production LSTM translator with word-pieces. Residual connections (He et al.) and LayerNorm (Ba et al.) published.</p></div></li><li><span class="when">2016 to 2017</span><div><p>ByteNet and ConvS2S: convolutional sequence models, parallel but with long paths.</p></div></li><li><span class="when">June 2017</span><div><p>“Attention Is All You Need” posted to arXiv; presented at NeurIPS in December. 🎉</p></div></li></ol></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Recurrent cells and attention scoring functions</h2><p class="table-sub">Recurrent cells</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Vanilla RNN</strong></td><td>One tanh layer per step.</td><td>Textbooks; this chapter's demo.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>LSTM</strong></td><td>Memory cell with forget, input and output gates.</td><td>GNMT (2016), most 2014 to 2017 translation.</td><td>the main rival</td></tr><tr><td><strong>GRU</strong></td><td>Two gates, no separate cell state; lighter LSTM.</td><td>Many 2015 to 2017 models.</td><td>cited, not used</td></tr><tr><td><strong>No recurrence</strong></td><td>Replace the whole idea with attention.</td><td>This paper.</td><td><span class="chip green">✅ the paper's pick</span></td></tr></tbody></table></div><p class="table-sub">Attention scoring functions</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Additive (concat)</strong></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>v</mi><mi>T</mi></msup><mi>tanh</mi><mo stretchy="false">&#x00028;</mo><mi>q</mi><msub><mi>W</mi><mi>q</mi></msub><mo>&#x0002B;</mo><mi>k</mi><msub><mi>W</mi><mi>k</mi></msub><mo stretchy="false">&#x00029;</mo></mrow></math>, Bahdanau 2014.</td><td>The first attention for translation.</td><td>compared, not used</td></tr><tr><td><strong>Dot</strong></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>q</mi><mo>&#x000B7;</mo><mi>k</mi></mrow></math>, Luong 2015.</td><td>Simplest multiplicative attention.</td><td>used, but scaled</td></tr><tr><td><strong>General (bilinear)</strong></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>q</mi><mi>T</mi></msup><mi>W</mi><mi>k</mi></mrow></math>, Luong 2015.</td><td>Older NMT systems.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Location-based</strong></td><td>Score from the decoder state alone, ignoring keys.</td><td>Luong 2015 variant.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Scaled dot</strong></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>q</mi><mo>&#x000B7;</mo><mi>k</mi><mo>&#x0002F;</mo><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math>.</td><td>This paper (Chapter 08); all Transformers.</td><td><span class="chip green">✅ the paper's pick</span></td></tr></tbody></table></div><p class="section-intro">Five ways to score a query against a key. The paper took the fastest one and fixed its one weakness with a square root.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">The world before</h2><details class="more"><summary>❓ Why can't an RNN process the tokens of one sentence in parallel?</summary><div class="det"><p>Each hidden state depends on the previous one (h_t needs h_{t−1}), so the steps form a chain that must run in order.</p></div></details><details class="more"><summary>❓ What is the vanishing gradient problem, in one sentence?</summary><div class="det"><p>The gradient linking distant positions is a product of many per-step factors; if they are below 1 it shrinks exponentially, so the model barely learns long-range dependencies.</p></div></details><details class="more"><summary>❓ What bottleneck did attention remove from 2014 seq2seq models?</summary><div class="det"><p>The single fixed-size vector carrying the whole source sentence to the decoder. With attention the decoder can look at every encoder state directly.</p></div></details><details class="more"><summary>❓ Why did the paper choose dot-product over additive attention?</summary><div class="det"><p>Similar theoretical complexity, but dot products for all pairs are one matrix multiplication, which is much faster and more memory-efficient on real hardware.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="05-embeddings.html"><small>⬅️ Previous · Chapter 05</small><strong>🧲 Embeddings: tokens become vectors</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="07-qkv.html"><small>Next · Chapter 07 ➡️</small><strong>🔍 Attention as a soft dictionary lookup</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · RNNs: great at remembering the last thing you said, like a goldfish with a PhD. 🐟</div></footer>
+</body>
+</html>

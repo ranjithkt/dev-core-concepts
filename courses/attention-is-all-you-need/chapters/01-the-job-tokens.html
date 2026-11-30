@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 01 · The job: translating sequences of tokens</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 01: The job: translating sequences of tokens. Sequence transduction, tokens, byte-pair encoding, one token at a time.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🔤</span> Part I · Foundations (zero ML assumed) · Chapter 01</div><h1>The job: translating sequences of tokens <span class=paint>tokens, and one at a time</span></h1><p class="lede">What the machine is for (turn one sequence into another), what it actually reads (tokens, not words), and how it writes (one token at a time, forever looking over its own shoulder). 🔤</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §1, §3, §5.1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="9% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="23.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">9%</text></svg><span>Stop 2 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain sequence transduction with the paper's own notation</p><p>• run byte-pair encoding by hand on a toy corpus</p><p>• write the autoregressive factorization and say what it means</p><p><a href="00-welcome.html">⬅️ 00</a> · <a href="../index.html">🏠 Home</a> · <a href="02-vectors-matrices.html">02 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#job">Sequence in, sequence out</a><a href="#tokens">The model never sees letters or words, it sees tokens</a><a href="#bpe">How a subword vocabulary is learned</a><a href="#paper-data">Datasets and vocabularies (§5.1)</a><a href="#autoregressive">Autoregressive generation</a><a href="#menu">Tokenizers, and ways to generate</a><a href="#quiz">Tokens and generation</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="job" aria-labelledby="job-h"><p class=section-kicker><span aria-hidden="true">🧳</span> The job</p><h2 id="job-h">Sequence in, sequence out</h2><p>Before any attention, a question: what is the machine for? The paper calls it <strong>sequence transduction</strong>: turn one sequence of symbols into another. English sentence in, German sentence out. The output can be longer or shorter than the input, and word order can change (“the black cat” is “le chat noir” in French: the adjective jumps behind the noun). 🐈‍⬛</p><p>In code terms, the model is a function <code>fn translate(source: &amp;[Token]) -&gt; Vec&lt;Token&gt;</code>, except nobody writes its body by hand. It is learned from millions of example pairs. The paper's second task, <strong>constituency parsing</strong> (§6.3), uses the very same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols.</p><blockquote class="paper-quote"><p>“Here, the encoder maps an input sequence of symbol representations (x1, ..., xn) to a sequence of continuous representations z = (z1, ..., zn). Given z, the decoder then generates an output sequence (y1, ..., ym) of symbols one element at a time.”</p><span class="src">📄 The paper, §3 Model Architecture</span></blockquote><p>Notation you will see everywhere: the source has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math> tokens <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>x</mi><mi>n</mi></msub></mrow></math>, the output has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi></mrow></math> tokens <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>y</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>y</mi><mi>m</mi></msub></mrow></math>. The <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>z</mi><mi>i</mi></msub></mrow></math> are vectors (Chapter 02), one per source token: the encoder's understanding of each word in context.</p></section><section id="tokens" aria-labelledby="tokens-h"><p class=section-kicker><span aria-hidden="true">🔤</span> Tokens</p><h2 id="tokens-h">The model never sees letters or words, it sees tokens</h2><p>Computers need a finite menu of symbols. Three obvious choices, each with a problem:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="One sentence tokenized as characters, as words, and as subwords" style="max-width:1000px"><title>One sentence tokenized as characters, as words, and as subwords</title><defs></defs><text x="20.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#b83d50" text-anchor="start">🔡 characters</text><rect x="160.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="171.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">T</text><rect x="185.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="197.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">h</text><rect x="210.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="222.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="236.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="248.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="261.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="273.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">c</text><rect x="287.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="298.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="312.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="324.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="338.1" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="349.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="363.5" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="375.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="389.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="400.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="414.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="426.1" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">r</text><rect x="439.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="451.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="465.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="477.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="490.7" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="502.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">u</text><rect x="516.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="527.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="541.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="553.3" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">b</text><rect x="567.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="578.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="592.5" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="604.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="617.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="629.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">i</text><rect x="643.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="655.1" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="668.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="680.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">v</text><rect x="694.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="706.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="719.7" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="731.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">b</text><rect x="745.1" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="756.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="770.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="782.3" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><rect x="796.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="807.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="821.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="833.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="846.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="858.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="872.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="884.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">u</text><rect x="897.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="909.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="923.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="934.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="948.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="960.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><text x="160.0" y="82.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">32 tokens · tiny vocabulary (~100), very long sequences</text><text x="20.0" y="138.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#a34f12" text-anchor="start">📖 words</text><rect x="160.0" y="118.0" width="40.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="180.1" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="206.2" y="118.0" width="48.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="230.3" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cats</text><rect x="260.4" y="118.0" width="40.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="280.5" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">are</text><rect x="306.6" y="118.0" width="112.7" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="363.0" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">unbelievably</text><rect x="425.3" y="118.0" width="64.4" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="457.5" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">fluffy</text><text x="160.0" y="174.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">5 tokens · short sequences, but a huge vocabulary and no plan for unseen words</text><text x="20.0" y="230.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="start">🧩 subwords</text><rect x="160.0" y="210.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="180.1" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="206.2" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="230.3" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁cat</text><rect x="260.4" y="210.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="273.4" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="292.4" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="316.5" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁are</text><rect x="346.7" y="210.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="366.8" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁un</text><rect x="392.8" y="210.0" width="64.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="425.0" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">believ</text><rect x="463.2" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="487.3" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ably</text><rect x="517.4" y="210.0" width="64.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="549.6" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁fluff</text><rect x="587.8" y="210.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="600.8" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><text x="160.0" y="266.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">9 tokens · the compromise: ~37,000 pieces, any word can be spelled</text></svg><figcaption>Characters make sequences very long. Words make the vocabulary enormous and break on any word never seen in training. <strong>Subwords</strong> split rare words into frequent pieces (the ▁ marks “starts a new word”; this split is illustrative, not from a real tokenizer).</figcaption></figure><p>Subword tokenizers keep common words whole (“The”, “are”) and spell rare words from pieces (“un”, “believ”, “ably”). The vocabulary stays a manageable size, every possible word can still be written, and pieces like “un” or “ably” carry meaning the model can reuse. 🧩</p><p>If you have ever wondered why an LLM struggles to count the r's in “strawberry”: it may see something like “str” + “aw” + “berry”, not ten letters. Tokens are also what API bills and context windows are measured in. Now you know what you are paying for. 💸</p></section><section id="bpe" aria-labelledby="bpe-h"><p class=section-kicker><span aria-hidden="true">🧪</span> Byte-pair encoding</p><h2 id="bpe-h">How a subword vocabulary is learned</h2><p>The paper used <strong>byte-pair encoding</strong> (BPE, Sennrich et al. 2015) for English-German. The algorithm is delightfully simple, a compression trick repurposed:</p><ul class="bullets"><li>Start with every word split into characters, plus an end-of-word marker <code>&lt;/w&gt;</code>.</li><li>Count every adjacent pair of symbols across the corpus (weighted by how often each word appears).</li><li>Merge the most frequent pair into one new symbol, everywhere. Record the merge.</li><li>Repeat until the vocabulary is the size you want (about 37,000 for the paper).</li></ul><p>Here is the toy corpus from the BPE paper: “low” ×5, “lower” ×2, “newest” ×6, “widest” ×3. The pair <code>e s</code> appears in newest (6) and widest (3): 9 times, the most. So it merges first. Watch the word “newest” get assembled:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 432" role="img" aria-label="How the word &#x27;newest&#x27; changes as BPE merges are learned" style="max-width:1000px"><title>How the word &#x27;newest&#x27; changes as BPE merges are learned</title><defs></defs><text x="20.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">merge learned</text><text x="300.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">“newest” after that merge</text><text x="20.0" y="51.5" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">start: characters</text><rect x="300.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="409.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="428.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="441.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="460.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="473.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="492.0" y="32.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="516.1" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="87.5" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#1: e + s</text><rect x="300.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="68.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="412.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">es</text><rect x="434.1" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="447.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="466.1" y="68.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="490.2" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="123.5" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#2: es + t</text><rect x="300.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="104.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="416.1" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est</text><rect x="442.2" y="104.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="466.3" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="159.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#3: est + &lt;/w&gt;</text><rect x="300.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="140.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="432.2" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="195.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#4: l + o</text><rect x="300.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="313.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="345.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="377.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="176.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="432.2" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="231.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#5: lo + w</text><rect x="300.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="313.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="345.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="377.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="212.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="432.2" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="267.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#6: e + w</text><rect x="300.0" y="248.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="248.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="348.1" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ew</text><rect x="370.1" y="248.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="406.3" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="303.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#7: ew + est&lt;/w&gt;</text><rect x="300.0" y="284.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="284.0" width="88.5" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="376.3" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ewest&lt;/w&gt;</text><text x="20.0" y="339.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#8: n + ewest&lt;/w&gt;</text><rect x="300.0" y="320.0" width="96.6" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="348.3" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text><text x="20.0" y="375.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#9: low + &lt;/w&gt;</text><rect x="300.0" y="356.0" width="96.6" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="348.3" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text><text x="20.0" y="411.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#10: d + est&lt;/w&gt;</text><rect x="300.0" y="392.0" width="96.6" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="348.3" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text></svg><figcaption>Each row is one learned merge (left) and what “newest” looks like afterwards (right). Highlighted rows are the merges that changed this word. Computed by <code>bpe::learn_merges</code> in the Rust crate.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Word</th><th>Tokens after 10 merges</th><th>Comment</th></tr></thead><tbody><tr><td><code>low</code></td><td><code>low&lt;/w&gt;</code></td><td>frequent: one token</td></tr><tr><td><code>lower</code></td><td><code>low</code> · <code>e</code> · <code>r</code> · <code>&lt;/w&gt;</code></td><td></td></tr><tr><td><code>newest</code></td><td><code>newest&lt;/w&gt;</code></td><td>frequent: one token</td></tr><tr><td><code>widest</code></td><td><code>w</code> · <code>i</code> · <code>dest&lt;/w&gt;</code></td><td></td></tr><tr><td><code>lowest</code></td><td><code>low</code> · <code>est&lt;/w&gt;</code></td><td>never seen, built from <code>low</code> + <code>est&lt;/w&gt;</code> 🎉</td></tr><tr><td><code>newer</code></td><td><code>n</code> · <code>ew</code> · <code>e</code> · <code>r</code> · <code>&lt;/w&gt;</code></td><td>never seen, spelled from pieces</td></tr><tr><td><code>wider</code></td><td><code>w</code> · <code>i</code> · <code>d</code> · <code>e</code> · <code>r</code> · <code>&lt;/w&gt;</code></td><td>rare: mostly characters</td></tr></tbody></table></div><p class="section-intro">The unseen word “lowest” still gets a sensible two-piece spelling. That is the whole point: no word is ever out of vocabulary.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/bpe.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Learns up to `num_merges` merge rules from `(word, frequency)` pairs.</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// Each round counts every adjacent symbol pair (weighted by word frequency) and</span>
+<span class="tk-com">/// merges the most frequent one everywhere. Ties go to the alphabetically smallest</span>
+<span class="tk-com">/// pair, so the result is deterministic (and identical in the Python version).</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">learn_merges</span>(corpus: &amp;[(&amp;str, usize)], num_merges: usize) -&gt; <span class="tk-ty">Vec</span>&lt;(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>)&gt; {
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> words: <span class="tk-ty">Vec</span>&lt;(<span class="tk-ty">Vec</span>&lt;<span class="tk-ty">String</span>&gt;, usize)&gt; = corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> merges = <span class="tk-ty">Vec</span>::new();
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-num">0</span>..num_merges {
+        <span class="tk-kw">let</span> counts = pair_counts(&amp;words);
+        <span class="tk-com">// BTreeMap iterates pairs in alphabetical order; keep the first maximum.</span>
+        <span class="tk-kw">let</span> <span class="tk-ty">Some</span>((best, _)) = counts.iter().fold(<span class="tk-ty">None</span>, |acc: <span class="tk-ty">Option</span>&lt;(&amp;(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>), usize)&gt;, (p, &amp;c)| <span class="tk-kw">match</span> acc {
+            <span class="tk-ty">Some</span>((_, bc)) <span class="tk-kw">if</span> bc &gt;= c =&gt; acc,
+            _ =&gt; <span class="tk-ty">Some</span>((p, c)),
+        }) <span class="tk-kw">else</span> {
+            <span class="tk-kw">break</span>; <span class="tk-com">// every word is a single symbol: nothing left to merge</span>
+        };
+        <span class="tk-kw">let</span> best = best.clone();
+        <span class="tk-kw">for</span> (symbols, _) <span class="tk-kw">in</span> &amp;<span class="tk-kw">mut</span> words {
+            *symbols = merge_pair(symbols, &amp;best);
+        }
+        merges.push(best);
+    }
+    merges
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/tokenize_bpe.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">learn_merges</span>(corpus: list[tuple[str, int]], num_merges: int) -&gt; list[tuple[str, str]]:
+    <span class="tk-str">"""Repeatedly merge the most frequent adjacent pair (ties: alphabetically smallest)."""</span>
+    words = [(split_word(w), f) <span class="tk-kw">for</span> w, f <span class="tk-kw">in</span> corpus]
+    merges = []
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> range(num_merges):
+        counts = <span class="tk-ty">Counter</span>()
+        <span class="tk-kw">for</span> symbols, freq <span class="tk-kw">in</span> words:
+            <span class="tk-kw">for</span> pair <span class="tk-kw">in</span> zip(symbols, symbols[<span class="tk-num">1</span>:]):
+                counts[pair] += freq
+        <span class="tk-kw">if</span> <span class="tk-kw">not</span> counts:
+            <span class="tk-kw">break</span>  <span class="tk-com"># every word is one symbol already</span>
+        best = min(counts, key=<span class="tk-kw">lambda</span> p: (-counts[p], p))
+        words = [(_merge_pair(s, best), f) <span class="tk-kw">for</span> s, f <span class="tk-kw">in</span> words]
+        merges.append(best)
+    <span class="tk-kw">return</span> merges</code></pre></figure></div><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/bpe.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Tokenizes one word by replaying the learned merges in order.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">tokenize</span>(word: &amp;str, merges: &amp;[(<span class="tk-ty">String</span>, <span class="tk-ty">String</span>)]) -&gt; <span class="tk-ty">Vec</span>&lt;<span class="tk-ty">String</span>&gt; {
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> symbols = split_word(word);
+    <span class="tk-kw">for</span> pair <span class="tk-kw">in</span> merges {
+        symbols = merge_pair(&amp;symbols, pair);
+    }
+    symbols
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/tokenize_bpe.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">tokenize</span>(word: str, merges: list[tuple[str, str]]) -&gt; list[str]:
+    symbols = split_word(word)
+    <span class="tk-kw">for</span> pair <span class="tk-kw">in</span> merges:
+        symbols = _merge_pair(symbols, pair)
+    <span class="tk-kw">return</span> symbols</code></pre></figure></div><p class="section-intro">Tokenizing a new word replays the merges in the order they were learned. Production tokenizers (Hugging Face <code>tokenizers</code>, <code>sentencepiece</code>, <code>tiktoken</code>) do the same thing with faster data structures.</p></section><section id="paper-data" aria-labelledby="paper-data-h"><p class=section-kicker><span aria-hidden="true">📦</span> What the paper fed it</p><h2 id="paper-data-h">Datasets and vocabularies (§5.1)</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Task</th><th>Training data</th><th>Tokenizer</th><th>Vocabulary</th></tr></thead><tbody><tr><td>English → German</td><td>WMT 2014, about 4.5 million sentence pairs</td><td>byte-pair encoding</td><td>about 37,000 tokens, <strong>shared</strong> by both languages</td></tr><tr><td>English → French</td><td>WMT 2014, 36 million sentences</td><td>word-piece</td><td>32,000 tokens</td></tr><tr><td>Constituency parsing</td><td>WSJ Penn Treebank, about 40K sentences (plus 17M semi-supervised)</td><td>(not specified)</td><td>16K (WSJ only) / 32K</td></tr></tbody></table></div><blockquote class="paper-quote"><p>“Sentences were encoded using byte-pair encoding [3], which has a shared source-target vocabulary of about 37000 tokens.”</p><span class="src">📄 The paper, §5.1 Training Data and Batching</span></blockquote><div class="callout"><strong>🐞 Spot the bug (preview)</strong> Reference [3] in the paper is Britz et al., “Massive exploration of neural machine translation architectures”. Byte-pair encoding for translation is reference [31], Sennrich et al. A tiny citation slip; Chapter 18 collects three of these.</div><p>Why a <strong>shared</strong> vocabulary? English and German share many subword pieces (names, numbers, “Computer”, “Hotel”). One table for both languages also lets the model use a single embedding matrix for input and output, a trick called weight tying (Chapter 05).</p></section><section id="autoregressive" aria-labelledby="autoregressive-h"><p class=section-kicker><span aria-hidden="true">🔁</span> One token at a time</p><h2 id="autoregressive-h">Autoregressive generation</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="Autoregressive generation: each step sees the source plus everything generated so far" style="max-width:1000px"><title>Autoregressive generation: each step sees the source plus everything generated so far</title><defs><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><text x="20.0" y="43.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="start">step 1</text><rect x="100.0" y="24.0" width="190.0" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="195.0" y="43.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">📥 The cat sat (source)</text><text x="305.0" y="45.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#59647c" text-anchor="middle">+</text><rect x="325.0" y="24.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.1" y="43.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><line x1="377.2" y1="39.0" x2="445.2" y2="39.0" stroke="#b83d50" stroke-width="2.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="411.2" y="25.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">model</text><rect x="453.2" y="24.0" width="40.2" height="30.0" rx="8" fill="#fff6c9" stroke="#c99a12" stroke-width="1.4"/><text x="473.3" y="43.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><text x="517.2" y="43.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">↩ appended to the input for the next step</text><text x="20.0" y="109.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="start">step 2</text><rect x="100.0" y="90.0" width="190.0" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="195.0" y="109.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">📥 The cat sat (source)</text><text x="305.0" y="111.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#59647c" text-anchor="middle">+</text><rect x="325.0" y="90.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.1" y="109.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="371.2" y="90.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="391.3" y="109.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><line x1="423.4" y1="105.0" x2="491.4" y2="105.0" stroke="#b83d50" stroke-width="2.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="457.4" y="91.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">model</text><rect x="499.4" y="90.0" width="56.3" height="30.0" rx="8" fill="#fff6c9" stroke="#c99a12" stroke-width="1.4"/><text x="527.5" y="109.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><text x="579.4" y="109.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">↩ appended to the input for the next step</text><text x="20.0" y="175.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="start">step 3</text><rect x="100.0" y="156.0" width="190.0" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="195.0" y="175.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">📥 The cat sat (source)</text><text x="305.0" y="177.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#59647c" text-anchor="middle">+</text><rect x="325.0" y="156.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.1" y="175.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="371.2" y="156.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="391.3" y="175.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="417.4" y="156.0" width="56.3" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="445.5" y="175.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><line x1="485.7" y1="171.0" x2="553.7" y2="171.0" stroke="#b83d50" stroke-width="2.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="519.7" y="157.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">model</text><rect x="561.7" y="156.0" width="40.2" height="30.0" rx="8" fill="#fff6c9" stroke="#c99a12" stroke-width="1.4"/><text x="581.8" y="175.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">saß</text><text x="625.7" y="175.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">↩ appended to the input for the next step</text><text x="20.0" y="241.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="start">step 4</text><rect x="100.0" y="222.0" width="190.0" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="195.0" y="241.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">📥 The cat sat (source)</text><text x="305.0" y="243.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#59647c" text-anchor="middle">+</text><rect x="325.0" y="222.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.1" y="241.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;s&gt;</text><rect x="371.2" y="222.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="391.3" y="241.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Die</text><rect x="417.4" y="222.0" width="56.3" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="445.5" y="241.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">Katze</text><rect x="479.7" y="222.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="499.8" y="241.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">saß</text><line x1="531.8" y1="237.0" x2="599.8" y2="237.0" stroke="#b83d50" stroke-width="2.4" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="565.8" y="223.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">model</text><rect x="607.8" y="222.0" width="56.3" height="30.0" rx="8" fill="#fff6c9" stroke="#c99a12" stroke-width="1.4"/><text x="636.0" y="241.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text></svg><figcaption>The decoder writes the translation one token per step. Each new token is appended to its own input. Generation stops when it emits the special end-of-sentence token.</figcaption></figure><p>The paper's decoder is <strong>auto-regressive</strong>: “consuming the previously generated symbols as additional input when generating the next” (§3). Probability-wise, the model breaks the whole output into a chain of next-token guesses:</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>y</mi><mi>m</mi></msub><mo>&#x02223;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><munderover><mo>&#x0220F;</mo><mrow><mi>t</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>m</mi></mrow></munderover><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo>&#x02223;</mo><msub><mi>y</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>y</mi><mrow><mi>t</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo>&#x0002C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow></math></div><p class="eq-note">Read it as: the probability of the whole translation is the product of the probabilities of each token, given the source <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>x</mi></mrow></math> and all tokens before it. The <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x0220F;</mo></mrow></math> is just multiplication in a loop, like <code>.product()</code>.</p><p>This is also exactly how your chatbot writes replies: one token at a time, each conditioned on everything so far. Three special tokens show up in practice: <code>&lt;s&gt;</code> (start), <code>&lt;eos&gt;</code> (end of sentence, “I'm done”), and <code>&lt;pad&gt;</code> (filler to make a batch of sentences the same length; you can see <code>&lt;pad&gt;</code> in the paper's attention plots in Figures 3 to 5).</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Tokenizers, and ways to generate</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Characters</strong></td><td>One token per character (or byte).</td><td>Some research models; robust to typos.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Words</strong></td><td>One token per whitespace word, plus <code>&lt;unk&gt;</code> for unknowns.</td><td>Pre-2015 translation systems.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>BPE</strong></td><td>Merge frequent pairs of symbols (Sennrich 2015).</td><td>This paper's English-German model; GPT family.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>WordPiece</strong></td><td>Like BPE, but merges chosen by likelihood gain (Schuster and Nakajima 2012, used in GNMT 2016).</td><td>This paper's English-French model; BERT.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Unigram LM</strong></td><td>Start big, prune pieces that matter least (Kudo 2018), usually via SentencePiece.</td><td>T5, many multilingual models.</td><td>came later</td></tr><tr><td><strong>Byte-level BPE</strong></td><td>BPE over raw bytes, so any text, emoji included, is representable.</td><td>GPT-2 onwards, <code>tiktoken</code>, LLaMA 3.</td><td>came later</td></tr></tbody></table></div><p class="section-intro">The paper used two of the six: BPE for German, word-piece for French. Both split rare words into frequent pieces; they differ in how they pick merges.</p><p class="table-sub">Ways to produce the output sequence</p><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Autoregressive</strong></td><td>One token at a time, left to right, each conditioned on the previous ones.</td><td>This paper, GPT, Claude, every chat LLM.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Non-autoregressive</strong></td><td>Predict all output tokens in parallel (faster, usually worse).</td><td>Research since 2018 (for example Gu et al.).</td><td>named as future work in §7</td></tr><tr><td><strong>Diffusion-style text</strong></td><td>Start from noise or masks, refine the whole sequence over several steps.</td><td>Research and some recent code models.</td><td>came later</td></tr></tbody></table></div></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Tokens and generation</h2><details class="more"><summary>❓ Why not just use whole words as tokens?</summary><div class="det"><p>The vocabulary would be enormous (every inflection, name and typo) and any word not seen in training would be unknown. Subwords keep the vocabulary around 30 to 40 thousand while still spelling every word.</p></div></details><details class="more"><summary>❓ In the toy corpus, why is <code>e s</code> the first merge?</summary><div class="det"><p>It occurs in “newest” (6 times) and “widest” (3 times): 9 in total, tied with <code>s t</code> and <code>t &lt;/w&gt;</code>. Ties go to the alphabetically smallest pair, <code>e s</code>.</p></div></details><details class="more"><summary>❓ What does the product <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mo>&#x0220F;</mo><mi>t</mi></msub><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo>&#x02223;</mo><msub><mi>y</mi><mrow><mo>&#x0003C;</mo><mi>t</mi></mrow></msub><mo>&#x0002C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow></math> mean in plain words?</summary><div class="det"><p>The probability of a whole output sentence is the product of the probabilities of each token given the source and all tokens before it. Generation picks tokens one by one using exactly these conditional probabilities.</p></div></details><details class="more"><summary>❓ Why did the paper use one shared vocabulary for English and German?</summary><div class="det"><p>The languages share many subword pieces, and a shared table allows one embedding matrix for the encoder input, decoder input and output layer (weight tying, Chapter 05).</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="00-welcome.html"><small>⬅️ Previous · Chapter 00</small><strong>🗺️ Welcome, and the paper in one picture</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="02-vectors-matrices.html"><small>Next · Chapter 02 ➡️</small><strong>📐 Vectors and matrices for engineers</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · This chapter was 37,000 tokens long. Just kidding, we used BPE. 🧩</div></footer>
+</body>
+</html>

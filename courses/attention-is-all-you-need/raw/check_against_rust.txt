@@ -1,0 +1,107 @@
+PASS  ch01 BPE merges                                                                             max diff 0.00e+00
+PASS  ch01 BPE tokenize                                                                           max diff 0.00e+00
+PASS  ch02 dot 123.456                                                                            max diff 0.00e+00
+PASS  ch02 matmul                                                                                 max diff 0.00e+00
+PASS  ch02 cosine cat/kitten                                                                      max diff 1.11e-16
+PASS  ch02 cosine cat/not-cat                                                                     max diff 0.00e+00
+PASS  ch02 cosine kitten/not-cat                                                                  max diff 1.11e-16
+PASS  ch02 cosine car/cat                                                                         max diff 1.11e-16
+PASS  ch02 cosine car/kitten                                                                      max diff 0.00e+00
+PASS  ch02 cosine car/not-cat                                                                     max diff 1.11e-16
+PASS  ch03 line fit w after 2000 steps                                                            max diff 1.78e-15
+PASS  ch03 XOR initial loss                                                                       max diff 1.11e-16
+PASS  ch03 dL/dW1: Rust backprop vs autograd                                                      max diff 2.78e-17
+PASS  ch03 dL/db1: Rust backprop vs autograd                                                      max diff 2.78e-17
+PASS  ch03 dL/dW2: Rust backprop vs autograd                                                      max diff 3.47e-17
+PASS  ch03 dL/db2: Rust backprop vs autograd                                                      max diff 5.55e-17
+PASS  ch03 XOR predictions after 3000 SGD steps                                                   max diff 2.17e-18
+PASS  ch04 softmax                                                                                max diff 0.00e+00
+PASS  ch04 softmax vs torch.softmax                                                               max diff 0.00e+00
+PASS  ch04 stable softmax of 1000s                                                                max diff 0.00e+00
+PASS  ch04 naive softmax overflows to NaN                                                         max diff 0.00e+00
+PASS  ch04 cross-entropy target 0                                                                 max diff 0.00e+00
+PASS  ch04 cross-entropy vs F.cross_entropy                                                       max diff 0.00e+00
+PASS  ch04 temperature 0.5                                                                        max diff 1.39e-17
+PASS  ch04 temperature 1.0                                                                        max diff 0.00e+00
+PASS  ch04 temperature 2.0                                                                        max diff 0.00e+00
+PASS  ch04 temperature 10.0                                                                       max diff 5.55e-17
+PASS  ch05 one-hot @ table == lookup                                                              max diff 0.00e+00
+PASS  ch05 nn.Embedding lookup                                                                    max diff 0.00e+00
+PASS  ch05 king - man + woman                                                                     max diff 0.00e+00
+PASS  ch05 analogy cosine                                                                         max diff 2.22e-16
+PASS  ch05 tied logits                                                                            max diff 0.00e+00
+PASS  ch06 RNN by hand                                                                            max diff 1.11e-16
+PASS  ch06 RNN vs torch.nn.RNN                                                                    max diff 1.11e-16
+PASS  ch06 vanishing gradient, 1 steps (autograd)                                                 max diff 0.00e+00
+PASS  ch06 vanishing gradient, 2 steps (autograd)                                                 max diff 0.00e+00
+PASS  ch06 vanishing gradient, 5 steps (autograd)                                                 max diff 0.00e+00
+PASS  ch06 vanishing gradient, 10 steps (autograd)                                                max diff 5.55e-17
+PASS  ch06 vanishing gradient, 20 steps (autograd)                                                max diff 0.00e+00
+PASS  ch06 vanishing gradient, 50 steps (autograd)                                                max diff 1.73e-18
+PASS  ch06 additive scores                                                                        max diff 0.00e+00
+PASS  ch07 Q = X W_Q                                                                              max diff 0.00e+00
+PASS  ch07 raw scores Q K^T                                                                       max diff 0.00e+00
+PASS  ch08 attention weights                                                                      max diff 0.00e+00
+PASS  ch08 attention output                                                                       max diff 0.00e+00
+PASS  ch08 vs F.scaled_dot_product_attention                                                      max diff 0.00e+00
+PASS  ch09 multi-head output                                                                      max diff 2.22e-16
+PASS  ch09 head 1 weights                                                                         max diff 0.00e+00
+PASS  ch09 head 2 weights                                                                         max diff 2.22e-16
+PASS  ch09 vs torch.nn.MultiheadAttention                                                         max diff 4.44e-16
+PASS  ch09 head 2 weights vs torch.nn.MultiheadAttention                                          max diff 2.22e-16
+PASS  ch10 causal mask                                                                            max diff 0.00e+00
+PASS  ch10 causal weights                                                                         max diff 0.00e+00
+PASS  ch10 padding weights                                                                        max diff 0.00e+00
+PASS  ch10 causal + padding weights                                                               max diff 0.00e+00
+PASS  ch10 causal vs F.sdpa(is_causal=True)                                                       max diff 0.00e+00
+PASS  ch11 layer norm                                                                             max diff 2.22e-16
+PASS  ch11 layer norm vs torch.nn.LayerNorm                                                       max diff 0.00e+00
+PASS  ch11 add & norm                                                                             max diff 2.22e-16
+PASS  ch11 dropout keeps the mean (100k samples, statistical)                                     max diff 7.33e-04
+PASS  ch12 PE 6 x 8                                                                               max diff 1.11e-16
+PASS  ch12 PE heat map 64 x 32                                                                    max diff 3.54e-15
+PASS  ch12 shift operator M_5                                                                     max diff 0.00e+00
+PASS  ch12 PE[3] @ M_5 == PE[8]                                                                   max diff 1.11e-16
+PASS  ch13 logits: hand-written PyTorch vs Rust                                                   max diff 8.88e-16
+PASS  ch13 logits: torch.nn.Transformer layers vs Rust                                            max diff 1.11e-15
+PASS  ch13 base parameter count                                                                   max diff 0.00e+00
+PASS  ch13 big parameter count                                                                    max diff 0.00e+00
+PASS  ch14 n=50 self-attention ops                                                                max diff 0.00e+00
+PASS  ch17 base FLOPs (Table 2)                                                                   max diff 0.00e+00
+PASS  ch17 6ND base                                                                               max diff 0.00e+00
+PASS  ch20 Chinchilla split 1e23                                                                  max diff 0.00e+00
+PASS  ch15 learning-rate schedule, 201 steps 0..100k                                              max diff 0.00e+00
+PASS  ch15 sgd path vs torch.optim                                                                max diff 0.00e+00
+PASS  ch15 momentum path vs torch.optim                                                           max diff 0.00e+00
+PASS  ch15 adam path vs torch.optim                                                               max diff 1.25e-16
+PASS  ch15 smoothed targets                                                                       max diff 0.00e+00
+PASS  ch15 smoothed loss vs CrossEntropyLoss(label_smoothing): very confident                     max diff 1.11e-16
+PASS  ch15 smoothed loss vs CrossEntropyLoss(label_smoothing): calibrated to the smoothed target  max diff 5.55e-17
+PASS  ch15 smoothed loss vs CrossEntropyLoss(label_smoothing): unsure                             max diff 2.22e-16
+PASS  ch16 greedy words                                                                           max diff 0.00e+00
+PASS  ch16 greedy log-prob                                                                        max diff 0.00e+00
+PASS  ch16 beam2 words                                                                            max diff 0.00e+00
+PASS  ch16 beam2 log-prob                                                                         max diff 0.00e+00
+PASS  ch16 beam4 words                                                                            max diff 0.00e+00
+PASS  ch16 beam4 log-prob                                                                         max diff 0.00e+00
+PASS  ch16 beam4_alpha06 words                                                                    max diff 0.00e+00
+PASS  ch16 beam4_alpha06 log-prob                                                                 max diff 0.00e+00
+PASS  ch17 corpus BLEU                                                                            max diff 0.00e+00
+PASS  ch17 precisions                                                                             max diff 0.00e+00
+PASS  ch19 RMSNorm                                                                                max diff 0.00e+00
+PASS  ch19 RMSNorm vs F.rms_norm                                                                  max diff 0.00e+00
+PASS  ch19 GELU (tanh)                                                                            max diff 1.11e-16
+PASS  ch19 SiLU                                                                                   max diff 4.44e-16
+PASS  ch19 SwiGLU                                                                                 max diff 6.94e-18
+PASS  ch19 RoPE score q@5 k@2                                                                     max diff 0.00e+00
+PASS  ch19 RoPE score q@13 k@10                                                                   max diff 5.55e-17
+PASS  ch19 RoPE score q@105 k@102                                                                 max diff 0.00e+00
+PASS  ch19 RoPE score q@5 k@3                                                                     max diff 0.00e+00
+PASS  ch19 RoPE score q@2 k@5                                                                     max diff 0.00e+00
+PASS  ch21 full causal attention                                                                  max diff 5.55e-17
+PASS  ch21 cached generation == full                                                              max diff 5.55e-17
+PASS  ch21 top-k 2                                                                                max diff 5.55e-17
+PASS  ch21 top-p 0.8                                                                              max diff 2.78e-17
+PASS  ch21 KV cache GiB (MHA, 4096 tokens)                                                        max diff 0.00e+00
+
+105 of 105 checks passed; torch 2.15.0+cpu

@@ -1,0 +1,52 @@
+# insights.md
+
+## Paper facts (from PDF v7 extraction, 2026-11-30)
+- Sections: 1 Intro, 2 Background, 3 Architecture (3.1 stacks, 3.2 attention: 3.2.1 scaled dot-product eq. 1, 3.2.2 multi-head, 3.2.3 three uses; 3.3 FFN eq. 2; 3.4 embeddings + softmax, weight tying, x sqrt(d_model); 3.5 positional encoding), 4 Why self-attention (Table 1), 5 Training (5.1 data/BPE 37k shared vocab EN-DE, 32k word-piece EN-FR, 25k src + 25k tgt tokens per batch; 5.2 8x P100, base 100k steps 12 h 0.4 s/step, big 300k steps 3.5 days 1.0 s/step; 5.3 Adam b1 0.9 b2 0.98 eps 1e-9, eq. 3 warmup 4000; 5.4 residual dropout 0.1, label smoothing 0.1), 6 Results (Table 2 BLEU/FLOPs, Table 3 ablations A-E + big, Table 4 parsing F1), 7 Conclusion, appendix Figures 3-5 attention visualizations.
+- Base config: N=6, d_model=512, d_ff=2048, h=8, d_k=d_v=64, P_drop=0.1, eps_ls=0.1, 65M params, dev PPL 4.92, BLEU 25.8. Big: d_model 1024, d_ff 4096, h 16, P_drop 0.3, 300k steps, 213M params, BLEU 26.4 dev.
+- Footnote 4: q.k has mean 0, variance d_k when components independent, mean 0, variance 1; motivates 1/sqrt(d_k).
+- Footnote 5: TFLOPS 2.8 / 3.7 / 6.0 / 9.5 for K80 / K40 / M40 / P100.
+- Inference: beam 4, length penalty alpha 0.6, max output = input + 50; checkpoint averaging last 5 (base) / 20 (big) at 10-minute intervals. Parsing: 4 layers, d_model 1024, beam 21, alpha 0.3, max output input + 300.
+
+## Paper quirks worth teaching (verified in extracted text)
+- 5.4 says "three types of regularization" but describes two (residual dropout, label smoothing).
+- 6.1 says the big EN-FR model reaches BLEU 41.0; abstract and Table 2 say 41.8.
+- 5.1 cites BPE as [3] (Britz et al.) though BPE is [31] (Sennrich et al.).
+
+## Decisions and feasibility
+- Kit passes raw HTML blocks through: inline SVG and MathML are feasible; kit is light theme only.
+- dotnet SDK 8.0.206 and cargo 1.93 present: C# (or Rust) companion feasible.
+- Do not commit the paper PDF; link arXiv; short quotes with section refs only.
+- Repo's other course is Markdown; owner asked for HTML (#01): new course uses HTML, root README gets a row + note.
+- Language (#04, #05): Rust for every snippet and for number generation; framework peek boxes use candle (Hugging Face Rust framework, PyTorch-like API) since Python is not the only choice there; Python stays only as glue for the Python-only work-summary kit renderer. Verify candle API names against its docs at build time before quoting them.
+
+## Kit zip finding (#06, #07), 2026-11-30
+- C:\Users\ranji\.agents\work-summary-kit is a junction to C:\Repos\agent-artifacts\templates\work-summary-kit (git source of truth); editing it edits the repo.
+- The zip (work-summary-kit.zip, dated 2026-11-27) is an OLDER kit line (render.py/README/controls.css from 2026-11-09): lacks blockers, shifts, compromises, timeline, progress ring, warnings list, centered nav; reintroduces navy (--ink #26304a, lede #46516a, th #3d2a6b, shadow rgba(70,57,98), chip.blue #1d3f8f).
+- Only new, non-regressive styling: h1 bottom margin 30px + h1 .paint padding-bottom 0.3em / margin-bottom -0.3em (descender clipping fix). Ported it; agent-artifacts ae479e0 pushed; WSL clone pulled. Backup of pre-change kit: C:\Users\ranji\.agents\work-summary-kit.backup-2026-11-30.
+
+## Build design decisions (2026-11-30)
+- Rust crate code/rust (attention_course, edition 2024, no deps, f64 everywhere so PyTorch float64 matches; crate Error enum: Shape, TokenOutOfRange, InvalidArgument). Snippets for pages come from `// ANCHOR: name` / `// ANCHOR_END: name` regions (Python uses `# ANCHOR:`), so shown code is the tested code.
+- Deterministic weights: SplitMix64 (seed 0 first output 0xE220A8397B1DCDAF asserted in test). Rust exports weights/inputs/outputs to raw/*.json via its own tiny JSON writer; Python loads them and recomputes with torch float64.
+- BPE tie-break: highest count, ties to alphabetically smallest pair (same in Python). Toy corpus Sennrich: low 5, lower 2, newest 6, widest 3; first merges e s, es t, est </w>, l o.
+- Label smoothing variant: (1 - eps) one-hot + eps/K uniform (Szegedy; same as PyTorch CrossEntropyLoss(label_smoothing)).
+- LayerNorm eps 1e-5 (paper silent; PyTorch default). Post-LN as in the paper.
+- Kit code blocks are charcoal #2e2a33 with #f4f1ea text: syntax colors must be light (L > 40%).
+
+## Numbers from the crate (raw/numbers.json, 2026-11-30)
+- Param counts (ours vs paper Table 3, millions): base 63.0 vs 65; B dk16 56.0 vs 58; B dk32 58.3 vs 60; N2 33.6 vs 36; N4 48.3 vs 50; N8 77.7 vs 80; d256 26.8 vs 28; d1024 163.8 vs 168; dff1024 50.5 vs 53; dff4096 88.2 vs 90; big 214.2 vs 213. Ours ~2M low for base-like rows: the paper's exact vocab/implementation extras are unknown; say so honestly on the page.
+- Footnote 4 confirmed: var(q.k) ~ d_k (0.97..1013.8 for d_k 1..1024), scaled variance ~1.
+- Saturation at d_k 64: unscaled max weight 0.9999, entropy 0.001, max softmax Jacobian 0.0001; scaled 0.504, 1.576, 0.25.
+- Table 2 FLOPs reproduced: base 3.28e18 (paper 3.3e18), big 2.30e19 (paper 2.3e19); 6ND gives 1.95e18 / 1.92e19.
+- Beam demo: greedy "the cat <eos>" p 0.12; beam 2 "a cat <eos>" p 0.198.
+- LR peak 6.99e-4 (base), 4.94e-4 (big). Label smoothing optimal logit gap ln 46 = 3.83.
+- KV cache 7B-class fp16: MHA 2 GiB at 4k tokens, GQA-8 0.5 GiB, MQA 0.0625 GiB; 128k tokens: 64 / 16 / 2 GiB.
+
+## Page-building gotchas (2026-11-30)
+- Kit inline syntax has **bold**, `code`, links, chips; NO single-asterisk italics (renders literal *x*). Build scan flags it.
+- Flag emoji (regional indicators) render as letters on Windows: never use them. Build scan flags it.
+- Headless screenshots: Start-Process msedge with --headless=new --user-data-dir=<scratch>\profile --window-size=1400,H --screenshot=...; crop with Pillow (installed in course .venv) to inspect details.
+- Index page reads the Rust test count (#[test] occurrences) and the cross-check summary from raw/check_against_rust.txt: no hand-typed stats.
+- Page modules: build/pages/chNN.py with build(N); course.chapter_page wraps hero (progress ring stop i+1 of 23), nav cards, footer joke.
+
+## Sanity estimate (to verify by code later)
+- Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

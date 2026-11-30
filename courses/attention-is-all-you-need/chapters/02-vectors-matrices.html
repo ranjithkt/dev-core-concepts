@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 02 · Vectors and matrices for engineers</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 02: Vectors and matrices for engineers. Shapes as types, the dot product as similarity, matmul as many dot products.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">📐</span> Part I · Foundations (zero ML assumed) · Chapter 02</div><h1>Vectors and matrices for engineers <span class=paint>dot products all the way down</span></h1><p class="lede">The only math the Transformer really needs: arrays of numbers, the dot product as a similarity score, and matrix multiplication as many dot products at once. If you can read a shape like a type signature, you are 80% there. 📐</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: notation everywhere</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="13% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="34.3 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">13%</text></svg><span>Stop 3 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute a dot product and say what its sign and size mean</p><p>• multiply matrices and predict the result's shape like a type checker</p><p>• explain why Q Kᵀ contains every pairwise comparison</p><p><a href="01-the-job-tokens.html">⬅️ 01</a> · <a href="../index.html">🏠 Home</a> · <a href="03-neural-nets.html">03 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#vectors">A vector is a fixed-size array of numbers</a><a href="#dot">The single most important operation in this course</a><a href="#matrices">A sentence is a matrix: one row per token</a><a href="#matmul">Many dot products in one go</a><a href="#projection">Multiplying by a weight matrix is a learned transformation</a><a href="#transpose">Turning rows into columns, and every pairwise dot product at once</a><a href="#menu">Ways to measure similarity</a><a href="#quiz">Vectors and matrices</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="vectors" aria-labelledby="vectors-h"><p class=section-kicker><span aria-hidden="true">📏</span> Vectors</p><h2 id="vectors-h">A vector is a fixed-size array of numbers</h2><p>Mathematicians will be upset by this definition, so let us say it quietly: for this course a <strong>vector</strong> is a <code>[f64; d]</code>, a fixed-size array of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math> numbers. In the paper every token becomes a vector with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>512</mn></mrow></math> numbers. You can picture it as an arrow from the origin to a point, which works fine in 2 dimensions and requires a leap of faith in 512. 🧘</p><p>Each number is a <strong>feature</strong>. In a toy example we might name them (“is it an animal?”, “is it small?”). In a trained model nobody names them; they are whatever helped the model reduce its loss. Similar things end up pointing in similar directions.</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" role="img" aria-label="Four 2-D word vectors drawn as arrows" style="max-width:520px"><title>Four 2-D word vectors drawn as arrows</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="ah-a34f12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="as-a34f12" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="ah-b83d50" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker><marker id="as-b83d50" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b83d50"/></marker></defs><line x1="40.0" y1="230.0" x2="500.0" y2="230.0" stroke="#ded8ce" stroke-width="1.5" stroke-linecap="round"/><line x1="260.0" y1="20.0" x2="260.0" y2="420.0" stroke="#ded8ce" stroke-width="1.5" stroke-linecap="round"/><line x1="260.0" y1="230.0" x2="431.0" y2="173.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-b83d50)"/><text x="441.0" y="167.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#b83d50" text-anchor="start">cat (0.9, 0.3)</text><line x1="260.0" y1="230.0" x2="421.5" y2="144.5" stroke="#a34f12" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-a34f12)"/><text x="431.5" y="139.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#a34f12" text-anchor="start">kitten (0.85, 0.45)</text><line x1="260.0" y1="230.0" x2="298.0" y2="49.5" stroke="#006f69" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-006f69)"/><text x="308.0" y="44.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#006f69" text-anchor="start">car (0.2, 0.95)</text><line x1="260.0" y1="230.0" x2="89.0" y2="287.0" stroke="#6340a7" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-6340a7)"/><text x="79.0" y="281.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#6340a7" text-anchor="end">not-cat (-0.9, -0.3)</text><text x="490.0" y="251.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">feature 1</text><text x="268.0" y="31.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="start">feature 2</text></svg><figcaption>Four toy word vectors with 2 features each. Cat and kitten point almost the same way; car points elsewhere; not-cat points the opposite way.</figcaption></figure></div></section><section id="dot" aria-labelledby="dot-h"><p class=section-kicker><span aria-hidden="true">⚡</span> The dot product</p><h2 id="dot-h">The single most important operation in this course</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>a</mi><mo>&#x000B7;</mo><mi>b</mi><mo>&#x0003D;</mo><munderover><mo>&#x02211;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>d</mi></mrow></munderover><msub><mi>a</mi><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub><mo>&#x0003D;</mo><msub><mi>a</mi><mn>1</mn></msub><msub><mi>b</mi><mn>1</mn></msub><mo>&#x0002B;</mo><msub><mi>a</mi><mn>2</mn></msub><msub><mi>b</mi><mn>2</mn></msub><mo>&#x0002B;</mo><mo>&#x02026;</mo><mo>&#x0002B;</mo><msub><mi>a</mi><mi>d</mi></msub><msub><mi>b</mi><mi>d</mi></msub></mrow></math></div><p class="eq-note">Multiply matching entries, add them up. For <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>a</mi><mo>&#x0003D;</mo><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>2</mn><mo>&#x0002C;</mo><mn>3</mn><mo stretchy="false">&#x00029;</mo></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>b</mi><mo>&#x0003D;</mo><mo stretchy="false">&#x00028;</mo><mn>4</mn><mo>&#x0002C;</mo><mn>5</mn><mo>&#x0002C;</mo><mn>6</mn><mo stretchy="false">&#x00029;</mo></mrow></math>: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>4</mn><mo>&#x0002B;</mo><mn>10</mn><mo>&#x0002B;</mo><mn>18</mn><mo>&#x0003D;</mo><mn>32</mn></mrow></math>.</p><p>Why it matters: the dot product measures <strong>how much two vectors agree</strong>. Geometrically, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>a</mi><mo>&#x000B7;</mo><mi>b</mi><mo>&#x0003D;</mo><mo>&#x02016;</mo><mi>a</mi><mo>&#x02016;</mo><mspace width="0.167em" /><mo>&#x02016;</mo><mi>b</mi><mo>&#x02016;</mo><mi>cos</mi><mi>&#x003B8;</mi></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B8;</mi></mrow></math> is the angle between them and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02016;</mo><mi>a</mi><mo>&#x02016;</mo></mrow></math> is the length. Same direction: big and positive. Perpendicular: zero. Opposite: negative. Divide out the lengths and you get the <strong>cosine similarity</strong>, a pure “same direction?” score between −1 and 1.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Pair</th><th>Dot product</th><th>Cosine similarity</th><th>Reading</th></tr></thead><tbody><tr><td>cat · kitten</td><td>0.900</td><td>0.986</td><td>almost the same direction 😺</td></tr><tr><td>cat · not-cat</td><td>-0.900</td><td>-1.000</td><td>opposite 🙃</td></tr><tr><td>kitten · not-cat</td><td>-0.900</td><td>-0.986</td><td>opposite 🙃</td></tr><tr><td>car · cat</td><td>0.465</td><td>0.505</td><td>unrelated-ish</td></tr><tr><td>car · kitten</td><td>0.598</td><td>0.640</td><td>somewhat related</td></tr><tr><td>car · not-cat</td><td>-0.465</td><td>-0.505</td><td>unrelated-ish</td></tr></tbody></table></div><p class="section-intro">Computed by <code>matrix::dot</code> and <code>matrix::cosine_similarity</code> in the Rust crate. Attention (Chapter 07) uses exactly this dot product to decide which words should listen to which.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/matrix.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// The dot product: multiply matching entries, add them up.</span>
+<span class="tk-com">/// Big when two vectors point the same way, zero when they are unrelated (orthogonal),</span>
+<span class="tk-com">/// negative when they point in opposite directions.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">dot</span>(a: &amp;[f64], b: &amp;[f64]) -&gt; <span class="tk-ty">Result</span>&lt;f64&gt; {
+    <span class="tk-kw">if</span> a.len() != b.len() {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(<span class="tk-str">"dot"</span>, <span class="tk-mac">format!</span>(<span class="tk-str">"lengths {} and {} differ"</span>, a.len(), b.len())));
+    }
+    <span class="tk-ty">Ok</span>(a.iter().zip(b).map(|(x, y)| x * y).sum())
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code>a = torch.tensor([<span class="tk-num">1.0</span>, <span class="tk-num">2.0</span>, <span class="tk-num">3.0</span>])
+b = torch.tensor([<span class="tk-num">4.0</span>, <span class="tk-num">5.0</span>, <span class="tk-num">6.0</span>])
+dot = a @ b  <span class="tk-com"># same as torch.dot(a, b): 1*4 + 2*5 + 3*6 = 32</span>
+cos = <span class="tk-ty">F</span>.cosine_similarity(a, b, dim=<span class="tk-num">0</span>)  <span class="tk-com"># dot of the two vectors scaled to length 1</span></code></pre></figure></div></section><section id="matrices" aria-labelledby="matrices-h"><p class=section-kicker><span aria-hidden="true">🧮</span> Matrices</p><h2 id="matrices-h">A sentence is a matrix: one row per token</h2><p>A <strong>matrix</strong> is a grid of numbers with a shape <code>rows × cols</code>. The paper's convention (and ours): <strong>one row per token</strong>. A sentence of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math> tokens, each a <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub></mrow></math>-vector, is an <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub></mrow></math> matrix. Our running example, used from here to Chapter 10, is the three-token sentence “the cat sat” with just 4 features per token:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 214" role="img" aria-label="X: the running example" style="max-width:284px"><title>X: the running example</title><defs></defs><text x="76.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="132.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="188.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="244.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="38.0" y="66.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="76.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="105.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="132.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="161.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="188.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="217.0" y="35.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="66.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="38.0" y="122.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="76.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="105.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#a34f12" stroke="#ffffff" stroke-width="1"/><text x="132.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">2</text><rect x="161.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="188.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="217.0" y="91.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="122.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><text x="38.0" y="178.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="76.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="105.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="132.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="161.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="188.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="217.0" y="147.0" width="54.0" height="54.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="244.0" y="178.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text></svg><figcaption>X has shape 3 × 4: three tokens, four features each. Small whole numbers so you can multiply along by hand.</figcaption></figure><div class="callout"><strong>🦀 Shapes are types</strong> <p>Treat shapes like types. <code>(3 × 4) @ (4 × 2)</code> type-checks; <code>(3 × 4) @ (2 × 2)</code> is a type error. Our Rust crate checks shapes at run time and returns an error naming both shapes:</p><p><code>shape error in matmul: (3x4) @ (2x2): inner sizes 4 and 2 differ</code></p><p>PyTorch does the same (<code>RuntimeError: mat1 and mat2 shapes cannot be multiplied</code>). In Rust you can even put shapes into the type itself with const generics, <code>Matrix&lt;const R: usize, const C: usize&gt;</code>, so the mismatch fails at compile time. We do not, because sentence lengths are only known at run time.</p></div></section><section id="matmul" aria-labelledby="matmul-h"><p class=section-kicker><span aria-hidden="true">✖️</span> Matrix multiplication</p><h2 id="matmul-h">Many dot products in one go</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="Matrix multiplication: entry (i, j) is row i of A dotted with column j of B" style="max-width:1000px"><title>Matrix multiplication: entry (i, j) is row i of A dotted with column j of B</title><defs></defs><text x="109.0" y="49.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#2e2a33" text-anchor="middle">A (2 × 3)</text><rect x="40.0" y="60.0" width="43.0" height="43.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.6"/><text x="61.5" y="86.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">1</text><rect x="86.0" y="60.0" width="43.0" height="43.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.6"/><text x="107.5" y="86.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">2</text><rect x="132.0" y="60.0" width="43.0" height="43.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.6"/><text x="153.5" y="86.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">3</text><rect x="40.0" y="106.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="61.5" y="132.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">4</text><rect x="86.0" y="106.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="107.5" y="132.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">5</text><rect x="132.0" y="106.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="153.5" y="132.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">6</text><text x="200.0" y="114.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="800" fill="#59647c" text-anchor="middle">@</text><text x="276.0" y="29.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#2e2a33" text-anchor="middle">B (3 × 2)</text><rect x="230.0" y="40.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="251.5" y="66.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">7</text><rect x="276.0" y="40.0" width="43.0" height="43.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.6"/><text x="297.5" y="66.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">8</text><rect x="230.0" y="86.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="251.5" y="112.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">9</text><rect x="276.0" y="86.0" width="43.0" height="43.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.6"/><text x="297.5" y="112.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">10</text><rect x="230.0" y="132.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="251.5" y="158.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">11</text><rect x="276.0" y="132.0" width="43.0" height="43.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.6"/><text x="297.5" y="158.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">12</text><text x="350.0" y="114.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="800" fill="#59647c" text-anchor="middle">=</text><text x="426.0" y="49.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#2e2a33" text-anchor="middle">A B (2 × 2)</text><rect x="380.0" y="60.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="401.5" y="86.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">58</text><rect x="426.0" y="60.0" width="43.0" height="43.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.6"/><text x="447.5" y="86.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">64</text><rect x="380.0" y="106.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="401.5" y="132.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">139</text><rect x="426.0" y="106.0" width="43.0" height="43.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><text x="447.5" y="132.8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">154</text><text x="500.0" y="214.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#2e2a33" text-anchor="middle"></text><text x="780.0" y="84.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#6340a7" text-anchor="middle">row 0 of A · column 1 of B</text><text x="780.0" y="115.6" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">= 1·8 + 2·10 + 3·12</text><text x="780.0" y="146.3" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="18" font-weight="800" fill="#6340a7" text-anchor="middle">= 64</text><text x="780.0" y="195.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="15" font-weight="700" fill="#59647c" text-anchor="middle">(n × m) @ (m × p) = (n × p)</text><text x="780.0" y="218.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">the inner sizes must match</text></svg><figcaption>Entry (i, j) of the product is the dot product of row i of the left matrix with column j of the right one. A 2 × 3 times a 3 × 2 gives a 2 × 2.</figcaption></figure><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mo stretchy="false">&#x00028;</mo><mi>A</mi><mi>B</mi><msub><mo stretchy="false">&#x00029;</mo><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>&#x0003D;</mo><munderover><mo>&#x02211;</mo><mrow><mi>k</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>m</mi></mrow></munderover><msub><mi>A</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><msub><mi>B</mi><mrow><mi>k</mi><mi>j</mi></mrow></msub><mspace width="2em" /><mi>A</mi><mo>&#x02208;</mo><msup><mi>&#x0211D;</mi><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>m</mi></mrow></msup><mo>&#x0002C;</mo><mspace width="0.278em" /><mi>B</mi><mo>&#x02208;</mo><msup><mi>&#x0211D;</mi><mrow><mi>m</mi><mo>&#x000D7;</mo><mi>p</mi></mrow></msup><mo>&#x0002C;</mo><mspace width="0.278em" /><mi>A</mi><mi>B</mi><mo>&#x02208;</mo><msup><mi>&#x0211D;</mi><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>p</mi></mrow></msup></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>&#x0211D;</mi><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>m</mi></mrow></msup></mrow></math> is math for “an <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math> by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi></mrow></math> grid of real numbers”: read it as the type <code>Matrix&lt;n, m&gt;</code>.</p><p>That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/matrix.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Matrix product `self @ rhs`: (n x m) @ (m x p) = (n x p).</span>
+<span class="tk-com">///</span>
+<span class="tk-com">/// Entry (i, j) is the dot product of row i of `self` with column j of `rhs`,</span>
+<span class="tk-com">/// so one matmul is really n * p dot products done in one go.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">matmul</span>(&amp;<span class="tk-kw">self</span>, rhs: &amp;<span class="tk-ty">Matrix</span>) -&gt; <span class="tk-ty">Result</span>&lt;<span class="tk-ty">Matrix</span>&gt; {
+    <span class="tk-kw">if</span> <span class="tk-kw">self</span>.cols != rhs.rows {
+        <span class="tk-kw">return</span> <span class="tk-ty">Err</span>(shape(
+            <span class="tk-str">"matmul"</span>,
+            <span class="tk-mac">format!</span>(
+                <span class="tk-str">"({}x{}) @ ({}x{}): inner sizes {} and {} differ"</span>,
+                <span class="tk-kw">self</span>.rows, <span class="tk-kw">self</span>.cols, rhs.rows, rhs.cols, <span class="tk-kw">self</span>.cols, rhs.rows
+            ),
+        ));
+    }
+    <span class="tk-ty">Ok</span>(<span class="tk-ty">Matrix</span>::from_fn(<span class="tk-kw">self</span>.rows, rhs.cols, |i, j| {
+        (<span class="tk-num">0</span>..<span class="tk-kw">self</span>.cols).map(|k| <span class="tk-kw">self</span>.get(i, k) * rhs.get(k, j)).sum()
+    }))
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code><span class="tk-ty">A</span> = torch.tensor([[<span class="tk-num">1.0</span>, <span class="tk-num">2.0</span>, <span class="tk-num">3.0</span>], [<span class="tk-num">4.0</span>, <span class="tk-num">5.0</span>, <span class="tk-num">6.0</span>]])  <span class="tk-com"># 2 x 3</span>
+<span class="tk-ty">B</span> = torch.tensor([[<span class="tk-num">7.0</span>, <span class="tk-num">8.0</span>], [<span class="tk-num">9.0</span>, <span class="tk-num">10.0</span>], [<span class="tk-num">11.0</span>, <span class="tk-num">12.0</span>]])  <span class="tk-com"># 3 x 2</span>
+<span class="tk-ty">C</span> = <span class="tk-ty">A</span> @ <span class="tk-ty">B</span>  <span class="tk-com"># 2 x 2; torch.zeros(3, 4) @ torch.zeros(2, 2) raises a RuntimeError</span></code></pre></figure></div><p class="section-intro">The Rust version is the triple loop in disguise: <code>n × p</code> outputs, each a sum over <code>m</code> products. Real libraries use the same math with cache-friendly blocking and thousands of GPU threads.</p></section><section id="projection" aria-labelledby="projection-h"><p class=section-kicker><span aria-hidden="true">🔦</span> Projections</p><h2 id="projection-h">Multiplying by a weight matrix is a learned transformation</h2><p>Multiplying the sentence matrix by a weight matrix <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math> transforms every token vector at once: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>X</mi><mi>W</mi></mrow></math> applies the same linear map to each row. If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>4</mn><mo>&#x000D7;</mo><mn>2</mn></mrow></math>, every 4-number token becomes a 2-number token. The numbers inside <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math> are <strong>parameters</strong>: knobs the model learns during training (Chapter 03). The paper is full of these, all named <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math> with decorations: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>Q</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>K</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>V</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>O</mi></msup></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>1</mn></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>2</mn></msub></mrow></math>.</p><p>Here is the first projection of our running example. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>Q</mi></msup></mrow></math> turns each token into a <strong>query</strong> (Chapter 07 explains what a query is for). Each row of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi></mrow></math> is that token's row of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>X</mi></mrow></math> dotted with each column of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>Q</mi></msup></mrow></math>:</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 196" role="img" aria-label="X" style="max-width:260px"><title>X</title><defs></defs><text x="73.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f1</text><text x="123.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f2</text><text x="173.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f3</text><text x="223.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f4</text><text x="38.0" y="63.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="99.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="149.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="173.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="199.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="223.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="38.0" y="113.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="99.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#a34f12" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">2</text><rect x="149.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="173.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="199.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="223.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><text x="38.0" y="163.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="99.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="149.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="173.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text><rect x="199.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#d1a481" stroke="#ffffff" stroke-width="1"/><text x="223.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">1</text></svg><figcaption>X (3 × 4)</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 246" role="img" aria-label="W_Q" style="max-width:152px"><title>W_Q</title><defs></defs><text x="65.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">q1</text><text x="115.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">q2</text><text x="30.0" y="63.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">f1</text><rect x="41.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="65.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="91.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="115.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="30.0" y="113.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">f2</text><rect x="41.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="65.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="91.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="115.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><text x="30.0" y="163.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">f3</text><rect x="41.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="65.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text><rect x="91.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="115.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="30.0" y="213.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">f4</text><rect x="41.0" y="185.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="65.0" y="213.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="91.0" y="185.0" width="48.0" height="48.0" rx="4" fill="#006f69" stroke="#ffffff" stroke-width="1"/><text x="115.0" y="213.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">1</text></svg><figcaption>W^Q (4 × 2): learned weights</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 196" role="img" aria-label="Q = X W_Q" style="max-width:160px"><title>Q = X W_Q</title><defs></defs><text x="73.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">q1</text><text x="123.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">q2</text><text x="38.0" y="63.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">the</text><rect x="49.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#977ebf" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2</text><rect x="99.0" y="35.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="63.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><text x="38.0" y="113.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">cat</text><rect x="49.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#fffaf0" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">0</text><rect x="99.0" y="85.0" width="48.0" height="48.0" rx="4" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="113.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">3</text><text x="38.0" y="163.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">sat</text><rect x="49.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#977ebf" stroke="#ffffff" stroke-width="1"/><text x="73.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2</text><rect x="99.0" y="135.0" width="48.0" height="48.0" rx="4" fill="#977ebf" stroke="#ffffff" stroke-width="1"/><text x="123.0" y="163.2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">2</text></svg><figcaption>Q = X W^Q (3 × 2)</figcaption></figure></div><p>Check one by hand: “the” is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo>&#x0002C;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo stretchy="false">&#x00029;</mo></mrow></math>. Column 1 of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>Q</mi></msup></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo>&#x0002C;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo stretchy="false">&#x00029;</mo></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mn>1</mn></msub><mo>&#x0003D;</mo><mn>1</mn><mo>&#x0002B;</mo><mn>0</mn><mo>&#x0002B;</mo><mn>1</mn><mo>&#x0002B;</mo><mn>0</mn><mo>&#x0003D;</mo><mn>2</mn></mrow></math>; column 2 is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mn>0</mn><mo>&#x0002C;</mo><mn>1</mn><mo>&#x0002C;</mo><mn>0</mn><mo>&#x0002C;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo></mrow></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mn>2</mn></msub><mo>&#x0003D;</mo><mn>0</mn></mrow></math>. Row “the” of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mn>2</mn><mo>&#x0002C;</mo><mn>0</mn><mo stretchy="false">&#x00029;</mo></mrow></math>. ✅</p></section><section id="transpose" aria-labelledby="transpose-h"><p class=section-kicker><span aria-hidden="true">🔄</span> Transpose</p><h2 id="transpose-h">Turning rows into columns, and every pairwise dot product at once</h2><p>The <strong>transpose</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>K</mi><mi>T</mi></msup></mrow></math> flips a matrix over its diagonal: rows become columns. Why care? If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>d</mi></mrow></math> (one query per token) and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>K</mi></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>d</mi></mrow></math> (one key per token), then <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>n</mi></mrow></math> and entry <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mi>i</mi><mo>&#x0002C;</mo><mi>j</mi><mo stretchy="false">&#x00029;</mo></mrow></math> is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mi>i</mi></msub><mo>&#x000B7;</mo><msub><mi>k</mi><mi>j</mi></msub></mrow></math>: <strong>every pairwise dot product, in one matmul</strong>. That is the opening move of attention. Remember this sentence; it is the whole trick of Chapter 07. 🎯</p><div class="table-wrap"><table class="grid"><thead><tr><th>Symbol in the paper</th><th>Shape (base model, sentence of n tokens)</th><th>What it is</th></tr></thead><tbody><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>X</mi></mrow></math> (input to a layer)</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mn>512</mn></mrow></math></td><td>one 512-vector per token</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>W</mi><mi>i</mi><mi>Q</mi></msubsup><mo>&#x0002C;</mo><msubsup><mi>W</mi><mi>i</mi><mi>K</mi></msubsup></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>512</mn><mo>&#x000D7;</mo><mn>64</mn></mrow></math></td><td>per-head query and key projections</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>W</mi><mi>i</mi><mi>V</mi></msubsup></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>512</mn><mo>&#x000D7;</mo><mn>64</mn></mrow></math></td><td>per-head value projection</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>W</mi><mi>O</mi></msup></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>512</mn><mo>&#x000D7;</mo><mn>512</mn></mrow></math> (that is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi><msub><mi>d</mi><mi>v</mi></msub><mo>&#x000D7;</mo><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub></mrow></math>)</td><td>output projection after concatenating 8 heads</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>n</mi></mrow></math></td><td>all pairwise query-key scores</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>1</mn></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>W</mi><mn>2</mn></msub></mrow></math></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>512</mn><mo>&#x000D7;</mo><mn>2048</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mn>2048</mn><mo>&#x000D7;</mo><mn>512</mn></mrow></math></td><td>the feed-forward layer's weights</td></tr></tbody></table></div><p class="section-intro">You do not need to understand these yet. Come back to this table after Chapter 09 and every row will make sense. That is a promise, not a threat.</p><div class="callout"><strong>📦 Batches and tensors</strong> Real implementations stack many sentences into a <strong>batch</strong> and split attention into heads, so the arrays become 3-D or 4-D (<code>batch × heads × tokens × features</code>) and get called <strong>tensors</strong>. The math per sentence is exactly the 2-D math here; the extra dimensions just say “do this for many sentences at once”.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to measure similarity</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Dot product</strong></td><td>Sum of products; grows with length and alignment.</td><td>Luong et al. 2015 (“dot” attention).</td><td>almost: the paper scales it</td></tr><tr><td><strong>Scaled dot product</strong></td><td>Dot product divided by √d_k so its size does not grow with dimension.</td><td>This paper; every Transformer since.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Cosine similarity</strong></td><td>Dot product of unit-length vectors, between −1 and 1.</td><td>Embedding search, retrieval, RAG.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Euclidean distance</strong></td><td>Straight-line distance between the points; smaller is more similar.</td><td>k-nearest neighbours, clustering.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Bilinear (“general”)</strong></td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>q</mi><mi>T</mi></msup><mi>W</mi><mi>k</mi></mrow></math>: a learned matrix in the middle.</td><td>Luong et al. 2015.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Additive (MLP)</strong></td><td>A tiny neural network scores each pair: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>v</mi><mi>T</mi></msup><mi>tanh</mi><mo stretchy="false">&#x00028;</mo><msub><mi>W</mi><mn>1</mn></msub><mi>q</mi><mo>&#x0002B;</mo><msub><mi>W</mi><mn>2</mn></msub><mi>k</mi><mo stretchy="false">&#x00029;</mo></mrow></math>.</td><td>Bahdanau et al. 2014, the first attention.</td><td>compared in §3.2.1</td></tr></tbody></table></div><p class="section-intro">Six ways to ask “how similar are these two vectors?”. The paper picked the scaled dot product because it is a plain matmul (fast) and Chapter 08 shows why the scaling matters.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Vectors and matrices</h2><details class="more"><summary>❓ What is the shape of (5 × 512) @ (512 × 64)?</summary><div class="det"><p>5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector.</p></div></details><details class="more"><summary>❓ Two vectors have a dot product of 0. What does that mean geometrically?</summary><div class="det"><p>They are perpendicular (orthogonal): neither has any component in the direction of the other. For attention scores, it means “no particular match”.</p></div></details><details class="more"><summary>❓ If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>K</mi></mrow></math> are both <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>d</mi></mrow></math>, what is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow></math> and what is in it?</summary><div class="det"><p>An <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x000D7;</mo><mi>n</mi></mrow></math> matrix whose entry <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x00028;</mo><mi>i</mi><mo>&#x0002C;</mo><mi>j</mi><mo stretchy="false">&#x00029;</mo></mrow></math> is the dot product <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mi>i</mi></msub><mo>&#x000B7;</mo><msub><mi>k</mi><mi>j</mi></msub></mrow></math>: every query compared with every key, in one matmul.</p></div></details><details class="more"><summary>❓ Why is phrasing work as one big matrix multiplication good for speed?</summary><div class="det"><p>GPUs (and BLAS libraries) are designed for exactly that operation: thousands of independent multiply-adds run in parallel, with heavily optimised memory access.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="01-the-job-tokens.html"><small>⬅️ Previous · Chapter 01</small><strong>🔤 The job: translating sequences of tokens</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="03-neural-nets.html"><small>Next · Chapter 03 ➡️</small><strong>🧠 Neural networks and learning in one chapter</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · There are 10 kinds of people: those who check matrix shapes, and those who get RuntimeErrors. 🧮</div></footer>
+</body>
+</html>

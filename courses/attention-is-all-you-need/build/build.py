@@ -1,0 +1,105 @@
+"""Builds every page of the course.
+
+    .venv\\Scripts\\python.exe build\\build.py            (from the course folder; Windows)
+    .venv/bin/python build/build.py                     (Linux, macOS)
+
+Steps: read raw/numbers.json (written by the Rust crate), import each page module from
+build/pages, write its kit spec to build/specs, render it with the work-summary kit, then
+check the output: no kit warnings, no em dashes, no navy colours, no broken local links.
+Run with page slugs as arguments to build only those pages.
+"""
+
+import colorsys
+import importlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+COURSE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(COURSE / "build"))
+
+from lib import course, core  # noqa: E402
+
+KIT_RENDER = core.KIT / "render.py"
+SPECS = COURSE / "build" / "specs"
+NUMBERS = json.loads((COURSE / "raw" / "numbers.json").read_text(encoding="utf-8"))
+
+HEX = re.compile(r"#([0-9a-fA-F]{6})\b|#([0-9a-fA-F]{3})\b")
+RGB = re.compile(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")
+
+
+def pages() -> list[tuple[str, Path, str]]:
+    """(module name, output path, slug)"""
+    out = [("index", COURSE / "index.html", "index")]
+    for slug, *_ in course.CHAPTERS:
+        out.append((f"ch{slug[:2]}", COURSE / "chapters" / f"{slug}.html", slug))
+    for slug, *_ in course.REFERENCE:
+        out.append((slug.replace("-", "_"), COURSE / f"{slug}.html", slug))
+    return out
+
+
+def is_navy(r: int, g: int, b: int) -> bool:
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return 200 <= h * 360 <= 260 and s >= 0.20 and l <= 0.40
+
+
+def scan(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    problems = []
+    if "—" in text:
+        problems.append("em dash found")
+    for m in HEX.finditer(text):
+        hx = m.group(1) or "".join(ch * 2 for ch in m.group(2))
+        r, g, b = (int(hx[i : i + 2], 16) for i in (0, 2, 4))
+        if is_navy(r, g, b):
+            problems.append(f"navy colour #{hx}")
+    for m in RGB.finditer(text):
+        if is_navy(*(int(x) for x in m.groups())):
+            problems.append(f"navy colour rgb{m.groups()}")
+    visible = re.sub(r"<pre[\s\S]*?</pre>|<code>[\s\S]*?</code>|<math[\s\S]*?</math>|<style>[\s\S]*?</style>", "", text)
+    for m in re.finditer(r"(?<![*\w])\*(?![*\s])[^*<>\n]{1,60}(?<!\s)\*(?![*\w])", visible):
+        problems.append(f"literal asterisks {m.group(0)!r} (the kit has no *italics*; use **bold**)")
+    for flag in re.findall(r"[\U0001F1E6-\U0001F1FF]{2}", visible):
+        problems.append(f"flag emoji {flag} (Windows shows letters instead)")
+    for href in re.findall(r'href="([^"#:]+\.html)(?:#[^"]*)?"', text):
+        if not (path.parent / href).resolve().exists():
+            problems.append(f"broken link {href}")
+    return sorted(set(problems))
+
+
+def main(only: list[str]) -> int:
+    SPECS.mkdir(parents=True, exist_ok=True)
+    (COURSE / "chapters").mkdir(exist_ok=True)
+    todo = [p for p in pages() if not only or p[2] in only or p[0] in only]
+    built, failures = [], 0
+    for module, out, slug in todo:
+        try:
+            mod = importlib.import_module(f"pages.{module}")
+        except ModuleNotFoundError as e:
+            if e.name == f"pages.{module}":
+                print(f"skip  {slug}: page module pages/{module}.py not written yet")
+                continue
+            raise
+        spec = mod.build(NUMBERS)
+        spec_path = SPECS / f"{slug}.json"
+        spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+        res = subprocess.run([sys.executable, str(KIT_RENDER), str(spec_path), str(out)], capture_output=True, text=True, encoding="utf-8")
+        if res.returncode != 0 or res.stderr.strip():
+            failures += 1
+            print(f"FAIL  {slug}: {res.stdout.strip()} {res.stderr.strip()}")
+            continue
+        built.append(out)
+        print(f"ok    {slug}: {res.stdout.strip().split(' (')[1].rstrip(')') if ' (' in res.stdout else res.stdout.strip()}")
+    for out in built:
+        problems = scan(out)
+        if problems:
+            failures += 1
+            print(f"CHECK {out.relative_to(COURSE)}: {', '.join(problems)}")
+    print(f"\n{len(built)} page(s) built, {failures} problem(s)")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
