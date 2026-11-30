@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Ch 17 · Reading the results: BLEU, FLOPs, Tables 2 to 4</title>
+<meta name="description" content="Attention Is All You Need, explained. Chapter 17: Reading the results: BLEU, FLOPs, Tables 2 to 4. What 28.4 BLEU means and what every ablation row teaches.">
+<style>
+/* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
+   No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
+
+:root {
+  --ink: #2e2a33;
+  --muted: #59647c;
+  --cream: #fffaf0;
+  --coral: #b83d50;
+  --coral-soft: #ffe5e7;
+  --orange: #a34f12;
+  --orange-soft: #fff0d8;
+  --purple: #6340a7;
+  --purple-soft: #eee6ff;
+  --teal: #006f69;
+  --teal-soft: #dff8f4;
+  --yellow: #f5c84c;
+  --yellow-soft: #fff6c9;
+  --green: #166744;
+  --green-soft: #e3f7e8;
+  --line: #ded8ce;
+  --shadow: 0 22px 55px rgba(76, 54, 117, 0.13);
+  --radius: 24px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 4% 2%, #ffe8db 0, transparent 25rem),
+    radial-gradient(circle at 96% 8%, #e9dcff 0, transparent 25rem),
+    radial-gradient(circle at 50% 62%, #e2faf5 0, transparent 34rem),
+    var(--cream);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(rgba(99, 64, 167, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99, 64, 167, 0.04) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000, transparent 82%);
+}
+
+a {
+  color: #54328f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow);
+  font-weight: 900;
+  text-decoration: none;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.shell {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* Hero and footer keep the centered 1180px column (title next to its note, no gap);
+   the jump nav and the main content use the screen width so wide tables never scroll
+   sideways on a desktop (capped at 2400px for ultra-wide monitors). */
+main.shell,
+.jump-nav .shell {
+  width: min(2400px, calc(100% - 48px));
+}
+
+.hero {
+  position: relative;
+  padding: 76px 0 66px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(99, 64, 167, 0.2);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.84), rgba(255, 250, 240, 0.74)),
+    linear-gradient(118deg, #ffe6de, #eee3ff 56%, #dff8f4);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+  opacity: 0.78;
+}
+
+.hero::before {
+  width: 28rem;
+  height: 28rem;
+  right: -11rem;
+  top: -15rem;
+  background: #ffd55c;
+}
+
+.hero::after {
+  width: 18rem;
+  height: 18rem;
+  left: -8rem;
+  bottom: -12rem;
+  background: #80e1d7;
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.7fr);
+  gap: 46px;
+  align-items: center;
+}
+
+.eyebrow,
+.pill,
+.stamp,
+.tag,
+.check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  border: 1px solid #cf805d;
+  color: #833b22;
+  background: #fff1dc;
+}
+
+h1 {
+  max-width: 850px;
+  margin: 22px 0 30px;
+  font-size: clamp(3.1rem, 7.8vw, 7rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+
+h1 .paint {
+  display: block;
+  /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
+  padding-bottom: 0.3em;
+  margin-bottom: -0.3em;
+  color: transparent;
+  background: linear-gradient(100deg, var(--coral), var(--orange) 38%, var(--purple) 70%, var(--teal));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.lede {
+  max-width: 760px;
+  margin: 0;
+  color: #4d5160;
+  font-size: clamp(1.08rem, 2.1vw, 1.38rem);
+}
+
+.hero-note {
+  padding: 28px;
+  border: 2px solid #d69a11;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #fffbea, #fff 72%);
+  box-shadow: var(--shadow);
+  transform: rotate(1.2deg);
+}
+
+.stamp {
+  border: 3px solid var(--coral);
+  border-radius: 10px;
+  color: #962b3d;
+  background: #fff;
+  transform: rotate(-3deg);
+}
+
+.hero-note strong {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--purple);
+  font-size: 1.9rem;
+  line-height: 1.08;
+}
+
+.hero-note p {
+  margin: 0;
+}
+
+.jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.93);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.jump-nav .shell {
+  display: flex;
+  gap: 8px;
+  padding-block: 10px;
+  overflow-x: auto;
+}
+
+/* Links centered in the full-width bar: the group grows from the middle; when it overflows, the auto margins
+   collapse to zero so the first link never scrolls out of reach (owner, 2026-11-15). */
+.jump-nav a:first-child {
+  margin-left: auto;
+}
+
+.jump-nav a:last-child {
+  margin-right: auto;
+}
+
+.jump-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.jump-nav a:hover,
+.jump-nav a:focus-visible {
+  background: var(--purple-soft);
+}
+
+main {
+  padding: 54px 0 90px;
+}
+
+section {
+  margin-bottom: 76px;
+  scroll-margin-top: 78px;
+}
+
+.section-kicker {
+  margin: 0 0 8px;
+  color: var(--purple);
+  font-size: 0.82rem;
+  font-weight: 950;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 4.5vw, 3.8rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+h3 {
+  margin: 0 0 9px;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.section-intro {
+  max-width: 880px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 22px;
+  align-items: start;
+  padding: 30px;
+  border: 2px solid #cdbbf1;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #fff, #f5efff 55%, #e7faf6);
+  box-shadow: var(--shadow);
+}
+
+.verdict-icon {
+  font-size: 3.2rem;
+  line-height: 1;
+}
+
+.verdict p {
+  margin: 8px 0 0;
+  font-size: 1.08rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.stat {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  color: var(--purple);
+  font-size: 1.85rem;
+  line-height: 1.05;
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.stat small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.card-grid,
+.proof-grid,
+.decision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.card,
+.proof-card,
+.decision-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+
+.card.coral {
+  border-top: 8px solid var(--coral);
+  background: linear-gradient(160deg, var(--coral-soft), #fff 58%);
+}
+
+.tag {
+  margin-bottom: 14px;
+  color: #563691;
+  background: var(--purple-soft);
+}
+
+.card p,
+.proof-card p,
+.decision-card p {
+  color: var(--muted);
+}
+
+.card p:last-child,
+.proof-card p:last-child,
+.decision-card p:last-child {
+  margin-bottom: 0;
+}
+
+.impact {
+  padding-top: 14px;
+  border-top: 1px solid rgba(184, 61, 80, 0.25);
+}
+
+.impact strong,
+.proof-source strong,
+.decision-fact strong {
+  color: var(--ink);
+}
+
+.proof-card {
+  border-top: 8px solid var(--green);
+  background: linear-gradient(160deg, var(--green-soft), #fff 58%);
+}
+
+.proof-label {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 0.78rem;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.proof-source {
+  padding-top: 12px;
+  border-top: 1px solid rgba(22, 103, 68, 0.22);
+  font-size: 0.9rem;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px solid #b9dcd6;
+  border-radius: 18px;
+  background: #f4fffc;
+}
+
+.check-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--teal-soft);
+  font-size: 1.3rem;
+}
+
+.check h3 {
+  margin-top: 12px;
+}
+
+.check p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.check-status {
+  color: #523588;
+  background: var(--purple-soft);
+}
+
+.decision-card {
+  border-top: 8px solid var(--orange);
+  background: linear-gradient(160deg, var(--orange-soft), #fff 58%);
+}
+
+.decision-fact {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(163, 79, 18, 0.2);
+}
+
+.decision-fact:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.remaining-panel {
+  position: relative;
+  padding: clamp(26px, 5vw, 42px);
+  overflow: hidden;
+  border: 3px solid var(--orange);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0, #ffe292 0, transparent 18rem),
+    linear-gradient(135deg, #fff, var(--orange-soft));
+  box-shadow: var(--shadow);
+}
+
+.pill.attention {
+  color: #7b360d;
+  background: #fff3d4;
+}
+
+.remaining-panel h3 {
+  max-width: 850px;
+  margin-top: 18px;
+  font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+}
+
+.remaining-summary {
+  max-width: 900px;
+  color: #4c556c;
+  font-size: 1.06rem;
+}
+
+.work-list {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e6bb78;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.work-list span {
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  gap: 13px;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  counter-increment: step;
+}
+
+.step::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--coral), var(--purple));
+  content: counter(step);
+  font-size: 1.18rem;
+  font-weight: 950;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.step-meta {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+footer {
+  padding: 30px 0 54px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+footer strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note {
+    max-width: 680px;
+    transform: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .shell,
+  main.shell,
+  .jump-nav .shell {
+    width: min(100% - 20px, 1180px);
+  }
+
+  .hero {
+    padding: 52px 0 46px;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 17vw, 5rem);
+  }
+
+  .verdict,
+  .check,
+  .work-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .check-grid,
+  .card-grid,
+  .proof-grid,
+  .decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .proof-card,
+  .decision-card,
+  .remaining-panel {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  h1 .paint {
+    color: var(--purple);
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  h1 .paint {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+table.grid {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.92rem;
+}
+
+table.grid th,
+table.grid td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+table.grid thead th {
+  color: #4b2a6b;
+  background: var(--purple-soft);
+  font-weight: 900;
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.grid td.pass {
+  color: var(--green);
+  font-weight: 900;
+  text-align: center;
+  background: var(--green-soft);
+}
+
+table.grid td.fail {
+  color: var(--coral);
+  font-weight: 900;
+  text-align: center;
+  background: var(--coral-soft);
+}
+
+table.grid td.na {
+  color: var(--muted);
+  background: #f6f4f1;
+}
+
+table.grid td.ok {
+  color: #0f5537;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+table.grid tr.sumrow td {
+  font-weight: 900;
+  background: var(--yellow-soft);
+  border-top: 2px solid var(--yellow);
+}
+
+table.grid .chip {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+table.grid .chip.mode-a {
+  color: #833b22;
+  background: var(--orange-soft);
+  border: 1px solid #e6bb78;
+}
+
+table.grid .chip.mode-b {
+  color: #523588;
+  background: var(--purple-soft);
+  border: 1px solid #cdbbf1;
+}
+
+.table-sub {
+  margin: 26px 0 6px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+@page {
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    color: #111;
+    background: #fff;
+  }
+
+  body::before,
+  .hero::before,
+  .hero::after,
+  .skip-link,
+  .jump-nav {
+    display: none;
+  }
+
+  .hero {
+    padding: 20px 0 28px;
+    border-bottom: 1px solid #bbb;
+    background: #fff;
+  }
+
+  h1 .paint {
+    color: #111;
+    background: none;
+  }
+
+  .lede,
+  .card p,
+  .proof-card p,
+  .decision-card p,
+  .check p,
+  .remaining-summary,
+  .work-list span,
+  .step p,
+  footer {
+    color: #333;
+  }
+
+  main {
+    padding: 28px 0 0;
+  }
+
+  section {
+    margin-bottom: 34px;
+  }
+
+  .hero-note,
+  .verdict,
+  .card,
+  .stat,
+  .proof-card,
+  .check,
+  .decision-card,
+  .remaining-panel,
+  .step {
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .hero-note {
+    transform: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+/* Additions for kit controls the base theme lacks: chips, expandable details, callouts, code, lists. */
+
+.chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.chip.red { color: #7a1f2c; background: var(--coral-soft); border-color: #e6a1ab; }
+.chip.crit { color: #fff; background: #9c1c33; }
+.chip.orange { color: #7b360d; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.yellow { color: #6b5300; background: var(--yellow-soft); border-color: #ecd27a; }
+.chip.green { color: #0f5537; background: var(--green-soft); border-color: #a9dcbc; }
+.chip.teal { color: #005b56; background: var(--teal-soft); border-color: #9fd9d1; }
+.chip.blue { color: #2a5bb8; background: #e3ebff; border-color: #b5c7f5; }
+.chip.purple { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+.chip.gray { color: #59647c; background: #f1efea; border-color: #ddd7cc; }
+.chip.mode-a { color: #833b22; background: var(--orange-soft); border-color: #e6bb78; }
+.chip.mode-b { color: #523588; background: var(--purple-soft); border-color: #cdbbf1; }
+
+details.more summary { cursor: pointer; font-weight: 800; }
+details.more .det {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-left: 4px solid #cdbbf1;
+  border-radius: 10px;
+  background: #fbf9ff;
+}
+details.more .det p { margin: 6px 0; }
+
+.callout {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 2px dashed #cdbbf1;
+  border-radius: 18px;
+  background: #fff;
+}
+.callout strong:first-child { color: var(--purple); }
+.callout.warn { border-color: #e6bb78; background: var(--orange-soft); }
+.callout.danger { border-color: #e6a1ab; background: var(--coral-soft); }
+
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #f4f1ea;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #f4f1ea;
+  background: #2e2a33;
+  font-size: 0.86rem;
+}
+pre.code code { padding: 0; color: inherit; background: none; }
+
+ul.bullets { margin: 0 0 14px; padding-left: 22px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
+   and the hero note's progress ring. */
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.fact-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-top: 8px solid var(--fc);
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--fs), #fff 58%);
+  box-shadow: 0 14px 38px rgba(98, 57, 88, 0.08);
+}
+.fact-card.blocker { --fc: var(--coral); --fs: var(--coral-soft); }
+.fact-card.shift { --fc: var(--teal); --fs: var(--teal-soft); }
+.fact-card.compromise { --fc: #9a6b00; --fs: var(--yellow-soft); }
+.fact-card p { color: var(--muted); }
+.fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.fact-row strong { color: var(--ink); }
+
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.28fr) 1fr;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--purple);
+  border-radius: 14px;
+  background: #fff;
+}
+.timeline .when { color: var(--purple); font-weight: 900; }
+.timeline p { margin: 0; }
+.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+
+.note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
+.ring { width: 78px; height: 78px; flex: none; }
+.ring-bg { fill: #fff; stroke: var(--purple-soft); stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round; }
+.ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
+
+@media (max-width: 650px) {
+  .timeline li { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+}
+
+/* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
+   No navy anywhere (owner's rule): code colours are light pastels on the kit's charcoal code background. */
+
+.code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
+@media (min-width: 1100px) { .code-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.code-card { margin: 0; min-width: 0; }
+.code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
+.code-card pre.code { margin: 0; max-height: 640px; line-height: 1.5; }
+.code-solo { margin: 18px 0; }
+.tk-kw { color: #ff9eb0; }
+.tk-str { color: #f5d77a; }
+.tk-com { color: #b3ada4; font-style: italic; }
+.tk-num { color: #8fe3d6; }
+.tk-ty { color: #d2c2ff; }
+.tk-fn { color: #ffc58a; }
+.tk-mac { color: #ffb27a; }
+.tk-dec { color: #ffb27a; }
+
+.figure { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(98, 57, 88, 0.06); }
+.figure svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.eq { display: flex; align-items: center; gap: 16px; margin: 18px 0; padding: 16px 20px; overflow-x: auto; border: 1px solid var(--line); border-left: 6px solid var(--purple); border-radius: 16px; background: #fff; }
+.eq math { flex: 1; font-size: 1.32em; }
+.eq .eq-tag { flex: none; color: var(--purple); font-weight: 900; }
+.eq-note { margin: -8px 0 16px; color: var(--muted); font-size: 0.9rem; }
+math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
+p math, li math, td math { font-size: 1.08em; }
+
+.paper-quote { margin: 18px 0; padding: 16px 20px; border-left: 6px solid var(--coral); border-radius: 14px; background: var(--coral-soft); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; }
+.paper-quote p { margin: 0; }
+.paper-quote .src { display: block; margin-top: 8px; color: var(--coral); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.82rem; font-weight: 900; }
+
+.chapter-nav { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chapter-nav a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.chapter-nav a:hover { border-color: #cdbbf1; }
+.chapter-nav a small { display: block; color: var(--muted); font-weight: 800; }
+.chapter-nav a strong { display: block; margin-top: 4px; font-size: 1.08rem; }
+
+.toc-part { margin: 22px 0 8px; color: var(--purple); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.86rem; }
+.toc-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.toc-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); text-decoration: none; }
+.toc-card:hover { border-color: #cdbbf1; box-shadow: var(--shadow); }
+.toc-card .num { color: var(--coral); font-weight: 900; }
+.toc-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
+.toc-card span { color: var(--muted); font-size: 0.92rem; }
+
+.mat-inline { display: inline-block; margin: 6px 0; padding: 4px 10px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9rem; }
+.mat-inline table { border-collapse: collapse; }
+.mat-inline td { padding: 1px 8px; text-align: right; }
+
+.kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
+.big-emoji { font-size: 2.2rem; line-height: 1; }
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to the report</a>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🏆</span> Part III · Why it works, how it was trained, what it scored · Chapter 17</div><h1>Reading the results: BLEU, FLOPs, Tables 2 to 4 <span class=paint>BLEU, FLOPs and Tables 2 to 4</span></h1><p class="lede">What “28.4 BLEU” means, how the paper priced its training in FLOPs (and how to reproduce that number), what every row of the ablation table teaches, and whether the Transformer works beyond translation. Spoiler: yes. 🏆</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §6, Tables 2-4</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="78% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="205.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">78%</text></svg><span>Stop 18 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute BLEU by hand and explain clipping and the brevity penalty</p><p>• read Table 2 and reproduce its training-cost numbers</p><p>• read every row of Table 3 and Table 4</p><p><a href="16-decoding.html">⬅️ 16</a> · <a href="../index.html">🏠 Home</a> · <a href="18-what-heads-learned.html">18 ➡️</a></p></aside></div></header>
+<nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#bleu">The score in Tables 2 and 3, explained</a><a href="#table2">Better translations at a fraction of the cost</a><a href="#table3">What each design choice is worth</a><a href="#table4">Does it work beyond translation?</a><a href="#menu">How translation quality is measured</a><a href="#quiz">Results</a><a href="#where-next">Next ➡️</a></div></nav>
+<main class="shell" id="main-content"><section id="bleu" aria-labelledby="bleu-h"><p class=section-kicker><span aria-hidden="true">🏆</span> BLEU</p><h2 id="bleu-h">The score in Tables 2 and 3, explained</h2><p><strong>BLEU</strong> (Papineni et al. 2002) compares a machine translation with a human reference by counting shared word sequences (n-grams). It is crude, fast and reproducible, which is why every translation paper of the era reports it. Four ingredients:</p><ul class="bullets"><li><strong>Modified n-gram precision</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mi>n</mi></msub></mrow></math> for <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x0003D;</mo><mn>1</mn><mo>&#x0002E;</mo><mi>.4</mi></mrow></math>: the fraction of the candidate's n-grams that also appear in the reference.</li><li><strong>Clipping</strong>: each candidate n-gram is credited at most as many times as it occurs in the reference, so “the the the the” cannot farm points.</li><li><strong>Geometric mean</strong> of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mn>1</mn></msub><mo>&#x0002E;</mo><mo>&#x0002E;</mo><msub><mi>p</mi><mn>4</mn></msub></mrow></math>: all four must be decent; one zero kills the score.</li><li><strong>Brevity penalty</strong>: precision alone would reward very short outputs, so outputs shorter than the reference are penalised.</li></ul><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>BLEU</mtext><mo>&#x0003D;</mo><mtext>BP</mtext><mo>&#x000B7;</mo><mi>exp</mi><mspace width="negativethinmathspace" /><mo minsize="1.623em" maxsize="1.623em">(</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mrow><mn>1</mn></mrow><mrow><mn>4</mn></mrow></mfrac></mstyle><munderover><mo>&#x02211;</mo><mrow><mi>n</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mn>4</mn></mrow></munderover><mi>log</mi><msub><mi>p</mi><mi>n</mi></msub><mo minsize="1.623em" maxsize="1.623em">)</mo><mo>&#x0002C;</mo><mspace width="2em" /><mtext>BP</mtext><mo>&#x0003D;</mo><mrow><mo stretchy="true" fence="true" form="prefix">&#x0007B;</mo><mtable><mtr><mtd columnalign="left"><mn>1</mn></mtd><mtd columnalign="left"><mi>c</mi><mo>&#x0003E;</mo><mi>r</mi></mtd></mtr><mtr><mtd columnalign="left"><msup><mi>e</mi><mrow><mspace width="0.167em" /><mn>1</mn><mo>&#x02212;</mo><mi>r</mi><mo>&#x0002F;</mo><mi>c</mi></mrow></msup></mtd><mtd columnalign="left"><mi>c</mi><mo>&#x02264;</mo><mi>r</mi></mtd></mtr></mtable></mrow></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>c</mi></mrow></math> = total candidate length, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math> = total reference length. Papers report BLEU × 100.</p><p>Clipping in action: the candidate “the the the the the the the” against the reference “the cat is on the mat” has 7 unigrams, all “the”, but only 2 are credited (the reference has two “the”s): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mn>1</mn></msub><mo>&#x0003D;</mo><mn>2</mn><mo>&#x0002F;</mo><mn>7</mn></mrow></math>.</p><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Candidate</th><th>Reference</th></tr></thead><tbody><tr><td>sentence 1</td><td>the cat sat on the mat</td><td>the cat is on the mat</td></tr><tr><td>sentence 2</td><td>a dog is in the garden</td><td>a dog is in the garden</td></tr></tbody></table></div><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>p₁</th><th>p₂</th><th>p₃</th><th>p₄</th><th>BP</th><th>BLEU</th></tr></thead><tbody><tr><td>sentence 1 alone</td><td>0.833</td><td>0.600</td><td>0.250</td><td>0.000</td><td>1.000</td><td>0.0</td></tr><tr><td>both sentences (corpus)</td><td>0.917</td><td>0.800</td><td>0.625</td><td>0.500</td><td>1.000</td><td>69.2</td></tr></tbody></table></div><p class="section-intro">Sentence 1 alone scores 0: it has no 4-gram in common with its reference. That is why BLEU is computed over a whole test corpus (newstest2014 has about 3,000 sentences), never averaged per sentence.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/bleu.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Corpus-level BLEU-4 with one reference per sentence:</span>
+<span class="tk-com">/// `BLEU = BP * exp( (log p1 + log p2 + log p3 + log p4) / 4 )`,</span>
+<span class="tk-com">/// `BP = 1` if the output is longer than the references, else `exp(1 - r / c)`.</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">corpus_bleu</span>(pairs: &amp;[(<span class="tk-ty">Vec</span>&lt;&amp;str&gt;, <span class="tk-ty">Vec</span>&lt;&amp;str&gt;)]) -&gt; <span class="tk-ty">Bleu</span> {
+    <span class="tk-kw">let</span> <span class="tk-kw">mut</span> precisions = [<span class="tk-num">0.0</span>; <span class="tk-num">4</span>];
+    <span class="tk-kw">for</span> n <span class="tk-kw">in</span> <span class="tk-num">1</span>..=<span class="tk-num">4</span> {
+        <span class="tk-kw">let</span> (<span class="tk-kw">mut</span> m, <span class="tk-kw">mut</span> t) = (<span class="tk-num">0</span>, <span class="tk-num">0</span>);
+        <span class="tk-kw">for</span> (cand, refr) <span class="tk-kw">in</span> pairs {
+            <span class="tk-kw">let</span> (mm, tt) = clipped_counts(cand, refr, n);
+            m += mm;
+            t += tt;
+        }
+        precisions[n - <span class="tk-num">1</span>] = <span class="tk-kw">if</span> t == <span class="tk-num">0</span> { <span class="tk-num">0.0</span> } <span class="tk-kw">else</span> { m <span class="tk-kw">as</span> f64 / t <span class="tk-kw">as</span> f64 };
+    }
+    <span class="tk-kw">let</span> c: usize = pairs.iter().map(|(cand, _)| cand.len()).sum();
+    <span class="tk-kw">let</span> r: usize = pairs.iter().map(|(_, refr)| refr.len()).sum();
+    <span class="tk-kw">let</span> brevity_penalty = <span class="tk-kw">if</span> c &gt; r { <span class="tk-num">1.0</span> } <span class="tk-kw">else</span> <span class="tk-kw">if</span> c == <span class="tk-num">0</span> { <span class="tk-num">0.0</span> } <span class="tk-kw">else</span> { (<span class="tk-num">1.0</span> - r <span class="tk-kw">as</span> f64 / c <span class="tk-kw">as</span> f64).exp() };
+    <span class="tk-kw">let</span> score = <span class="tk-kw">if</span> precisions.contains(&amp;<span class="tk-num">0.0</span>) {
+        <span class="tk-num">0.0</span> <span class="tk-com">// one empty n-gram level zeroes the geometric mean</span>
+    } <span class="tk-kw">else</span> {
+        brevity_penalty * (precisions.iter().map(|p| p.ln()).sum::&lt;f64&gt;() / <span class="tk-num">4.0</span>).exp()
+    };
+    <span class="tk-ty">Bleu</span> { precisions, brevity_penalty, candidate_len: c, reference_len: r, score }
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/bleu.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">corpus_bleu</span>(pairs):
+    <span class="tk-str">"""pairs: [(candidate_tokens, reference_tokens), ...] -&gt; (score, precisions, bp)."""</span>
+    precisions = []
+    <span class="tk-kw">for</span> n <span class="tk-kw">in</span> range(<span class="tk-num">1</span>, <span class="tk-num">5</span>):
+        matched = total = <span class="tk-num">0</span>
+        <span class="tk-kw">for</span> cand, ref <span class="tk-kw">in</span> pairs:
+            m, t = clipped_counts(cand, ref, n)
+            matched, total = matched + m, total + t
+        precisions.append(matched / total <span class="tk-kw">if</span> total <span class="tk-kw">else</span> <span class="tk-num">0.0</span>)
+    c = sum(len(cand) <span class="tk-kw">for</span> cand, _ <span class="tk-kw">in</span> pairs)
+    r = sum(len(ref) <span class="tk-kw">for</span> _, ref <span class="tk-kw">in</span> pairs)
+    bp = <span class="tk-num">1.0</span> <span class="tk-kw">if</span> c &gt; r <span class="tk-kw">else</span> (math.exp(<span class="tk-num">1</span> - r / c) <span class="tk-kw">if</span> c <span class="tk-kw">else</span> <span class="tk-num">0.0</span>)
+    <span class="tk-kw">if</span> min(precisions) == <span class="tk-num">0</span>:
+        <span class="tk-kw">return</span> <span class="tk-num">0.0</span>, precisions, bp
+    <span class="tk-kw">return</span> bp * math.exp(sum(math.log(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> precisions) / <span class="tk-num">4</span>), precisions, bp</code></pre></figure></div><p class="section-intro">Real evaluations use the <code>sacrebleu</code> package, which also standardises tokenization: BLEU numbers computed with different tokenizers are not comparable, a well-known headache of this era.</p></section><section id="table2" aria-labelledby="table2-h"><p class=section-kicker><span aria-hidden="true">🥇</span> Table 2: the headline</p><h2 id="table2-h">Better translations at a fraction of the cost</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Model</th><th>BLEU EN-DE</th><th>BLEU EN-FR</th><th>Training cost EN-DE (FLOPs)</th><th>Training cost EN-FR (FLOPs)</th></tr></thead><tbody><tr><td>ByteNet [18]</td><td>23.75</td><td>–</td><td>–</td><td>–</td></tr><tr><td>Deep-Att + PosUnk [39]</td><td>–</td><td>39.2</td><td>–</td><td>1.0 · 10^20</td></tr><tr><td>GNMT + RL [38]</td><td>24.6</td><td>39.92</td><td>2.3 · 10^19</td><td>1.4 · 10^20</td></tr><tr><td>ConvS2S [9]</td><td>25.16</td><td>40.46</td><td>9.6 · 10^18</td><td>1.5 · 10^20</td></tr><tr><td>MoE [32]</td><td>26.03</td><td>40.56</td><td>2.0 · 10^19</td><td>1.2 · 10^20</td></tr><tr><td>Deep-Att + PosUnk Ensemble [39]</td><td>–</td><td>40.4</td><td>–</td><td>8.0 · 10^20</td></tr><tr><td>GNMT + RL Ensemble [38]</td><td>26.3</td><td>41.16</td><td>1.8 · 10^20</td><td>1.1 · 10^21</td></tr><tr><td>ConvS2S Ensemble [9]</td><td>26.36</td><td>41.29</td><td>7.7 · 10^19</td><td>1.2 · 10^21</td></tr><tr><td><strong>Transformer (base model)</strong></td><td>27.3</td><td>38.1</td><td>3.3 · 10^18</td><td>3.3 · 10^18</td></tr><tr><td><strong>Transformer (big)</strong></td><td>28.4</td><td>41.8</td><td>2.3 · 10^19</td><td>2.3 · 10^19</td></tr></tbody></table></div><p class="section-intro">newstest2014. For the Transformer rows the paper prints one cost for both language pairs. Ensembles combine several models, which costs more to train and to run.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-label="English-German BLEU versus training cost" style="max-width:760px"><title>English-German BLEU versus training cost</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="300.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="324.0" x2="736.0" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="327.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="264.0" x2="736.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="267.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="204.0" x2="736.0" y2="204.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="207.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="74.0" y1="144.0" x2="736.0" y2="144.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="147.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">27</text><line x1="74.0" y1="84.0" x2="736.0" y2="84.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="87.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">28</text><line x1="74.0" y1="24.0" x2="736.0" y2="24.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="27.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">29</text><line x1="290.2" y1="24.0" x2="290.2" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="290.2" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+19</text><line x1="552.6" y1="24.0" x2="552.6" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="552.6" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+20</text><path d="M385.1,288.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="288.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M285.5,254.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="285.5" cy="254.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M369.2,202.2" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="369.2" cy="202.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M619.6,186.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="619.6" cy="186.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M522.8,182.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="522.8" cy="182.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M163.9,126.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="163.9" cy="126.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><path d="M385.1,60.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="60.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="385.1" cy="288.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="282.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">GNMT + RL [38]</text><circle cx="285.5" cy="254.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="293.5" y="248.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S [9]</text><circle cx="369.2" cy="202.2" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="377.2" y="196.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">MoE [32]</text><circle cx="619.6" cy="186.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="611.6" y="180.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">GNMT + RL Ensemble [38]</text><circle cx="522.8" cy="182.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="530.8" y="176.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S Ensemble [9]</text><circle cx="163.9" cy="126.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="171.9" y="120.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (base model)</text><circle cx="385.1" cy="60.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="54.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (big)</text><text x="405.0" y="372.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">training FLOPs (log scale)</text><text x="16.0" y="178.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 174.0)">BLEU</text></svg><figcaption>Up and to the left is better. Both Transformers sit above every earlier model, including ensembles, while costing less to train than most of them.</figcaption></figure><blockquote class="paper-quote"><p>“On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4.”</p><span class="src">📄 The paper, §6.1</span></blockquote><p><strong>Where the FLOP numbers come from.</strong> Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 8 × 9.5 TFLOPS = 3.28e+18 (Table 2: 3.3 · 10¹⁸); big 84 h × 8 × 9.5 = 2.30e+19 (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20) gives 1.95e+18 and 1.92e+19: the same ballpark, which suggests the GPUs were kept quite busy.</p><div class="code-pair"><figure class="code-card"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/scaling.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// The paper's method: training time x number of GPUs x sustained single-precision</span>
+<span class="tk-com">/// FLOPS per GPU (footnote 5: 9.5 TFLOPS assumed for a P100).</span>
+<span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">paper_training_flops</span>(hours: f64, gpus: f64, tflops_per_gpu: f64) -&gt; f64 {
+    hours * <span class="tk-num">3600.0</span> * gpus * tflops_per_gpu * <span class="tk-num">1e12</span>
+}</code></pre></figure><figure class="code-card"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/scaling.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">paper_training_flops</span>(hours, gpus, tflops_per_gpu):
+    <span class="tk-str">"""Footnote 5: time x GPUs x sustained FLOPS (9.5 TFLOPS for a P100)."""</span>
+    <span class="tk-kw">return</span> hours * <span class="tk-num">3600</span> * gpus * tflops_per_gpu * <span class="tk-num">1e12</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">six_n_d</span>(params, tokens):
+    <span class="tk-str">"""Modern rule of thumb: about 6 FLOPs per parameter per training token."""</span>
+    <span class="tk-kw">return</span> <span class="tk-num">6</span> * params * tokens</code></pre></figure></div><div class="callout"><strong>🐞 41.0 or 41.8?</strong> The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper; Chapter 18 lists it with two other slips.</div></section><section id="table3" aria-labelledby="table3-h"><p class=section-kicker><span aria-hidden="true">🧪</span> Table 3: the ablations</p><h2 id="table3-h">What each design choice is worth</h2><p>Table 3 changes one thing at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Group</th><th>Change from base</th><th>PPL (dev)</th><th>BLEU (dev)</th><th>Params (M)</th><th>Lesson</th></tr></thead><tbody><tr><td>base</td><td>(base settings)</td><td>4.92</td><td>25.8</td><td>65</td><td>the reference point</td></tr><tr><td>(A)</td><td>h = 1, d_k = 512, d_v = 512</td><td>5.29</td><td>24.9</td><td>–</td><td>heads: 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 4, d_k = 128, d_v = 128</td><td>5.00</td><td>25.5</td><td>–</td><td>heads: 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 16, d_k = 32, d_v = 32</td><td>4.91</td><td>25.8</td><td>–</td><td>heads: 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 32, d_k = 16, d_v = 16</td><td>5.01</td><td>25.4</td><td>–</td><td>heads: 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(B)</td><td>d_k = 16</td><td>5.16</td><td>25.1</td><td>58</td><td>smaller d_k hurts: judging compatibility needs width (Ch 08)</td></tr><tr><td>(B)</td><td>d_k = 32</td><td>5.01</td><td>25.4</td><td>60</td><td>smaller d_k hurts: judging compatibility needs width (Ch 08)</td></tr><tr><td>(C)</td><td>N = 2</td><td>6.11</td><td>23.7</td><td>36</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 4</td><td>5.19</td><td>25.3</td><td>50</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 8</td><td>4.88</td><td>25.5</td><td>80</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 256, d_k = 32, d_v = 32</td><td>5.75</td><td>24.5</td><td>28</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 1024, d_k = 128, d_v = 128</td><td>4.66</td><td>26.0</td><td>168</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 1024</td><td>5.12</td><td>25.4</td><td>53</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 4096</td><td>4.75</td><td>26.2</td><td>90</td><td>bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)</td></tr><tr><td>(D)</td><td>P_drop = 0.0</td><td>5.77</td><td>24.6</td><td>–</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>P_drop = 0.2</td><td>4.95</td><td>25.5</td><td>–</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.0</td><td>4.67</td><td>25.3</td><td>–</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.2</td><td>5.47</td><td>25.7</td><td>–</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(E)</td><td>positional = learned embedding instead of sinusoids</td><td>4.92</td><td>25.7</td><td>–</td><td>learned positions tie with sinusoids (Ch 12)</td></tr><tr><td>big</td><td>d_model = 1024, d_ff = 4096, h = 16, P_drop = 0.3, steps = 300K</td><td>4.33</td><td>26.4</td><td>213</td><td>the big model wins on everything (Ch 13)</td></tr></tbody></table></div><p class="section-intro">Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-label="Every Table 3 row: perplexity versus BLEU" style="max-width:760px"><title>Every Table 3 row: perplexity versus BLEU</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="260.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="255.1" x2="736.0" y2="255.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="259.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="158.8" x2="736.0" y2="158.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="162.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="62.5" x2="736.0" y2="62.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="66.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="137.2" y1="24.0" x2="137.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="137.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">4.5</text><line x1="323.2" y1="24.0" x2="323.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="323.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5</text><line x1="509.1" y1="24.0" x2="509.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="509.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5.5</text><line x1="695.1" y1="24.0" x2="695.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="695.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">6</text><path d="M293.4,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M431.0,168.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="431.0" cy="168.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M323.2,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="323.2" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M289.7,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="289.7" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M382.7,149.2" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382.7" cy="149.2" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M736.0,284.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="736.0" cy="284.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M393.8,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="393.8" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M278.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="278.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M602.1,207.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="602.1" cy="207.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M196.7,62.5" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196.7" cy="62.5" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M367.8,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="367.8" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M230.2,43.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="230.2" cy="43.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M609.6,197.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="609.6" cy="197.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M304.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="304.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M200.4,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200.4" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M498.0,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="498.0" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M293.4,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M74.0,24.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="24.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="74.0" cy="24.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="82.0" y="18.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">big</text><circle cx="736.0" cy="284.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="728.0" y="278.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">N = 2</text><circle cx="200.4" cy="129.9" r="4.5" fill="#a34f12" stroke="#ffffff" stroke-width="1.5"/><text x="208.4" y="124.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#a34f12" text-anchor="start">ε_ls = 0</text><circle cx="293.4" cy="81.8" r="4.5" fill="#6340a7" stroke="#ffffff" stroke-width="1.5"/><text x="301.4" y="76.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#6340a7" text-anchor="start">base</text><text x="405.0" y="332.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">perplexity (dev, lower is better)</text><text x="16.0" y="158.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 154.0)">BLEU (dev)</text></svg><figcaption>Mostly, lower perplexity goes with higher BLEU. The outlier is ε_ls = 0: better perplexity, worse BLEU, the label-smoothing story of Chapter 15.</figcaption></figure><blockquote class="paper-quote"><p>“In Table 3 rows (B), we observe that reducing the attention key size dk hurts model quality. This suggests that determining compatibility is not easy and that a more sophisticated compatibility function than dot product may be beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very helpful in avoiding over-fitting.”</p><span class="src">📄 The paper, §6.2 Model Variations</span></blockquote></section><section id="table4" aria-labelledby="table4-h"><p class=section-kicker><span aria-hidden="true">🌳</span> Table 4: parsing</p><h2 id="table4-h">Does it work beyond translation?</h2><p><strong>Constituency parsing</strong> turns a sentence into a tree of phrases, written as a bracketed sequence like <code>(S (NP The cat) (VP sat))</code>. The output is longer than the input and tightly structured, a different kind of challenge. The metric is <strong>F1</strong>: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found).</p><div class="table-wrap"><table class="grid"><thead><tr><th>Parser</th><th>Training</th><th>WSJ 23 F1</th></tr></thead><tbody><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>WSJ only, discriminative</td><td>88.3</td></tr><tr><td>Petrov et al. (2006) [29]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>WSJ only, discriminative</td><td>91.7</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>WSJ only, discriminative</td><td>91.3</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>Huang &amp; Harper (2009) [14]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>McClosky et al. (2006) [26]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>semi-supervised</td><td>92.7</td></tr><tr><td>Luong et al. (2015) [23]</td><td>multi-task</td><td>93</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>generative</td><td>93.3</td></tr></tbody></table></div><p>A 4-layer Transformer with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> and almost no task-specific tuning beats every previous model except the Recurrent Neural Network Grammar of Dyer et al. (2016), and in the small-data setting (40K sentences) it even beats the BerkeleyParser, where RNN seq2seq models had failed.</p><blockquote class="paper-quote"><p>“Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8].”</p><span class="src">📄 The paper, §6.3 English Constituency Parsing</span></blockquote></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">How translation quality is measured</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>BLEU</strong></td><td>n-gram precision with clipping and a brevity penalty.</td><td>This paper; most MT papers until about 2020.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>chrF</strong></td><td>Character n-gram F-score; kinder to rich morphology.</td><td>WMT shared tasks.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>METEOR</strong></td><td>Matches stems and synonyms, weights recall.</td><td>Older MT and captioning work.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>TER</strong></td><td>Edits needed to turn the output into the reference.</td><td>Post-editing studies.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>COMET / BLEURT</strong></td><td>A neural model trained to predict human judgements.</td><td>Today's WMT evaluations.</td><td>came later</td></tr><tr><td><strong>Human evaluation</strong></td><td>People rate adequacy and fluency.</td><td>The gold standard, slow and costly.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="section-intro">Six yardsticks; the paper uses BLEU for translation and F1 for parsing, plus perplexity during development.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Results</h2><details class="more"><summary>❓ Why does BLEU clip n-gram counts?</summary><div class="det"><p>So a candidate cannot score by repeating a word that appears once in the reference: each n-gram is credited at most as often as the reference contains it.</p></div></details><details class="more"><summary>❓ A model scores BLEU 0 on one sentence. Is it a terrible model?</summary><div class="det"><p>Not necessarily: a single missing 4-gram level zeroes a sentence's geometric mean. BLEU is meant for whole test sets.</p></div></details><details class="more"><summary>❓ How did the paper estimate training FLOPs?</summary><div class="det"><p>Training time × number of GPUs × an assumed sustained single-precision throughput per GPU (9.5 TFLOPS for a P100, footnote 5).</p></div></details><details class="more"><summary>❓ Which Table 3 rows show that bigger models are better?</summary><div class="det"><p>Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the big model improves everything.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="16-decoding.html"><small>⬅️ Previous · Chapter 16</small><strong>🔦 Inference: greedy, beam search, length penalty</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="18-what-heads-learned.html"><small>Next · Chapter 18 ➡️</small><strong>🔬 What the heads learned, and spot the bug</strong></a></nav></section></main>
+<footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · BLEU: the only score where 28.4 out of 100 gets you a standing ovation. 👏</div></footer>
+</body>
+</html>

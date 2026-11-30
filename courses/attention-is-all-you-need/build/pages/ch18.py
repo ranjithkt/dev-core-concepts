@@ -1,0 +1,118 @@
+"""Chapter 18: attention visualizations (Figures 3-5), interpretability caveats, and spot the bug."""
+
+from lib import course
+from lib.core import bullets, callout, figure, menu, p, quiz, quote, section, table
+from lib.svg import Svg
+
+
+FIG3 = "It is in this spirit that a majority of American governments have passed new laws since 2009 making the registration or voting process more difficult . <EOS>".split()
+FIG4 = "The Law will never be perfect , but its application should be just - this is what we are missing , in my opinion . <EOS>".split()
+
+
+def arcs(words, src_idx, targets, title, colors, top_label) -> str:
+    """Words in a row; arcs from one source word to target words (one colour per head)."""
+    n = len(words)
+    w = 1000
+    step = (w - 40) / n
+    base = 190
+    s = Svg(w, 250, title)
+    xs = [20 + step * (i + 0.5) for i in range(n)]
+    for i, word in enumerate(words):
+        hl = i == src_idx or any(i in t for t, _ in targets)
+        s.text(xs[i], base + 32, word, 12, "ink" if hl else "muted", weight=800 if hl else 500, rotate=-50)
+    for k, ((tgts, strength), col) in enumerate(zip(targets, colors)):
+        for t in tgts:
+            x1, x2 = xs[src_idx], xs[t]
+            hgt = 26 + abs(t - src_idx) * 5 + k * 22
+            s.path(f"M{x1:.1f},{base} Q{(x1 + x2) / 2:.1f},{base - 2 * hgt:.1f} {x2:.1f},{base}", col, sw=strength, arrow=True)
+        s.line(24, 46 + k * 20, 48, 46 + k * 20, col, 4)
+        s.text(56, 46 + k * 20, f"head {chr(65 + k)}", 12, col, anchor="start", weight=800)
+    s.circle(xs[src_idx], base + 2, 6, "coral", "white", 1.5)
+    s.text(20, 18, top_label, 13, "muted", anchor="start", weight=800)
+    return s.render()
+
+
+def build(N) -> dict:
+    mk = FIG3.index("making")
+    more, diff = FIG3.index("more"), FIG3.index("difficult")
+    its = FIG4.index("its")
+    law, app = FIG4.index("Law"), FIG4.index("application")
+    sections = [
+        section(
+            "fig3", "🔬 Figure 3: a long-distance dependency", "Encoder self-attention, layer 5 of 6",
+            figure(arcs(FIG3, mk, [([more, diff], 3.2), ([diff], 2.2), ([more, diff], 1.6), ([mk + 1, diff], 1.2)],
+                        "Several heads attend from 'making' to the distant 'more difficult'",
+                        ["#b83d50", "#006f69", "#6340a7", "#a34f12"], "From “making”: one colour per head (schematic redraw of the paper's Figure 3)"),
+                   "Schematic redraw of Figure 3: many heads, from the word “making”, attend to “more … difficult” several words away, completing the phrase “making … more difficult”. Arc thickness is illustrative, not the paper's exact weights."),
+            quote("Figure 3 caption", "An example of the attention mechanism following long-distance dependencies in the encoder self-attention in layer 5 of 6. Many of the attention heads attend to a distant dependency of the verb ‘making’, completing the phrase ‘making...more difficult’."),
+            p("This is Table 1's “maximum path length O(1)” in action: “making” and “difficult” are 7 tokens apart, and one attention hop connects them. An RNN would have needed 7 hand-offs."),
+        ),
+        section(
+            "fig4", "🎯 Figure 4: who is “its”?", "Two heads doing anaphora resolution",
+            figure(arcs(FIG4, its, [([law], 4.5), ([app], 3.0)], "From 'its', two heads attend sharply to 'Law' and 'application'",
+                        ["#b83d50", "#006f69"], "From “its”: heads 5 and 6 of layer 5 (schematic)"),
+                   "“its application” refers to the Law's application. The paper shows two heads whose attention from “its” is very sharp, concentrated on “Law” and “application”."),
+            quote("Figure 4 caption", "Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top: Full attentions for head 5. Bottom: Isolated attentions from just the word ‘its’ for attention heads 5 and 6. Note that the attentions are very sharp for this word."),
+            p("**Anaphora resolution**: working out what a pronoun refers to. Nobody programmed this. It emerged because getting “its” right helps predict the translation (German must pick “ihre” or “seine” by the gender of the noun it refers to). Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp when that pays off. 🎯"),
+        ),
+        section(
+            "fig5", "🌳 Figure 5: heads with different jobs", "Structure without supervision",
+            quote("Figure 5 caption", "Many of the attention heads exhibit behaviour that seems related to the structure of the sentence. We give two such examples above, from two different heads from the encoder self-attention at layer 5 of 6. The heads clearly learned to perform different tasks."),
+            p("This is the payoff of Chapter 09: eight heads per layer, each free to specialise. Follow-up studies (for example Clark et al. 2019 on BERT) found heads that track direct objects, determiners of nouns, the next or previous token, and so on. The `<pad>` tokens visible at the end of the paper's plots are the padding of Chapter 10."),
+        ),
+        section(
+            "caveats", "⚠️ How much to trust attention pictures", "Pretty is not the same as explained",
+            bullets(
+                "Attention weights show where one head, in one layer, pulled information from. The residual stream (Chapter 11) and the FFNs also move and transform information, so a single heat map is only part of the story.",
+                "Later research argued both ways: Jain and Wallace (2019), “Attention is not Explanation”; Wiegreffe and Pinter (2019), “Attention is not not Explanation”. Best summary: attention maps are evidence about a mechanism, not a full explanation of a prediction.",
+                "Modern **mechanistic interpretability** (circuits, induction heads, sparse features) traces information through whole networks rather than reading single heat maps. Your favourite LLM labs publish a lot of it.",
+                "The paper is careful too: “apparently involved”, “seems related”. Good scientific hedging. 🎩",
+            ),
+            quote("§4", "Not only do individual attention heads clearly learn to perform different tasks, many appear to exhibit behavior related to the syntactic and semantic structure of the sentences."),
+        ),
+        section(
+            "bugs", "🐞 Spot the bug", "Three slips we found reading the paper closely",
+            p("Even a paper this famous ships with typos. Finding them is a great test of having really read it. All three are in version 7 (August 2023) on arXiv:"),
+            table(
+                ["Where", "What it says", "What is off"],
+                [
+                    ["§5.4 Regularization", "“We employ three types of regularization during training:”", "Only two are described: Residual Dropout and Label Smoothing. (Checkpoint averaging in §6.1 is sometimes counted as a third, but it is not listed here.)"],
+                    ["§6.1 vs abstract and Table 2", "§6.1: “our big model achieves a BLEU score of 41.0”", "The abstract and Table 2 both say 41.8 for English-French."],
+                    ["§5.1 Training Data", "“Sentences were encoded using byte-pair encoding [3]”", "Reference [3] is Britz et al. (architecture exploration). Byte-pair encoding is reference [31], Sennrich et al."],
+                ],
+                note="None of these changes any conclusion. They are reminders that reading carefully means checking claims against tables, and citations against the bibliography.",
+            ),
+            callout("😂 Bonus trivia from the first page", "The footnote says the eight authors are listed in random order and describes everyone's contribution: Jakob proposed replacing RNNs with self-attention, Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation, and so on. A refreshingly honest credits section. 🎬"),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Ways to look inside a Transformer",
+            menu([
+                ("Attention visualisation", "Plot one head's weights as arcs or a heat map.", "This paper's appendix; BertViz.", True),
+                ("Probing classifiers", "Train a small model to read a property (say, part of speech) from hidden vectors.", "BERTology (2019 onward).", "came later"),
+                ("Attribution methods", "Gradient-based scores of input importance.", "Integrated gradients, saliency maps.", "came later"),
+                ("Ablation", "Remove a head or layer and measure the damage.", "Michel et al. 2019 (“Are sixteen heads really better than one?”).", "Table 3 does it for design choices"),
+                ("Mechanistic interpretability", "Reverse-engineer circuits and features.", "Induction heads, sparse autoencoders.", "came later"),
+            ]),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Heads and bugs",
+            quiz(
+                ("Why does Figure 3 illustrate Table 1's path-length column?", "“making” and “difficult” are several tokens apart, yet one attention hop connects them directly: path length O(1)."),
+                ("What is anaphora resolution?", "Working out what a pronoun or similar expression refers to, such as “its” → “the Law”."),
+                ("Name one reason a single attention map does not fully explain a prediction.", "Information also flows through the residual stream and feed-forward layers, and through other heads and layers; one map shows one head's mixing in one layer."),
+                ("Which of the paper's reported numbers disagrees with itself?", "English-French BLEU of the big model: 41.8 in the abstract and Table 2, 41.0 in the text of §6.1."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "18-what-heads-learned",
+        paint="and spot the bug",
+        lede="The appendix of the paper shows attention heads doing things nobody programmed: linking a verb to words seven tokens away, resolving pronouns, tracking sentence structure. Then we put on our code-reviewer hats and find three slips in the paper itself. 🔬🐞",
+        learn=[
+            "explain what Figures 3, 4 and 5 show and which chapter predicts each",
+            "state the limits of reading attention maps",
+            "name the three slips in the paper",
+        ],
+        sections=sections,
+        joke="We found three bugs in one of the most cited papers in computer science. Our code-review rates are very reasonable. 🐞",
+    )

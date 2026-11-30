@@ -1,6 +1,7 @@
 //! The cost formulas of Table 1 (section 4) as plain functions, so we can plug in
 //! numbers and watch where self-attention wins and where it loses.
 
+// ANCHOR: table1
 /// Self-attention: every pair of `n` positions compares `d`-wide vectors: `n^2 d`.
 pub fn self_attention_ops(n: f64, d: f64) -> f64 {
     n * n * d
@@ -10,6 +11,7 @@ pub fn self_attention_ops(n: f64, d: f64) -> f64 {
 pub fn recurrent_ops(n: f64, d: f64) -> f64 {
     n * d * d
 }
+// ANCHOR_END: table1
 
 /// Convolution with kernel width `k`: `k n d^2`.
 pub fn convolution_ops(n: f64, d: f64, k: f64) -> f64 {

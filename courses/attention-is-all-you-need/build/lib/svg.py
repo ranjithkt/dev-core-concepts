@@ -112,9 +112,9 @@ class Svg:
 
     def render(self) -> str:
         defs = "".join(
-            f'<marker id="ah-{m.lstrip("#")}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+            f'<marker id="ah-{m.lstrip("#")}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">'
             f'<path d="M0,0 L10,5 L0,10 z" fill="{m}"/></marker>'
-            f'<marker id="as-{m.lstrip("#")}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+            f'<marker id="as-{m.lstrip("#")}" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">'
             f'<path d="M0,0 L10,5 L0,10 z" fill="{m}"/></marker>'
             for m in sorted(self.markers)
         )
@@ -288,9 +288,13 @@ def line_chart(series, title="", w=760, h=360, x_label="", y_label="", x_log=Fal
             else:
                 s.line(lx, yy, lx + 18, yy, col, 3, dash=ser.get("dash"))
                 s.text(lx + 24, yy, ser["label"], 12, "ink", anchor="start", weight=700)
-    for (x, y, lab, col) in (annotations or []):
+    for ann in (annotations or []):
+        x, y, lab, col = ann[:4]
         s.circle(X(x), Y(y), 4.5, col, "white", 1.5)
-        s.text(X(x) + 8, Y(y) - 10, lab, 12, col, anchor="start", weight=800)
+        if X(x) > ml + pw * 0.7:  # near the right edge: put the label on the left
+            s.text(X(x) - 8, Y(y) - 10, lab, 12, col, anchor="end", weight=800)
+        else:
+            s.text(X(x) + 8, Y(y) - 10, lab, 12, col, anchor="start", weight=800)
     s.text(ml + pw / 2, h - 12, x_label, 13, "ink", weight=700)
     s.text(16, mt + ph / 2, y_label, 13, "ink", weight=700, rotate=-90)
     return s.render()

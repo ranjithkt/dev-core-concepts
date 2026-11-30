@@ -1,0 +1,148 @@
+"""Chapter 16: greedy search, beam search, length penalty, checkpoint averaging (section 6.1)."""
+
+from lib import course
+from lib.core import bullets, callout, code_pair, code_py, eq, figure, menu, p, quiz, quote, section, table
+from lib.svg import Svg, line_chart
+
+
+def tree_svg(N) -> str:
+    c = N["ch16"]
+    nodes = {n["path"]: n for n in c["tree"]}
+    children: dict[str, list[str]] = {"": []}
+    for path in nodes:
+        parent = " ".join(path.split(" ")[:-1])
+        children.setdefault(parent, []).append(path)
+        children.setdefault(path, [])
+    ys: dict[str, float] = {}
+    counter = [0]
+
+    def place(path):
+        kids = children.get(path, [])
+        if not kids:
+            ys[path] = counter[0]
+            counter[0] += 1
+            return ys[path]
+        vals = [place(k) for k in kids]
+        ys[path] = sum(vals) / len(vals)
+        return ys[path]
+
+    place("")
+    rows = counter[0]
+    h = 40 + rows * 46
+    s = Svg(1000, h, "The toy language model's full tree of continuations, with greedy and beam paths highlighted")
+    greedy = c["greedy"]["words"]
+    beam = c["beam2"]["words"]
+    X = lambda d: 40 + d * 200
+    Y = lambda v: 30 + v * 46
+    s.box(X(0) - 30, Y(ys[""]) - 17, 70, 34, "start", "gray_soft", "line", 13)
+
+    def on(path, target):
+        return target == path or target.startswith(path + " ")
+
+    for path, n in nodes.items():
+        d = n["depth"]
+        parent = " ".join(path.split(" ")[:-1])
+        px = X(d - 1) + (40 if d > 1 else 40)
+        g, b = on(path, greedy), on(path, beam)
+        col = "coral" if g and not b else ("teal" if b and not g else ("purple" if g and b else "line"))
+        s.line(px + 60 if d > 1 else X(0) + 40, Y(ys[parent]), X(d) - 2, Y(ys[path]), col, 3 if (g or b) else 1.2)
+        word = path.split(" ")[-1]
+        fill = "teal_soft" if b else ("coral_soft" if g else ("yellow_soft" if n["ends"] else "white"))
+        s.box(X(d), Y(ys[path]) - 18, 100, 36, f"{word}", fill, col if (g or b) else "line", 13, sub=f"p {n['p']:.2f} · Π {n['cumulative']:.3f}")
+    s.text(990, 20, "coral: greedy path · teal: beam (size 2) winner", 12, "muted", anchor="end", weight=800)
+    return s.render()
+
+
+def build(N) -> dict:
+    c = N["ch16"]
+    lp = c["length_penalty"]
+    flip = c["flip"]
+    sections = [
+        section(
+            "problem", "🔦 From probabilities to a sentence", "The decoder gives a distribution; we need words",
+            p(
+                r"At every step the decoder hands us a probability for each of 37,000 tokens (Chapter 04). We want the output sentence with the highest total probability $\prod_t P(y_t \mid y_{<t}, x)$ (Chapter 01). Trying every sentence is hopeless: 37,000 choices per position, so $37000^{20}$ sentences of length 20. We need a search strategy. 🔍",
+            ),
+            figure(tree_svg(N), "A hand-made language model over a 6-word vocabulary (`decoding::toy_lm`). Each box: the word, its probability given the prefix (p), and the probability of the whole path so far (Π). Yellow boxes end the sentence."),
+        ),
+        section(
+            "greedy", "🏃 Greedy search", "Always take the best next token",
+            p(f"Greedy search takes the single most likely token at each step. Here: “the” (0.5) beats “a” (0.4); then “cat” (0.4); then “<eos>” (0.6). Result: **{c['greedy']['words']}** with probability {c['greedy']['prob']:.3f}."),
+            p(f"But look at the tree: “a” was slightly less likely at step 1, yet “a cat” is very likely (0.9), and **{c['beam2']['words']}** has probability {c['beam2']['prob']:.3f}, much better. Greedy made a locally best choice that was globally worse. Every engineer has done this with a deadline. ⏰"),
+        ),
+        section(
+            "beam", "🔦 Beam search", "Keep the k best partial sentences",
+            bullets(
+                "Keep a **beam** of the k most probable partial sentences (k = beam size).",
+                "Extend each by every possible next token; score each extension by its total log-probability.",
+                "Keep the k best extensions overall. Those ending in `<eos>` are finished and set aside.",
+                "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence.",
+            ),
+            p(f"With k = 2, step 2 keeps “a cat” (0.36) and “the cat” (0.20), and the search finds **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}). Greedy is just beam search with k = 1. The paper used k = 4."),
+            code_pair("decoding.rs", "beam_search", "decoding.py", "beam_search",
+                      note="Log-probabilities are added instead of multiplying probabilities: same ranking, no underflow after 50 tokens of 0.1 × 0.1 × ..."),
+        ),
+        section(
+            "penalty", "📏 The length penalty", "Stopping beam search from loving short answers",
+            p("Every extra token multiplies in another probability below 1, so longer sentences always have lower total probability. Unchecked, beam search prefers translations that stop early. The fix the paper borrowed from Google's GNMT (reference [38]): divide the log-probability by a length penalty."),
+            eq(r"\text{score}(Y) = \frac{\log P(Y \mid X)}{lp(Y)}, \qquad lp(Y) = \frac{(5 + |Y|)^{\alpha}}{(5 + 1)^{\alpha}}", None,
+               r"$\alpha = 0$: no penalty. Larger $\alpha$: long outputs are forgiven more. The paper uses $\alpha = 0.6$."),
+            table(
+                ["Length |Y|", "lp, α = 0", "lp, α = 0.6", "lp, α = 1"],
+                [[str(int(r[0])), f"{r[1]:.3f}", f"{r[2]:.3f}", f"{r[3]:.3f}"] for r in lp],
+            ),
+            p("A ranking flip: a 2-token hypothesis with log-probability −2.0 versus a 6-token one with −2.6."),
+            figure(line_chart([
+                {"label": "short (2 tokens, log P = −2.0)", "points": [(r[0], r[1]) for r in flip], "color": "coral", "markers": True},
+                {"label": "long (6 tokens, log P = −2.6)", "points": [(r[0], r[2]) for r in flip], "color": "teal", "markers": True},
+            ], "Length-normalised score versus α (higher is better)", x_label="α", y_label="score", w=760, h=320, legend="bottom-left"),
+                "At α = 0 the short hypothesis wins; by α = 0.6 the long one has overtaken it."),
+            code_pair("decoding.rs", "length_penalty", "decoding.py", "length_penalty"),
+        ),
+        section(
+            "paper", "📄 The paper's inference settings", "§6.1 and §6.3",
+            table(
+                ["Setting", "Translation", "Parsing (§6.3)"],
+                [
+                    ["Beam size", "4", "21"],
+                    ["Length penalty α", "0.6", "0.3"],
+                    ["Maximum output length", "input length + 50 (stop early when possible)", "input length + 300"],
+                    ["Checkpoint averaging", "base: last 5 checkpoints; big: last 20 (written every 10 minutes)", "(not stated)"],
+                ],
+            ),
+            quote("§6.1 Machine Translation", "For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set."),
+            callout("🧮 Checkpoint averaging", "Training saves the weights every 10 minutes. Instead of using only the last snapshot, the paper averages the last 5 (or 20) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it."),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Ways to turn a model into text",
+            menu([
+                ("Greedy", "Take the argmax every step.", "Fast baselines; deterministic chat settings (temperature 0).", "beam size 1"),
+                ("Beam search", "Keep the k best partial outputs.", "This paper (k = 4); translation and speech systems.", True),
+                ("Sampling with temperature", "Draw the next token at random from softmax(z/T).", "Chat LLMs (Chapter 21).", "came later"),
+                ("Top-k / top-p sampling", "Sample only from the k most likely tokens, or the smallest set covering probability p.", "GPT-2 onwards (Chapter 21).", "came later"),
+                ("Diverse / constrained beam", "Force variety or required words into the beam.", "Research and production translation.", False),
+                ("Speculative decoding", "A small model drafts, the big one verifies several tokens at once.", "Fast LLM serving (Chapter 21).", "came later"),
+            ], note="Translation wants the single best output, so beam search. Chat wants variety, so sampling. The model is the same; the search is not."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Decoding",
+            quiz(
+                ("Why not just compute the probability of every possible output?", "There are vocabulary^length candidates (37,000^20 for 20 tokens): astronomically many. Search approximates the best."),
+                ("What is greedy search in beam-search terms?", "Beam search with beam size 1."),
+                ("Without a length penalty, what kind of output does beam search favour, and why?", "Short outputs, because every extra token multiplies the probability by a number below 1."),
+                ("What does checkpoint averaging cost at inference time?", "Nothing: the averaged weights form a single model of the same size."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "16-decoding",
+        paint="greedy, beam and length penalty",
+        lede="A trained model only gives next-token probabilities. Turning them into a sentence is a search problem, and the obvious greedy answer walks into traps. Meet beam search, the length penalty and the paper's checkpoint-averaging trick. 🔦",
+        learn=[
+            "run greedy and beam search by hand on a probability tree",
+            "explain the length penalty and its α",
+            "list the paper's inference settings and why checkpoint averaging helps",
+        ],
+        sections=sections,
+        joke="Greedy search: picks “the” because it looked good at the time. Relatable. 🍕",
+    )

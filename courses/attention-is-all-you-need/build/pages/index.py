@@ -51,7 +51,7 @@ def build(N) -> dict:
                 "Written for a senior engineer who uses LLMs every day and wants to know what is actually inside one. No ML background assumed. Comfort with types, loops and Big-O assumed. 😎",
             ),
             stats(
-                ("2017", "published at NeurIPS", "arXiv 1706.03762"),
+                ("2017", "presented at NIPS 2017", "today's NeurIPS · arXiv 1706.03762"),
                 ("0", "recurrent layers", "the whole point 🎉"),
                 ("65M", "parameters (base)", "213M for the big model"),
                 ("28.4", "BLEU, English to German", "state of the art in 2017"),

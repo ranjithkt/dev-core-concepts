@@ -1,0 +1,140 @@
+"""Chapter 17: BLEU, training cost, Tables 2, 3 and 4."""
+
+import math
+
+from lib import course, paper
+from lib.core import bullets, callout, code_pair, eq, figure, menu, p, quiz, quote, section, table
+from lib.svg import line_chart
+
+
+def fmt_cost(v):
+    if v is None:
+        return "–"
+    e = int(math.floor(math.log10(v)))
+    return f"{v / 10 ** e:.1f} · 10^{e}"
+
+
+def build(N) -> dict:
+    c = N["ch17"]
+    corpus = c["corpus"]
+    alone = c["first_sentence_alone"]
+    t2 = paper.TABLE2
+    pts = [(r[3], r[1], r[0]) for r in t2 if r[1] is not None and r[3] is not None]
+    t3 = paper.TABLE3
+    lessons = {
+        "(A)": "heads: 1 is clearly worse, too many also hurts (Ch 09)",
+        "(B)": "smaller d_k hurts: judging compatibility needs width (Ch 08)",
+        "(C)": "bigger is better: more layers, wider d_model and d_ff all help (Ch 13, 20)",
+        "(D)": "dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)",
+        "(E)": "learned positions tie with sinusoids (Ch 12)",
+        "big": "the big model wins on everything (Ch 13)",
+        "base": "the reference point",
+    }
+
+    def change(d):
+        return ", ".join(f"{k} = {v}" for k, v in d.items()) or "(base settings)"
+
+    sections = [
+        section(
+            "bleu", "🏆 BLEU", "The score in Tables 2 and 3, explained",
+            p("**BLEU** (Papineni et al. 2002) compares a machine translation with a human reference by counting shared word sequences (n-grams). It is crude, fast and reproducible, which is why every translation paper of the era reports it. Four ingredients:"),
+            bullets(
+                "**Modified n-gram precision** $p_n$ for $n = 1..4$: the fraction of the candidate's n-grams that also appear in the reference.",
+                "**Clipping**: each candidate n-gram is credited at most as many times as it occurs in the reference, so “the the the the” cannot farm points.",
+                "**Geometric mean** of $p_1..p_4$: all four must be decent; one zero kills the score.",
+                "**Brevity penalty**: precision alone would reward very short outputs, so outputs shorter than the reference are penalised.",
+            ),
+            eq(r"\text{BLEU} = \text{BP} \cdot \exp\!\Big(\tfrac{1}{4}\sum_{n=1}^{4} \log p_n\Big), \qquad \text{BP} = \begin{cases} 1 & c > r \\ e^{\,1 - r/c} & c \le r \end{cases}", None,
+               r"$c$ = total candidate length, $r$ = total reference length. Papers report BLEU × 100."),
+            p(f"Clipping in action: the candidate “the the the the the the the” against the reference “the cat is on the mat” has 7 unigrams, all “the”, but only {c['clip_matched']} are credited (the reference has two “the”s): $p_1 = {c['clip_matched']}/{c['clip_total']}$."),
+            table(
+                ["", "Candidate", "Reference"],
+                [["sentence 1", "the cat sat on the mat", "the cat is on the mat"], ["sentence 2", "a dog is in the garden", "a dog is in the garden"]],
+            ),
+            table(
+                ["", "p₁", "p₂", "p₃", "p₄", "BP", "BLEU"],
+                [
+                    ["sentence 1 alone"] + [f"{v:.3f}" for v in alone["precisions"]] + [f"{alone['brevity_penalty']:.3f}", f"{alone['score'] * 100:.1f}"],
+                    ["both sentences (corpus)"] + [f"{v:.3f}" for v in corpus["precisions"]] + [f"{corpus['brevity_penalty']:.3f}", f"{corpus['score'] * 100:.1f}"],
+                ],
+                note="Sentence 1 alone scores 0: it has no 4-gram in common with its reference. That is why BLEU is computed over a whole test corpus (newstest2014 has about 3,000 sentences), never averaged per sentence.",
+            ),
+            code_pair("bleu.rs", "corpus_bleu", "bleu.py", "corpus_bleu",
+                      note="Real evaluations use the `sacrebleu` package, which also standardises tokenization: BLEU numbers computed with different tokenizers are not comparable, a well-known headache of this era."),
+        ),
+        section(
+            "table2", "🥇 Table 2: the headline", "Better translations at a fraction of the cost",
+            table(
+                ["Model", "BLEU EN-DE", "BLEU EN-FR", "Training cost EN-DE (FLOPs)", "Training cost EN-FR (FLOPs)"],
+                [[f"**{m}**" if m.startswith("Transformer") else m, f"{de:g}" if de else "–", f"{fr:g}" if fr else "–", fmt_cost(cde), fmt_cost(cfr)] for m, de, fr, cde, cfr in t2],
+                note="newstest2014. For the Transformer rows the paper prints one cost for both language pairs. Ensembles combine several models, which costs more to train and to run.",
+            ),
+            figure(line_chart(
+                [{"label": "", "points": [(x, y)], "color": "#006f69" if name.startswith("Transformer") else "#b83d50", "markers": True} for x, y, name in pts],
+                "English-German BLEU versus training cost", x_label="training FLOPs (log scale)", y_label="BLEU", x_log=True, legend=None,
+                x_range=(1.5e18, 5e20), y_range=(24, 29),
+                annotations=[(x, y, name.replace(" [", " [").split(" [")[0], "#006f69" if name.startswith("Transformer") else "#b83d50") for x, y, name in pts], h=380),
+                "Up and to the left is better. Both Transformers sit above every earlier model, including ensembles, while costing less to train than most of them."),
+            quote("§6.1", "On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4."),
+            p(f"**Where the FLOP numbers come from.** Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 8 × 9.5 TFLOPS = {c['flops_base']:.2e} (Table 2: 3.3 · 10¹⁸); big 84 h × 8 × 9.5 = {c['flops_big']:.2e} (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20) gives {c['six_nd_base']:.2e} and {c['six_nd_big']:.2e}: the same ballpark, which suggests the GPUs were kept quite busy."),
+            code_pair("scaling.rs", "paper_flops", "scaling.py", "flops"),
+            callout("🐞 41.0 or 41.8?", "The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper; Chapter 18 lists it with two other slips."),
+        ),
+        section(
+            "table3", "🧪 Table 3: the ablations", "What each design choice is worth",
+            p("Table 3 changes one thing at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
+            table(
+                ["Group", "Change from base", "PPL (dev)", "BLEU (dev)", "Params (M)", "Lesson"],
+                [[g, change(d), f"{ppl:.2f}", f"{bleu:.1f}", f"{prm}" if prm else "–", lessons.get(g, "")] for g, d, ppl, bleu, prm in t3],
+                note="Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps.",
+            ),
+            figure(line_chart(
+                [{"label": "", "points": [(ppl, bleu)], "color": "#6340a7", "markers": True} for _, _, ppl, bleu, _ in t3],
+                "Every Table 3 row: perplexity versus BLEU", x_label="perplexity (dev, lower is better)", y_label="BLEU (dev)", legend=None, h=340,
+                annotations=[(4.33, 26.4, "big", "#006f69"), (6.11, 23.7, "N = 2", "#b83d50"), (4.67, 25.3, "ε_ls = 0", "#a34f12"), (4.92, 25.8, "base", "#6340a7")]),
+                "Mostly, lower perplexity goes with higher BLEU. The outlier is ε_ls = 0: better perplexity, worse BLEU, the label-smoothing story of Chapter 15."),
+            quote("§6.2 Model Variations", "In Table 3 rows (B), we observe that reducing the attention key size dk hurts model quality. This suggests that determining compatibility is not easy and that a more sophisticated compatibility function than dot product may be beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very helpful in avoiding over-fitting."),
+        ),
+        section(
+            "table4", "🌳 Table 4: parsing", "Does it work beyond translation?",
+            p("**Constituency parsing** turns a sentence into a tree of phrases, written as a bracketed sequence like `(S (NP The cat) (VP sat))`. The output is longer than the input and tightly structured, a different kind of challenge. The metric is **F1**: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found)."),
+            table(
+                ["Parser", "Training", "WSJ 23 F1"],
+                [[f"**{m}**" if m.startswith("Transformer") else m, t_, f"{f1:g}"] for m, t_, f1 in paper.TABLE4],
+            ),
+            p("A 4-layer Transformer with $d_{\\text{model}} = 1024$ and almost no task-specific tuning beats every previous model except the Recurrent Neural Network Grammar of Dyer et al. (2016), and in the small-data setting (40K sentences) it even beats the BerkeleyParser, where RNN seq2seq models had failed."),
+            quote("§6.3 English Constituency Parsing", "Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8]."),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "How translation quality is measured",
+            menu([
+                ("BLEU", "n-gram precision with clipping and a brevity penalty.", "This paper; most MT papers until about 2020.", True),
+                ("chrF", "Character n-gram F-score; kinder to rich morphology.", "WMT shared tasks.", False),
+                ("METEOR", "Matches stems and synonyms, weights recall.", "Older MT and captioning work.", False),
+                ("TER", "Edits needed to turn the output into the reference.", "Post-editing studies.", False),
+                ("COMET / BLEURT", "A neural model trained to predict human judgements.", "Today's WMT evaluations.", "came later"),
+                ("Human evaluation", "People rate adequacy and fluency.", "The gold standard, slow and costly.", False),
+            ], note="Six yardsticks; the paper uses BLEU for translation and F1 for parsing, plus perplexity during development."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Results",
+            quiz(
+                ("Why does BLEU clip n-gram counts?", "So a candidate cannot score by repeating a word that appears once in the reference: each n-gram is credited at most as often as the reference contains it."),
+                ("A model scores BLEU 0 on one sentence. Is it a terrible model?", "Not necessarily: a single missing 4-gram level zeroes a sentence's geometric mean. BLEU is meant for whole test sets."),
+                ("How did the paper estimate training FLOPs?", "Training time × number of GPUs × an assumed sustained single-precision throughput per GPU (9.5 TFLOPS for a P100, footnote 5)."),
+                ("Which Table 3 rows show that bigger models are better?", "Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the big model improves everything."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "17-results",
+        paint="BLEU, FLOPs and Tables 2 to 4",
+        lede="What “28.4 BLEU” means, how the paper priced its training in FLOPs (and how to reproduce that number), what every row of the ablation table teaches, and whether the Transformer works beyond translation. Spoiler: yes. 🏆",
+        learn=[
+            "compute BLEU by hand and explain clipping and the brevity penalty",
+            "read Table 2 and reproduce its training-cost numbers",
+            "read every row of Table 3 and Table 4",
+        ],
+        sections=sections,
+        joke="BLEU: the only score where 28.4 out of 100 gets you a standing ovation. 👏",
+    )

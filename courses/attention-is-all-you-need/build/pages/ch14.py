@@ -1,0 +1,142 @@
+"""Chapter 14: Why self-attention (section 4, Table 1)."""
+
+import math
+
+from lib import course
+from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
+from lib.svg import Svg, line_chart
+
+
+def paths() -> str:
+    s = Svg(1000, 380, "How many steps a signal needs between the first and last of 8 positions")
+    xs = [80 + i * 120 for i in range(8)]
+    # RNN
+    s.text(20, 26, "🔁 recurrent: 7 hops (path O(n))", 14, "coral", anchor="start", weight=800)
+    for i, x in enumerate(xs):
+        s.circle(x, 56, 14, "coral_soft", "coral", 1.6)
+        if i:
+            s.arrow(xs[i - 1] + 14, 56, x - 14, 56, "coral", 1.8)
+    # CNN pyramid k=2 dilated
+    s.text(20, 112, "🧱 dilated convolution, k = 2: 3 layers (path O(log_k n))", 14, "purple", anchor="start", weight=800)
+    base_y = 290
+    levels = [xs]
+    for lvl in range(1, 4):
+        levels.append(xs)
+    for lvl in range(4):
+        y = base_y - lvl * 52
+        for x in xs:
+            s.circle(x, y, 9, "purple_soft", "purple", 1.2)
+    for lvl in range(1, 4):
+        y = base_y - lvl * 52
+        step = 2 ** (lvl - 1)
+        for i in range(8):
+            if i - step >= 0:
+                s.line(xs[i - step], y + 52 - 9, xs[i], y + 9, "purple", 0.8)
+            s.line(xs[i], y + 52 - 9, xs[i], y + 9, "purple", 0.8)
+    for lvl, (i, j) in enumerate([(0, 1), (1, 3), (3, 7)], start=1):
+        y = base_y - lvl * 52
+        s.line(xs[i], y + 52 - 9, xs[j], y + 9, "coral", 3)
+    # self-attention
+    s.text(20, 340, "⚡ self-attention: 1 step (path O(1))", 14, "teal", anchor="start", weight=800)
+    s.path(f"M{xs[0]},{365} Q{(xs[0] + xs[7]) / 2},{320} {xs[7]},{365}", "teal", sw=3, arrow=True)
+    for x in xs:
+        s.circle(x, 368, 8, "teal_soft", "teal", 1.2)
+    return s.render()
+
+
+def build(N) -> dict:
+    c = N["ch14"]
+    n50 = c["n50"]
+    ser = c["series_d512"]
+    layer = c["encoder_layer_d512"]
+    sections = [
+        section(
+            "desiderata", "📊 Three things to compare", "§4 sets up a fair fight",
+            p("Section 4 compares a self-attention layer with a recurrent layer and a convolutional layer, all mapping a sequence of $n$ vectors of width $d$ to another such sequence. Three yardsticks:"),
+            table(
+                ["Yardstick", "Question", "Why it matters"],
+                [
+                    ["Complexity per layer", "How many multiply-adds does one layer cost?", "Raw compute bill."],
+                    ["Sequential operations", "How many steps must happen one after another?", "Parallelism: GPUs need independent work."],
+                    ["Maximum path length", "How many layers or steps must a signal cross between two positions?", "Long-range learning: short paths, easy gradients (Chapter 06)."],
+                ],
+            ),
+            quote("§4 Why Self-Attention", "One key factor affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse in the network. The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]."),
+        ),
+        section(
+            "table1", "🧾 Table 1, translated", "Big-O for each layer type",
+            table(
+                ["Layer type", "Complexity per layer", "Sequential operations", "Maximum path length", "Plain English"],
+                [
+                    ["Self-attention", "$O(n^2 \\cdot d)$", "$O(1)$", "$O(1)$", "every pair compared at once; any two tokens one hop apart"],
+                    ["Recurrent", "$O(n \\cdot d^2)$", "$O(n)$", "$O(n)$", "a $d \\times d$ matmul per step, n steps in a row"],
+                    ["Convolutional", "$O(k \\cdot n \\cdot d^2)$", "$O(1)$", "$O(\\log_k n)$", "parallel, but distant tokens need a stack of layers"],
+                    ["Self-attention (restricted)", "$O(r \\cdot n \\cdot d)$", "$O(1)$", "$O(n/r)$", "attend only to r neighbours: cheaper, longer paths"],
+                ],
+                note="n = sequence length, d = representation width, k = convolution kernel size, r = neighbourhood size. From the paper's Table 1.",
+            ),
+            figure(paths(), "Maximum path length, drawn for 8 positions. The recurrent chain needs n − 1 hops, a dilated convolution about log₂ n layers, self-attention one."),
+            code_pair("complexity.rs", "table1", "scaling.py", "table1"),
+        ),
+        section(
+            "numbers", "🔢 Plug in real numbers", "Where self-attention wins, and where it loses",
+            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. With $n = 50$ and $d = 512$: self-attention costs {n50['self_attention']:,.0f} multiply-adds per layer, a recurrent layer {n50['recurrent']:,.0f} (10× more), a kernel-3 convolution {n50['convolution_k3']:,.0f}. Self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line."),
+            quote("§4", "In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence length n is smaller than the representation dimensionality d, which is most often the case with sentence representations used by state-of-the-art models in machine translations."),
+            figure(line_chart([
+                {"label": "self-attention n²d", "points": [(r["n"], r["self_attention"]) for r in ser], "color": "teal", "markers": True},
+                {"label": "recurrent nd²", "points": [(r["n"], r["recurrent"]) for r in ser], "color": "coral", "markers": True},
+                {"label": "convolution k·n·d² (k = 3)", "points": [(r["n"], r["convolution_k3"]) for r in ser], "color": "purple", "markers": True},
+                {"label": "restricted attention r·n·d (r = 32)", "points": [(r["n"], r["restricted_r32"]) for r in ser], "color": "orange", "markers": True, "dash": "6 4"},
+            ], "Multiply-adds per layer at d = 512", x_label="sequence length n (log scale)", y_label="multiply-adds (log scale)", x_log=True, y_log=True,
+                vlines=[(512, "n = d = 512: crossover", "#59647c")], legend="top-left"),
+                "Below n = d, self-attention is cheaper than recurrence; above it, the n² term takes over. Restricted attention stays linear in n."),
+            table(
+                ["n (tokens)", "projections 4nd²", "attention matrix 2n²d", "feed-forward 2n·d·d_ff", "attention-matrix share"],
+                [[f"{r['n']:,.0f}", f"{r['projections']:.2e}", f"{r['attention_matrix']:.2e}", f"{r['feed_forward']:.2e}", f"{r['attention_share']:.1%}"] for r in layer],
+                note="A whole encoder layer at d = 512, d_ff = 2048 (multiply-adds). At sentence length the n² part is a rounding error; at 32K tokens it is most of the bill. Chapter 21 is about living with that.",
+            ),
+            callout("📈 2017 versus 2026", "In 2017, n (tens of tokens) was far below d (512), so the n² term was a non-issue. Today's LLMs read prompts of 100,000+ tokens with d in the thousands: n ≫ d, and attention's quadratic cost dominates. The same Table 1 explains both why the Transformer won and why long context is expensive."),
+        ),
+        section(
+            "conv", "🧱 Convolutions and restricted attention", "The fine print of §4",
+            bullets(
+                r"A convolution with kernel width $k < n$ connects only nearby positions; linking all pairs needs $O(n/k)$ stacked layers (contiguous kernels) or $O(\log_k n)$ (dilated kernels, as in ByteNet).",
+                r"Convolutions cost about $k$ times a recurrent layer. **Separable** convolutions cut that to $O(k \cdot n \cdot d + n \cdot d^2)$, and the paper notes that even with $k = n$ this equals the cost of a self-attention layer plus a feed-forward layer: “the approach we take in our model”.",
+                r"For very long inputs, attention could be **restricted** to a window of $r$ neighbours: cost $O(r \cdot n \cdot d)$, path length $O(n/r)$. The authors “plan to investigate this approach further in future work”, and the field did (sliding-window attention, Chapter 21).",
+            ),
+            quote("§4", "As side benefit, self-attention could yield more interpretable models. We inspect attention distributions from our models and present and discuss examples in the appendix."),
+        ),
+        section(
+            "menu", "🧭 The bigger menu", "Ways to make attention cheaper for long sequences",
+            menu([
+                ("Full (dense) attention", "Every pair: O(n²) compute and memory.", "This paper; most models up to a few thousand tokens.", True),
+                ("Restricted / sliding window", "Attend to the r nearest tokens.", "§4 proposal; Longformer, Mistral 7B.", "proposed as future work"),
+                ("Fixed sparse patterns", "Strided and block patterns.", "Sparse Transformer (2019), BigBird (2020).", "came later"),
+                ("Low-rank (Linformer)", "Compress keys and values along the sequence.", "Linformer (2020).", "came later"),
+                ("Linear attention", "Replace softmax with a kernel so the cost is O(n).", "Katharopoulos et al. (2020), Performer.", "came later"),
+                ("FlashAttention", "Exact attention, computed in tiles so the n × n grid never sits in slow memory.", "Nearly every 2023+ training and inference stack.", "came later"),
+                ("State-space models", "Linear-time recurrences that train in parallel.", "Mamba (2023) and hybrids.", "came later"),
+            ], note="Seven answers to “n² is too much”. Only FlashAttention keeps exactly the paper's math; the others change the model."),
+        ),
+        section(
+            "quiz", "❓ Quick check", "Table 1",
+            quiz(
+                ("For n = 100 and d = 1024, which is cheaper per layer: self-attention or recurrence?", "Self-attention: n²d = 10⁷ versus nd² ≈ 1.05 × 10⁸. Self-attention wins whenever n < d."),
+                ("Why does the number of sequential operations matter so much?", "Sequential steps cannot run in parallel. A recurrent layer needs n of them; self-attention needs a constant number, so all positions are computed at once on a GPU."),
+                ("What is the maximum path length through one self-attention layer, and why does it help learning?", "1: any two positions are connected directly. Short paths mean gradients do not fade through long chains (the vanishing-gradient problem of Chapter 06)."),
+                ("What does restricted attention trade away?", "Path length: with a window of r, distant positions need about n/r layers to connect, in exchange for O(r·n·d) instead of O(n²·d) compute."),
+            ),
+        ),
+    ]
+    return course.chapter_page(
+        "14-why-self-attention",
+        paint="Table 1 in Big-O",
+        lede="Section 4 is the paper's engineering argument: compare layer types on compute, parallelism and path length. Self-attention wins two outright and the third whenever sentences are shorter than the model is wide, which in 2017 they always were. 📊",
+        learn=[
+            "read every cell of Table 1 and explain it in plain words",
+            "compute where self-attention beats recurrence (n < d) and why",
+            "explain why the same table makes long contexts expensive today",
+        ],
+        sections=sections,
+        joke="O(1) sequential operations: the only time “it depends” is not the answer. 📈",
+    )

@@ -79,7 +79,7 @@ def build(N) -> dict:
         section(
             "why", "🌍 Why this paper", "The eight-author paper behind every chatbot you have used",
             p(
-                "In June 2017 eight researchers at Google Brain and Google Research (plus one intern-turned-coauthor from the University of Toronto) posted a paper with a title that sounds like a Beatles cover band: **“Attention Is All You Need.”** 🎸 Its footnote says the author order was **random**, which is the most engineer thing a paper has ever done.",
+                "In June 2017 eight researchers from Google Brain and Google Research (one of them a University of Toronto student working at Google Brain) posted a paper with a title that sounds like a Beatles cover band: **“Attention Is All You Need.”** 🎸 Its footnote says the author order was **random**, which is the most engineer thing a paper has ever done.",
                 "It introduced the **Transformer**: a way to process a sentence where every word looks at every other word in one step, instead of reading left to right like a person with a very short attention span. The paper only tested it on translation (English to German, English to French) and on parsing sentences. Then the rest of the field took it everywhere.",
                 "The **T** in GPT stands for Transformer. BERT, T5, LLaMA, Gemini and Claude all descend from this design (Chapter 19 shows exactly what changed). The recipes of commercial models are not fully public, but the skeleton you will learn here is the shared ancestor of all of them. 🧬",
             ),

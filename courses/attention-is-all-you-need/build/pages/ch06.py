@@ -136,7 +136,7 @@ def build(N) -> dict:
                 {"when": "2015", "text": "Luong et al.: simpler multiplicative (dot-product) attention variants. Byte-pair encoding for translation (Sennrich)."},
                 {"when": "2016", "text": "GNMT: Google's production LSTM translator with word-pieces. Residual connections (He et al.) and LayerNorm (Ba et al.) published."},
                 {"when": "2016 to 2017", "text": "ByteNet and ConvS2S: convolutional sequence models, parallel but with long paths."},
-                {"when": "June 2017", "text": "“Attention Is All You Need” posted to arXiv; presented at NeurIPS in December. 🎉"},
+                {"when": "June 2017", "text": "“Attention Is All You Need” posted to arXiv; presented at NIPS 2017 (today's NeurIPS) in December. 🎉"},
             ]},
         ),
         section(

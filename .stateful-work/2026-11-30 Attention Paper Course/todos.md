@@ -18,7 +18,8 @@
 - [x] Write pages ch01..ch06 (M1 content), build (all clean except forward links), screenshots of ch01/ch02 checked (fixed char-row overflow); course README + root README row added
 - [x] Commit + push M1: 2333a72 on main (82 files; .obsidian/ left untracked)
 - [x] M2 pages ch07..ch13 written + built clean (build.py converts "NaN"/"Infinity" strings back to floats; lib/paper.py holds Tables 2-4 transcribed once)
-- [ ] Screenshot ch13 Figure 1 + ch12 heat map, fix layout, then commit + push M2
+- [x] Screenshot ch13 Figure 1 + ch12 heat map, fixed arrows through labels, dense heatmap pills, jagged wave; M2 pushed: 9c73e0c
+- [~] M3: ch14 (Table 1) + ch15 (training) written + built clean. Next: ch16 (decoding), ch17 (results, BLEU, Tables 2-4), ch18 (heads + spot the bug); build, spot-check, commit + push
 - [ ] Polish later: say "NIPS 2017 (now NeurIPS)" in index stats + ch06 timeline
 - [ ] Rust crate attention_course (no deps, rust-engineering skill): Matrix type with shape-checked ops, stable softmax, masks, scaled dot-product, multi-head, sinusoidal PE, FFN, LayerNorm, dropout-free forward pass of a tiny encoder-decoder, LR schedule, param counter (65M/213M), label smoothing, greedy + beam search over a toy table; ANCHOR regions for page snippets; tests pin every page number; bin numbers writes raw/numbers.json
 - [ ] Python mirror (PyTorch): same functions, ANCHOR regions; check_against_rust.py asserts agreement with raw/numbers.json (and with torch built-ins such as F.scaled_dot_product_attention, nn.MultiheadAttention)
