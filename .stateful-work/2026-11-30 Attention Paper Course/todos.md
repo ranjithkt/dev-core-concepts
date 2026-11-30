@@ -43,6 +43,9 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #10: pure white code background
+- [x] pre.code background #ffffff, border #d6cfc3, soft shadow added to keep the Rust/Python edge accents; 27 pages rebuilt 0 problems; ch01 screenshot checked; committed + pushed
+
 ## Follow-up #09: light code theme
 - [x] course.css: pre.code light (#fdfbf7 bg, ink text), token colours deep and saturated (kw #b0284a, str #1d6b3a, com #6b655b, num #00706a, ty #6a3fb0, fn #9a4a00, mac/dec #b23c86), all >= 4.5:1 contrast and navy-free (checked by script); Rust cards coral accent, Python teal (core.py adds lang-<lang> class); 27 pages rebuilt 0 problems; screenshot of ch01 code pair checked
 - [x] Commit + push

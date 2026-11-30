@@ -36,3 +36,7 @@ Oh also, if there are any comparative concepts for the concepts given in the pap
 ## [#09] 2026-11-30 time unknown
 [Image: image.png; ref=image_c27c4a19-4802-4670-bfbe-3c80f82097a0] Thanks. Can you convert all code blocks also to light theme as well, but still keep that colorful code appropriate with the light theme [Image: image.png; ref=image_c27c4a19-4802-4670-bfbe-3c80f82097a0]
 (attachment: screenshot of the chapter 01 Rust code card for learn_merges on the charcoal code background; saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-9309d9c0-ae6e-45bb-9128-15c9363212b5.png)
+
+## [#10] 2026-11-30 time unknown
+[Image: image.png; ref=image_e36b783e-2d99-42c2-94f2-6e01545121d8] Actually make it pure white bacground so that it stands out compared to the rest of the background color [Image: image.png; ref=image_e36b783e-2d99-42c2-94f2-6e01545121d8]
+(attachment: screenshot of the chapter 01 BPE table and the light-theme Rust code card on its warm near-white background; saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-c2643ea8-1c17-4435-aa7f-117bdfa1eda2.png)

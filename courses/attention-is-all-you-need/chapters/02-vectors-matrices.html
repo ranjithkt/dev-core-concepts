@@ -980,8 +980,8 @@ ul.bullets li { margin: 4px 0; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
-   Code blocks use a light theme (owner, 2026-11-30): deep, saturated token colours on a warm near-white
-   background, each at least WCAG AA contrast (4.5:1 or better). No navy anywhere (owner's rule): no colour
+   Code blocks use a light theme (owner, 2026-11-30): deep, saturated token colours on a pure white background
+   (so the blocks stand out from the cream page), each at least WCAG AA contrast (4.5:1 or better). No navy anywhere (owner's rule): no colour
    falls in the dark-blue band (hue 200-260 at lightness 40% or less); the purple sits at hue 263, lightness 47%. */
 
 .code-pair { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 18px 0; }
@@ -992,12 +992,12 @@ ul.bullets li { margin: 4px 0; }
 .code-solo { margin: 18px 0; }
 pre.code {
   color: #2e2a33;
-  background: #fdfbf7;
-  border: 1px solid var(--line);
-  box-shadow: inset 4px 0 0 #cdbbf1;
+  background: #ffffff;
+  border: 1px solid #d6cfc3;
+  box-shadow: inset 4px 0 0 #cdbbf1, 0 6px 18px rgba(98, 57, 88, 0.08);
 }
-.lang-rust pre.code { box-shadow: inset 4px 0 0 #e6a1ab; }
-.lang-python pre.code { box-shadow: inset 4px 0 0 #9fd9d1; }
+.lang-rust pre.code { box-shadow: inset 4px 0 0 #e6a1ab, 0 6px 18px rgba(98, 57, 88, 0.08); }
+.lang-python pre.code { box-shadow: inset 4px 0 0 #9fd9d1, 0 6px 18px rgba(98, 57, 88, 0.08); }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
