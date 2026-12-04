@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 COURSE = Path(__file__).resolve().parents[1]
@@ -89,7 +90,24 @@ def scan(path: Path) -> list[str]:
     return sorted(set(problems))
 
 
+def source_problems() -> list[str]:
+    """Compile every page module with SyntaxWarning as an error. Cached .pyc files hide these warnings,
+    and an invalid escape such as "\\," or "\\c" inside a non-raw string is a LaTeX bug waiting to happen."""
+    found = []
+    for src in sorted((COURSE / "build").rglob("*.py")):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            try:
+                compile(src.read_text(encoding="utf-8"), str(src), "exec")
+            except (SyntaxWarning, SyntaxError) as e:
+                found.append(f"{src.relative_to(COURSE)}: {e}")
+    return found
+
+
 def main(only: list[str]) -> int:
+    for problem in source_problems():
+        print(f"PROBLEM {problem}")
+        return 1
     SPECS.mkdir(parents=True, exist_ok=True)
     (COURSE / "chapters").mkdir(exist_ok=True)
     todo = [p for p in pages() if not only or p[2] in only or p[0] in only]
