@@ -1,7 +1,10 @@
 """Chapter 01: the job (sequence transduction), tokens, BPE, autoregressive generation."""
 
+import re
+from html import escape
+
 from lib import course
-from lib.core import bullets, callout, code_pair, eq, figure, menu, p, quiz, quote, section, table
+from lib.core import bullets, callout, code_pair, eq, figure, html, menu, p, quiz, quote, rich, section, table
 from lib.svg import Svg
 
 
@@ -29,18 +32,105 @@ def three_ways() -> str:
     return s.render()
 
 
-def merges_figure(N) -> str:
-    prog = N["ch01"]["newest_progress"]
+def corpus_figure(c) -> str:
+    """The toy training data: four words with how often each appears, then the same words split into letters."""
+    s = Svg(1000, 250, "The toy training text: four words and their counts, each split into letters plus an end marker")
+    s.text(20, 18, "word in the training text", 13, "muted", anchor="start", weight=800)
+    s.text(300, 18, "step 0: the same word as single letters, plus </w> (end of word)", 13, "muted", anchor="start", weight=800)
+    for k, (word, freq) in enumerate(c["corpus"]):
+        y = 38 + k * 52
+        s.box(20, y, 120, 36, word, "orange_soft", "orange", 15)
+        s.box(150, y + 4, 110, 28, f"appears {freq}×", "white", "line", 12, weight=700, r=14)
+        x = 300
+        for ch in list(word) + ["</w>"]:
+            end = ch == "</w>"
+            w = 46 if end else 30
+            s.box(x, y + 3, w, 30, ch, "purple_soft" if end else "teal_soft", "purple" if end else "teal", 13, r=7)
+            x += w + 6
+    return s.render()
+
+
+PIECE = re.compile(r"\[\[(.+?)\]\]")
+
+
+def pc(tok: str) -> str:
+    """One BPE piece as a small chip in the sans-serif text font, like the figures. A code font
+    would draw the letter l almost like the digit 1, which made `l + o` read as `1 + o`."""
+    cls = "piece end" if tok == "</w>" else "piece"
+    return f'<span class="{cls}">{escape(tok)}</span>'
+
+
+def pr(text: str) -> dict:
+    """Kit rich text where [[x]] becomes a piece chip."""
+    out, pos = [], 0
+    for m in PIECE.finditer(text):
+        out += [rich(text[pos:m.start()]), pc(m.group(1))]
+        pos = m.end()
+    out.append(rich(text[pos:]))
+    return {"html": "".join(out)}
+
+
+def chips(toks) -> str:
+    return " ".join(pc(t) for t in toks)
+
+
+def pair_html(a: str, b: str) -> str:
+    return f"{pc(a)} + {pc(b)}"
+
+
+def fig(svg: str, caption: str) -> dict:
+    """figure() with [[piece]] chips allowed in the caption."""
+    return html(f'<figure class="figure">{svg}<figcaption>{pr(caption)["html"]}</figcaption></figure>')
+
+
+def _start(c):
+    return [(list(w) + ["</w>"], f) for w, f in c["corpus"]]
+
+
+def round1_rows(c):
+    """Top pairs of round 1 with the words they occur in; counts re-added here and checked against the crate."""
+    rows = []
+    for pair, count in c["rounds"][0]["top"]:
+        a, b = pair.split(" ")
+        found = [(" ".join(s).replace(" </w>", "").replace(" ", ""), f) for s, f in _start(c)
+                 if any(x == a and y == b for x, y in zip(s, s[1:]))]
+        assert sum(f for _, f in found) == count, (pair, found, count)
+        total = " + ".join(str(f) for _, f in found) + f" = {count}" if len(found) > 1 else str(count)
+        rows.append([{"html": pair_html(a, b)}, " + ".join(f"{w} ({f}×)" for w, f in found),
+                     f"**{total}**" if count == c["rounds"][0]["top"][0][1] else total])
+    return rows
+
+
+def round1_changes(c):
+    before = _start(c)
+    after = c["rounds"][0]["words"]
+    return [[w, {"html": chips(b)}, {"html": chips(a) + (" ✨ changed" if a != b else " (unchanged)")}]
+            for (w, _), (b, _f), (a, _g) in zip(c["corpus"], before, after)]
+
+
+def rounds_rows(c):
+    rows, prev = [], _start(c)
+    for k, r in enumerate(c["rounds"], 1):
+        a, b = r["merged"].split(" ")
+        top = ",&nbsp;&nbsp; ".join(f'{pair_html(*p.split(" "))}:&nbsp;{n}' for p, n in r["top"][:4])
+        changed = [f"{escape(w)}: {chips(after)}" for (w, _), (before, _f), (after, _g) in zip(c["corpus"], prev, r["words"]) if before != after]
+        rows.append([str(k), {"html": top}, {"html": f"{pair_html(a, b)} → {pc(a + b)}"}, {"html": "<br>".join(changed)}])
+        prev = r["words"]
+    return rows
+
+
+def merges_figure(N, word: str = "newest") -> str:
+    prog = N["ch01"][f"{word}_progress"]
     merges = N["ch01"]["merges"]
-    s = Svg(1000, 36 + 36 * len(prog), "How the word 'newest' changes as BPE merges are learned")
-    s.text(20, 18, "merge learned", 13, "muted", anchor="start", weight=800)
-    s.text(300, 18, "“newest” after that merge", 13, "muted", anchor="start", weight=800)
+    s = Svg(1000, 36 + 36 * len(prog), f"How the word '{word}' changes as the learned merges are applied in order")
+    s.text(20, 18, "merge rule (in the order learned)", 13, "muted", anchor="start", weight=800)
+    s.text(300, 18, f"“{word}” after applying the rules so far", 13, "muted", anchor="start", weight=800)
     last = None
     for k, toks in enumerate(prog):
         y = 32 + k * 36
         label = "start: characters" if k == 0 else f"#{k}: {merges[k - 1].replace(' ', ' + ')}"
         changed = last is not None and toks != last
-        s.text(20, y + 15, label, 13, "purple" if changed else "muted", anchor="start", weight=700, mono=True)
+        s.text(20, y + 15, label, 13, "purple" if changed else "muted", anchor="start", weight=700)
         chip_row(s, 300, y, toks, "teal_soft" if changed or k == 0 else "gray_soft", "teal" if changed or k == 0 else "line", 13)
         last = toks
     return s.render()
@@ -89,26 +179,48 @@ def build(N) -> dict:
         section(
             "bpe", "🧪 Byte-pair encoding", "How a subword vocabulary is learned",
             p(
-                "The paper used **byte-pair encoding** (BPE, Sennrich et al. 2015) for English-German. The algorithm is delightfully simple, a compression trick repurposed:",
+                "We want a vocabulary of reusable **pieces**: whole words when they are common, smaller chunks when they are rare. The paper used **byte-pair encoding** (BPE, Sennrich et al. 2015) to learn those pieces from data, for English-German. The whole idea in one sentence: **start from single letters, and keep gluing together the two neighbouring pieces that appear side by side most often in the training text.** Every glue step creates one new piece. Do it 37,000 times and you have the paper's vocabulary. 🧩",
+                "Think of a phone keyboard that learns your habits: if you type “th” constantly, it would make sense to give “th” its own key. Then maybe “the”. BPE does exactly that, automatically, by counting. Below is the full process on a tiny example, every number computed by the Rust crate (and re-counted by Python).",
             ),
-            bullets(
-                "Start with every word split into characters, plus an end-of-word marker `</w>`.",
-                "Count every adjacent pair of symbols across the corpus (weighted by how often each word appears).",
-                "Merge the most frequent pair into one new symbol, everywhere. Record the merge.",
-                "Repeat until the vocabulary is the size you want (about 37,000 for the paper).",
-            ),
-            p(
-                "Here is the toy corpus from the BPE paper: “low” ×5, “lower” ×2, “newest” ×6, “widest” ×3. The pair `e s` appears in newest (6) and widest (3): 9 times, the most. So it merges first. Watch the word “newest” get assembled:",
-            ),
-            figure(merges_figure(N), "Each row is one learned merge (left) and what “newest” looks like afterwards (right). Highlighted rows are the merges that changed this word. Computed by `bpe::learn_merges` in the Rust crate."),
+            p(pr(f"**Step 1: the training text.** Real training uses millions of sentences. To keep it small, the BPE paper's example "
+                 f"pretends the entire training text contains just four distinct words, repeated: “low” 5 times, “lower” 2 times, "
+                 f"“newest” 6 times and “widest” 3 times ({sum(f for _, f in c['corpus'])} words in total). Order and sentences do not "
+                 f"matter for BPE, only which words occur and how often. Each word starts out split into single letters, plus a special "
+                 f"end marker [[</w>]]:")),
+            fig(corpus_figure(c), "The starting point: every letter is its own piece. The marker [[</w>]] means “the word ends here”, so the learned pieces can tell a word-ending “est” (as in newest) from an “est” in the middle of a word (as in “estimate”)."),
+            p("**Step 2: count neighbouring pairs.** Look at every two pieces that sit next to each other inside a word, and count how often that pair occurs in the whole training text. A word that appears 6 times contributes 6 to the count of each of its pairs. Round 1's top pairs:"),
             table(
-                ["Word", "Tokens after 10 merges", "Comment"],
-                [[f"`{w}`", " · ".join(f"`{t}`" for t in toks),
-                  {"low": "frequent: one token", "newest": "frequent: one token", "lowest": "never seen, built from `low` + `est</w>` 🎉", "newer": "never seen, spelled from pieces", "wider": "never seen: mostly characters"}.get(w, "")]
-                 for w, toks in c["tokenized"].items()],
-                note="The unseen word “lowest” still gets a sensible two-piece spelling. That is the whole point: no word made of known characters is ever out of vocabulary.",
+                ["Pair of neighbours", "Where it occurs", "Count"],
+                round1_rows(c),
+                note=[pr("Three pairs tie at 9. The rule in our code: on a tie, take the alphabetically first pair, so [[e]] + [[s]] wins. (Any fixed tie rule works; it only has to be the same every time.)")],
             ),
+            p(pr("**Step 3: merge the winner everywhere.** Wherever [[e]] is directly followed by [[s]], replace the two pieces with one new piece [[es]]. That is one learned rule: [[e]] + [[s]] → [[es]]. After round 1 the words look like this (only newest and widest contain e followed by s, so only they change):")),
+            table(
+                ["Word", "Before round 1", "After round 1"],
+                round1_changes(c),
+            ),
+            p("**Step 4: repeat.** Count again on the new pieces, merge the new winner, record the rule, and so on. Each round adds one piece to the vocabulary. Here are all ten rounds; the last column shows only the words that changed in that round:"),
+            table(
+                ["Round", "Top neighbour pairs (count)", "Rule learned", "Words that changed"],
+                rounds_rows(c),
+                note="Rounds 1 to 3 build the common ending “est” + end of word, which appears 9 times. Rounds 4 and 5 build “low” (7 times: low and lower). Rounds 6 to 8 finish “newest” as one piece, because it is the most frequent word. The output of training is this ordered list of 10 rules, nothing else.",
+            ),
+            fig(merges_figure(N), "The same story from one word's point of view. Read it top to bottom: each row is one rule, in the order it was learned; the chips show how “newest” is split after that rule. Teal rows changed the word; grey rows (like [[l]] + [[o]]) did not touch it because “newest” has no l followed by o."),
+            p(pr("**Using the rules on new text.** To tokenize any word, even one never seen in training, split it into letters plus [[</w>]] and apply the learned rules **in the order they were learned**. Here is “lowest”, which is not in the training text at all:")),
+            fig(merges_figure(N, "lowest"), "Rule 1 ([[e]] + [[s]]) applies, then [[es]] + [[t]], then [[est]] + [[</w>]], then [[l]] + [[o]] and [[lo]] + [[w]]. The remaining rules find nothing to merge. Result: two pieces, [[low]] [[est</w>]], both learned from other words. 🎉"),
+            table(
+                ["Word", "Pieces after applying all 10 rules", "Why"],
+                [[w, {"html": chips(toks)},
+                  pr({"low": "in training 5 times: became one piece (rule 9)", "lower": "the “er” ending appeared only twice, so no rule was learned for it (yet)",
+                      "newest": "the most frequent word: one piece (rules 6 to 8)", "widest": "[[est</w>]] is shared, and [[dest</w>]] was learned too (rule 10), but [[w]] and [[i]] stay letters",
+                      "lowest": "never seen, yet built from two learned pieces 🎉", "newer": "never seen: [[ew]] is a learned piece, the rest are letters", "wider": "never seen, and no rule fits: all letters"}[w])]
+                 for w, toks in c["tokenized"].items()],
+                note="Each chip is one piece, and each piece becomes one token for the model. Common words end up as one token, rare words as a few, and a word made of known letters can always be spelled somehow. With more rounds, “lower” would eventually earn its own piece too.",
+            ),
+            callout("📏 From toy to the paper", "Same algorithm, bigger numbers: the paper ran it on about 4.5 million sentence pairs (English and German together) until it had about 37,000 pieces. Frequent words (“the”, “Haus”) become one token; rare ones (“unbelievably”) become a few. The model only ever sees the resulting token ids."),
+            p("The same algorithm as code. Training (count pairs, merge the most frequent, record the rule, repeat):"),
             code_pair("bpe.rs", "learn_merges", "tokenize_bpe.py", "learn_merges"),
+            p("And tokenizing (split into letters, then replay the rules in the order they were learned):"),
             code_pair("bpe.rs", "apply_merges", "tokenize_bpe.py", "apply_merges",
                       note="Tokenizing a new word replays the merges in the order they were learned. Production BPE tokenizers (Hugging Face `tokenizers`, `tiktoken`, SentencePiece in BPE mode) do the same thing with faster data structures; SentencePiece's unigram mode works differently, scoring whole segmentations."),
         ),

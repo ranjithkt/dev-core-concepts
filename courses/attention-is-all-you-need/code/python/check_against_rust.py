@@ -48,6 +48,16 @@ def check_equal(name: str, ours, rust) -> None:
 merges = bpe.learn_merges(bpe.TOY_CORPUS, 10)
 check_equal("ch01 BPE merges", [f"{a} {b}" for a, b in merges], N["ch01"]["merges"])
 check_equal("ch01 BPE tokenize", {w: bpe.tokenize(w, merges) for w in N["ch01"]["tokenized"]}, N["ch01"]["tokenized"])
+# Recount every training round independently from the words Rust reports for the round before it.
+words_before = [(bpe.split_word(w), f) for w, f in bpe.TOY_CORPUS]
+for k, rnd in enumerate(N["ch01"]["rounds"], 1):
+    counts = {}
+    for symbols, freq in words_before:
+        for pair in zip(symbols, symbols[1:]):
+            counts[pair] = counts.get(pair, 0) + freq
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[: len(rnd["top"])]
+    check_equal(f"ch01 BPE round {k} pair counts", [[f"{a} {b}", n] for (a, b), n in top], rnd["top"])
+    words_before = [(s, f) for s, f in rnd["words"]]
 
 # ch02: dot, cosine, matmul
 check("ch02 dot 123.456", basics.dot, N["ch02"]["dot_123_456"])

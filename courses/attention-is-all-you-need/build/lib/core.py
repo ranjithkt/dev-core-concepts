@@ -128,16 +128,22 @@ def menu(rows, note: str | None = None, heading: str | None = None) -> dict:
         "rows": [[t(f"**{o}**"), t(i), t(w), mark(pk)] for o, i, w, pk in rows],
     }
     if note:
-        b["note"] = t(note)
+        b["note"] = _note(note)
     if heading:
         b["heading"] = heading
     return b
 
 
+def _note(note) -> list:
+    """Table note as a list: the kit then keeps its <p class="section-intro"> wrapper even when an
+    item is raw HTML (math or chips); a bare {"html": ...} note would be pasted in unstyled."""
+    return [t(x) for x in note] if isinstance(note, list) else [t(note)]
+
+
 def table(columns, rows, note: str | None = None, heading: str | None = None) -> dict:
     b = {"type": "table", "columns": columns, "rows": [[t(cell) if isinstance(cell, str) else cell for cell in r] for r in rows]}
     if note:
-        b["note"] = t(note)
+        b["note"] = _note(note)
     if heading:
         b["heading"] = heading
     return b

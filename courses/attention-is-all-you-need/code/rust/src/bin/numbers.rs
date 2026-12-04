@@ -43,7 +43,11 @@ fn ch01() -> Json {
     let progress: Vec<Json> = (0..=merges.len())
         .map(|k| strs(&bpe::tokenize("newest", &merges[..k])))
         .collect();
+    let lowest_progress: Vec<Json> = (0..=merges.len())
+        .map(|k| strs(&bpe::tokenize("lowest", &merges[..k])))
+        .collect();
     Json::obj([
+        ("lowest_progress", Json::Arr(lowest_progress)),
         (
             "corpus",
             Json::Arr(
@@ -72,6 +76,42 @@ fn ch01() -> Json {
             ),
         ),
         ("newest_progress", Json::Arr(progress)),
+        (
+            "rounds",
+            Json::Arr(
+                bpe::learn_merges_traced(&bpe::TOY_CORPUS, 10, 6)
+                    .iter()
+                    .map(|r| {
+                        Json::obj([
+                            (
+                                "top",
+                                Json::Arr(
+                                    r.top_pairs
+                                        .iter()
+                                        .map(|((a, b), n)| {
+                                            Json::Arr(vec![format!("{a} {b}").into(), (*n).into()])
+                                        })
+                                        .collect(),
+                                ),
+                            ),
+                            (
+                                "merged",
+                                Json::from(format!("{} {}", r.merged.0, r.merged.1)),
+                            ),
+                            (
+                                "words",
+                                Json::Arr(
+                                    r.words
+                                        .iter()
+                                        .map(|(s, f)| Json::Arr(vec![strs(s), (*f).into()]))
+                                        .collect(),
+                                ),
+                            ),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
     ])
 }
 

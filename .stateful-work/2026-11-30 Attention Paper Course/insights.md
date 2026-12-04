@@ -72,5 +72,12 @@
 - Kit default code look changed from charcoal to the owner's white 3D light theme; `"theme": "dark"` restores charcoal per block.
 - Kit link check runs per page, so multi-page builds that render pages in sequence must tolerate "broken local link" until all pages exist (course build.py now ignores it and checks links itself afterwards).
 
+## BPE explanation lessons (#13, 2026-12-04)
+- Owner could not follow the original BPE section: it showed results (merge list, progress figure, token table) without the process. Fix that worked: explicit steps (training text with word counts, count pairs weighted by frequency, merge the winner everywhere, repeat), each with the evidence table from traced Rust data.
+- Toy rounds (Rust learn_merges_traced, ties alphabetical): e s 9; es t 9; est </w> 9; l o 7; lo w 7; e w 6; ew est</w> 6; n ewest</w> 6; low </w> 5; d est</w> 3. Round 1 ties: e+s, s+t, t+</w> all 9 (newest 6 + widest 3).
+- Results after 10 rules: low -> low</w>; lower -> low e r </w>; newest -> newest</w>; widest -> w i dest</w>; lowest -> low est</w>; newer -> n ew e r </w>; wider -> letters.
+- Single letters in a code font: l looks like 1 at body size (Consolas). Show letter pieces as sans-serif chips (course.css .piece, ch01 [[x]] markup).
+- Kit table note given as a bare {"html"} loses its <p class="section-intro"> wrapper; pass a list (core._note).
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

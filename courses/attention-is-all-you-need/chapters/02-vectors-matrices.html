@@ -1110,6 +1110,11 @@ p math, li math, td math { font-size: 1.08em; }
 .kbd-box { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-weight: 800; }
 .big-emoji { font-size: 2.2rem; line-height: 1; }
 .two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* BPE pieces in text and tables: the figures' chip look in the sans-serif text font, because a code
+   font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
+.piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
+.piece.end { border-color: #6340a7; background: #eee6ff; }
 </style>
 </head>
 <body>

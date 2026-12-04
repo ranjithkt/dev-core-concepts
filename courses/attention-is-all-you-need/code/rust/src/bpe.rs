@@ -86,6 +86,49 @@ pub fn tokenize(word: &str, merges: &[(String, String)]) -> Vec<String> {
 /// The toy corpus from Sennrich et al. (2015), used in chapter 01.
 pub const TOY_CORPUS: [(&str, usize); 4] = [("low", 5), ("lower", 2), ("newest", 6), ("widest", 3)];
 
+/// One training round of [`learn_merges`], recorded so the course can show the work.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MergeRound {
+    /// The `top` most frequent pairs this round with their counts, highest first
+    /// (ties alphabetical, the same order [`learn_merges`] uses to pick).
+    pub top_pairs: Vec<((String, String), usize)>,
+    /// The pair merged this round (always `top_pairs[0]`).
+    pub merged: (String, String),
+    /// Every corpus word, with its frequency, after this round's merge.
+    pub words: Vec<(Vec<String>, usize)>,
+}
+
+/// [`learn_merges`] with a record of every round: the same merges, plus the evidence.
+pub fn learn_merges_traced(
+    corpus: &[(&str, usize)],
+    num_merges: usize,
+    top: usize,
+) -> Vec<MergeRound> {
+    let mut words: Vec<(Vec<String>, usize)> =
+        corpus.iter().map(|(w, f)| (split_word(w), *f)).collect();
+    let mut rounds = Vec::new();
+    for _ in 0..num_merges {
+        let mut ranked: Vec<((String, String), usize)> = pair_counts(&words).into_iter().collect();
+        if ranked.is_empty() {
+            break;
+        }
+        // Highest count first; the BTreeMap order already sorted ties alphabetically
+        // and a stable sort keeps it.
+        ranked.sort_by(|a, b| b.1.cmp(&a.1));
+        let merged = ranked[0].0.clone();
+        for (symbols, _) in &mut words {
+            *symbols = merge_pair(symbols, &merged);
+        }
+        ranked.truncate(top);
+        rounds.push(MergeRound {
+            top_pairs: ranked,
+            merged,
+            words: words.clone(),
+        });
+    }
+    rounds
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,6 +145,19 @@ mod tests {
         let merges = learn_merges(&TOY_CORPUS, 10);
         // "lowest" was never seen, but "low" and "est</w>" were.
         assert_eq!(tokenize("lowest", &merges), vec!["low", "est</w>"]);
+    }
+
+    #[test]
+    fn traced_training_picks_the_same_merges_and_shows_the_counts() {
+        let rounds = learn_merges_traced(&TOY_CORPUS, 10, 4);
+        let merged: Vec<(String, String)> = rounds.iter().map(|r| r.merged.clone()).collect();
+        assert_eq!(merged, learn_merges(&TOY_CORPUS, 10));
+        // Round 1 by hand: "e s" occurs in newest (6 times) and widest (3 times) = 9.
+        assert_eq!(
+            rounds[0].top_pairs[0],
+            (("e".to_string(), "s".to_string()), 9)
+        );
+        assert_eq!(rounds[0].words[2].0, vec!["n", "e", "w", "es", "t", "</w>"]);
     }
 
     #[test]

@@ -1,5 +1,15 @@
 PASS  ch01 BPE merges                                                                             max diff 0.00e+00
 PASS  ch01 BPE tokenize                                                                           max diff 0.00e+00
+PASS  ch01 BPE round 1 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 2 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 3 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 4 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 5 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 6 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 7 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 8 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 9 pair counts                                                                max diff 0.00e+00
+PASS  ch01 BPE round 10 pair counts                                                               max diff 0.00e+00
 PASS  ch02 dot 123.456                                                                            max diff 0.00e+00
 PASS  ch02 matmul                                                                                 max diff 0.00e+00
 PASS  ch02 cosine cat/kitten                                                                      max diff 1.11e-16
@@ -104,4 +114,4 @@ PASS  ch21 top-k 2                                                              
 PASS  ch21 top-p 0.8                                                                              max diff 2.78e-17
 PASS  ch21 KV cache GiB (MHA, 4096 tokens)                                                        max diff 0.00e+00
 
-105 of 105 checks passed; torch 2.15.0+cpu
+115 of 115 checks passed; torch 2.15.0+cpu

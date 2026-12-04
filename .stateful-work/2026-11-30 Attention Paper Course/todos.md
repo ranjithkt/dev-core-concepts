@@ -43,6 +43,15 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #13: Chapter 01 BPE section unclear to the owner (2026-12-04)
+- [x] Rust: bpe::learn_merges_traced (top pairs, merged pair, words after each round) + test; numbers.rs exports ch01 rounds + lowest_progress; cargo fmt/clippy clean, 91 tests
+- [x] Python check recounts every round's pair counts from the previous round's words: 115/115
+- [x] ch01 BPE section rewritten as Steps 1-4 (training text + counts figure, round-1 pair table with sums, before/after merge table, 10-round table, newest + lowest progress figures with how-to-read captions, results table with a Why column, toy-to-paper callout, code lead-ins)
+- [x] Screenshot check found a code-font l looking like digit 1: pieces now render as sans-serif .piece chips ([[x]] markup via pr()); merge-rule labels in figures use sans too
+- [x] core.table/menu notes always passed as a list so raw-HTML notes (math, chips) keep the kit's section-intro style (fixed ch03's math note too)
+- [x] 27 pages rebuilt, 0 problems
+- [ ] Commit + push with .stateful-work; reopen ch01; explain BPE in chat
+
 ## Follow-up #12: harvest course controls into the work-summary kit (agent-artifacts templates/work-summary-kit)
 - [x] render.py (stdlib only; latex2mathml optional): code (lang highlight rust/python/csharp/js/ts/json/bash/powershell, label, theme light default | dark), codepair, math (latex | mathml, tag, note) + inline {{math:...}}, quote, figure (svg | src | chart | heatmap; items row), chart (line | bar; log ticks 1-2-5 when < 3 decades), heatmap, links; house-check warnings (navy, literal asterisks, flag emoji, broken local links)
 - [x] controls.css: light white 3D code cards + dark variant, code-pair, eq, quote-block, figure, link cards (no navy)

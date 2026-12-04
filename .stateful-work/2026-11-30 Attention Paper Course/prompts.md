@@ -47,3 +47,11 @@ Oh also, if there are any comparative concepts for the concepts given in the pap
 
 ## [#12] 2026-11-30 time unknown
 Ok nice. So any new controls you have created manually for this course, see which ones would be good to put back into the work template in the user profile and add them as controls which can be rendered using the json itself. Go.
+
+## [#13] 2026-12-04 time unknown
+Ok now I started reading. I did not understand what is happening in the below section in Chapter 01. The text, the diagram, the low and newest and widest words and tokenizing, nothing makes sense correctly. Can you provide clear explanation?
+
+🧪 Byte-pair encoding
+
+How a subword vocabulary is learned
+continue
