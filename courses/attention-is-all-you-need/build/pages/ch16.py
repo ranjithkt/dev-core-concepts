@@ -1,5 +1,7 @@
 """Chapter 16: greedy search, beam search, length penalty, checkpoint averaging (section 6.1)."""
 
+import math
+
 from lib import course
 from lib.core import bullets, callout, code_pair, code_py, eq, figure, menu, p, quiz, quote, section, table
 from lib.svg import Svg, line_chart
@@ -53,21 +55,72 @@ def tree_svg(N) -> str:
     return s.render()
 
 
+def beam_trace(c, k: int):
+    """Beam search over the toy tree, step by step, mirroring decoding::beam_search (finished hypotheses
+    take beam slots; ties broken by token ids). Returns table rows and the best finished sentence."""
+    tree, vocab = {r["path"]: r for r in c["tree"]}, c["vocab"]
+
+    def children(prefix):
+        return [(path.split()[-1], r["p"]) for path, r in tree.items() if path.split()[:-1] == prefix]
+
+    live, finished, rows, step = [([], 0.0)], [], [], 0
+    while live:
+        step += 1
+        cands = [(h + [w], lp + math.log(pw)) for h, lp in live for w, pw in children(h)]
+        cands.sort(key=lambda cnd: (-cnd[1], [vocab.index(w) for w in cnd[0]]))
+        kept = cands[:k]
+        live = [cnd for cnd in kept if cnd[0][-1] != "<eos>"]
+        finished += [cnd for cnd in kept if cnd[0][-1] == "<eos>"]
+        fmt = lambda cnd: f"`{' '.join(cnd[0])}` {math.exp(cnd[1]):.3f}"
+        rows.append([str(step), ", ".join(fmt(cnd) for cnd in cands), ", ".join(fmt(cnd) for cnd in kept),
+                     ", ".join(fmt(cnd) for cnd in finished) or "(none yet)"])
+    best = max(finished, key=lambda cnd: cnd[1])
+    return rows, " ".join(best[0]), math.exp(best[1])
+
+
+def lp(length: int, alpha: float) -> float:
+    return ((5 + length) / 6) ** alpha
+
+
+def flip_rows(c):
+    table = {int(r[0]): r[1:] for r in c["length_penalty"]}
+    rows = []
+    for alpha, short, long_ in c["flip"]:
+        ls, ll = lp(2, alpha), lp(6, alpha)
+        assert abs(-2.0 / ls - short) < 1e-12 and abs(-2.6 / ll - long_) < 1e-12
+        if alpha in (0.0, 0.6, 1.0):
+            col = {0.0: 0, 0.6: 1, 1.0: 2}[alpha]
+            assert abs(table[2][col] - ls) < 1e-12 and abs(table[6][col] - ll) < 1e-12
+        rows.append([f"{alpha:g}", f"{ls:.3f}", f"−2.0 ÷ {ls:.3f} = {short:.3f}", f"{ll:.3f}", f"−2.6 ÷ {ll:.3f} = {long_:.3f}",
+                     "**short**" if short > long_ else "**long**"])
+    return rows
+
+
 def build(N) -> dict:
     c = N["ch16"]
     lp = c["length_penalty"]
     flip = c["flip"]
+    traces = {k: beam_trace(c, k) for k in (1, 2, 4)}
+    for k, key in ((1, "greedy"), (2, "beam2"), (4, "beam4")):
+        assert traces[k][1] == c[key]["words"] and abs(traces[k][2] - c[key]["prob"]) < 1e-12
+    digits = 20 * math.log10(37_000)
     sections = [
         section(
             "problem", "🔦 From probabilities to a sentence", "The decoder gives a distribution; we need words",
             p(
                 r"At every step the decoder hands us a probability for each of 37,000 tokens (Chapter 04). We want the output sentence with the highest total probability $\prod_t P(y_t \mid y_{<t}, x)$ (Chapter 01). Trying every sentence is hopeless: 37,000 choices per position, so $37000^{20}$ sentences of length 20. We need a search strategy. 🔍",
+                f"How hopeless? 37,000^20 is a number with {math.floor(digits) + 1} digits (about 10^{math.floor(digits)}). There are roughly 10^80 atoms in the observable universe. Even checking a billion sentences per second would not get through a noticeable fraction before the Sun burns out.",
             ),
-            figure(tree_svg(N), "A hand-made language model over a 6-word vocabulary (`decoding::toy_lm`). Each box: the word, its probability given the prefix (p), and the probability of the whole path so far (Π). Yellow boxes end the sentence."),
+            figure(tree_svg(N), "A hand-made language model over a 6-word vocabulary (`decoding::toy_lm`). How to read it: each path from the left is a possible sentence; each box shows the word, its probability given the words before it (p), and the probability of the whole path so far (Π, the running product). Yellow boxes end the sentence. The same model generated Chapter 01's chain-rule example."),
         ),
         section(
             "greedy", "🏃 Greedy search", "Always take the best next token",
-            p(f"Greedy search takes the single most likely token at each step. Here: “the” (0.5) beats “a” (0.4); then “cat” (0.4); then “<eos>” (0.6). Result: **{c['greedy']['words']}** with probability {c['greedy']['prob']:.3f}."),
+            p("Greedy search takes the single most likely token at each step and never looks back. Step by step on the tree (each candidate shows its whole-path probability):"),
+            table(
+                ["Step", "Candidates (extensions of what we kept)", "Kept", "Finished"],
+                traces[1][0],
+                note=f"How to read it: at each step only one sentence survives. Result: **{c['greedy']['words']}** with probability {c['greedy']['prob']:.3f}, re-derived here and checked against the crate.",
+            ),
             p(f"But look at the tree: “a” was slightly less likely at step 1, yet “a cat” is very likely (0.9), and **{c['beam2']['words']}** has probability {c['beam2']['prob']:.3f}, much better. Greedy made a locally best choice that was globally worse. Every engineer has done this with a deadline. ⏰"),
         ),
         section(
@@ -78,7 +131,13 @@ def build(N) -> dict:
                 "Keep the k best extensions overall. Those ending in `<eos>` are finished and set aside.",
                 "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence. (If nothing has finished by the limit, our functions return nothing; real systems usually fall back to the best unfinished hypothesis.)",
             ),
-            p(f"With k = 2, step 2 keeps “a cat” (0.36) and “the cat” (0.20), and the search finds **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}). Greedy is just beam search with k = 1. The paper used k = 4."),
+            p("The same tree with k = 2, every step:"),
+            table(
+                ["Step", "Candidates (all extensions of the beam)", "Kept (the 2 best)", "Finished so far"],
+                traces[2][0],
+                note=f"How to read it: at step 2, “a cat” (0.36) overtakes “the cat”, the very path greedy threw away at step 1. A finished sentence takes up a beam slot, which is why step 4 has only one hypothesis left to extend. The best finished sentence is **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}); with k = 4 the search also finds {c['beam4']['words']}. Checked against the crate.",
+            ),
+            p("Greedy is just beam search with k = 1. The paper used k = 4: four times the work of greedy per step, in exchange for not being fooled by one tempting early word."),
             code_pair("decoding.rs", "beam_search", "decoding.py", "beam_search",
                       note="Log-probabilities are added instead of multiplying probabilities: same ranking, no underflow after 50 tokens of 0.1 × 0.1 × ..."),
         ),
@@ -91,7 +150,12 @@ def build(N) -> dict:
                 ["Length |Y|", "lp, α = 0", "lp, α = 0.6", "lp, α = 1"],
                 [[str(int(r[0])), f"{r[1]:.3f}", f"{r[2]:.3f}", f"{r[3]:.3f}"] for r in lp],
             ),
-            p("A ranking flip: a 2-token hypothesis with log-probability −2.0 versus a 6-token one with −2.6."),
+            p("Why the 5? It flattens the penalty for very short outputs, so the first few tokens are not over-rewarded (the constant comes from GNMT). Worked: a 2-token hypothesis with log-probability −2.0 versus a 6-token one with −2.6, for four values of α:"),
+            table(
+                ["α", "lp(2)", "Short: score", "lp(6)", "Long: score", "Winner (higher score)"],
+                flip_rows(c),
+                note="How to read it: both log-probabilities are negative, so dividing by a bigger lp brings a score closer to 0, which is better. The long hypothesis has the bigger lp, so it gains more as α grows; somewhere between 0.3 and 0.6 it overtakes the short one. Checked against the crate.",
+            ),
             figure(line_chart([
                 {"label": "short (2 tokens, log P = −2.0)", "points": [(r[0], r[1]) for r in flip], "color": "coral", "markers": True},
                 {"label": "long (6 tokens, log P = −2.6)", "points": [(r[0], r[2]) for r in flip], "color": "teal", "markers": True},
@@ -111,6 +175,7 @@ def build(N) -> dict:
                 ],
             ),
             quote("§6.1 Machine Translation", "For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set."),
+            p("Reading the table for a typical 30-token English sentence: beam search keeps 4 hypotheses, may write up to 80 tokens, and ranks finished translations with α = 0.6. For the base model, the weights it searches with are the average of the snapshots saved over the last 50 minutes (5 snapshots, 10 minutes apart) of a 12-hour run."),
             callout("🧮 Checkpoint averaging", "Training saves the weights regularly (every 10 minutes for the base model). Instead of using only the last snapshot, the paper averages the last 5 (base) or 20 (big) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it."),
         ),
         section(
