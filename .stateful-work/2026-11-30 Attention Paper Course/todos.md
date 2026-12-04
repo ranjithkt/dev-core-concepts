@@ -50,7 +50,7 @@
 - [x] Screenshot check found a code-font l looking like digit 1: pieces now render as sans-serif .piece chips ([[x]] markup via pr()); merge-rule labels in figures use sans too
 - [x] core.table/menu notes always passed as a list so raw-HTML notes (math, chips) keep the kit's section-intro style (fixed ch03's math note too)
 - [x] 27 pages rebuilt, 0 problems
-- [ ] Commit + push with .stateful-work; reopen ch01; explain BPE in chat
+- [x] Commit + push with .stateful-work (28e505a); ch01 reopened; BPE explained in chat
 
 ## Follow-up #12: harvest course controls into the work-summary kit (agent-artifacts templates/work-summary-kit)
 - [x] render.py (stdlib only; latex2mathml optional): code (lang highlight rust/python/csharp/js/ts/json/bash/powershell, label, theme light default | dark), codepair, math (latex | mathml, tag, note) + inline {{math:...}}, quote, figure (svg | src | chart | heatmap; items row), chart (line | bar; log ticks 1-2-5 when < 3 decades), heatmap, links; house-check warnings (navy, literal asterisks, flag emoji, broken local links)
