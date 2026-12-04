@@ -84,6 +84,7 @@
 - Worked tables computed in page code from crate data with asserts against crate results (ch02 dots/matmul/QK^T vs ch07 raw_scores; ch03 step 1 vs line_table, XOR forward vs init_preds, chain rule vs xor_grad_w1). New Rust exports only when a process is not reproducible (ch03 lr_compare, line_xs/ys/lr).
 - Check log is NOT written by running the script: regenerate with `cd code/python && ../../.venv/Scripts/python check_against_rust.py > ../../raw/check_against_rust.txt` (README), then rebuild index (it shows the count). Now 119 of 119.
 - f-string traps: LaTeX in a plain f-string (\a in \approx = bell; braces {-17} evaluate as Python). Use doubled braces/backslashes; build.py now flags control characters. Format numbers with g() that never prints -0 and brackets negatives in products ((-0.9)², 0.9×(-0.9)).
+- latex2mathml does not support `\[4pt]` row spacing (rendered a literal “[4pt]” in ch10's cases equation); use a plain `\`. Grep pages for `pt]` when adding cases/aligned math.
 - Multi-series log charts: give y_range with headroom and put the legend where the data is not (line_chart legend="bottom-left").
 
 ## Sanity estimate (to verify by code later)
