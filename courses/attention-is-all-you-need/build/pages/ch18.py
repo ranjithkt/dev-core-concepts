@@ -37,6 +37,10 @@ def build(N) -> dict:
     more, diff = FIG3.index("more"), FIG3.index("difficult")
     its = FIG4.index("its")
     law, app = FIG4.index("Law"), FIG4.index("application")
+    # Weight is not influence: one query's output is the weighted sum of the values (Chapter 07).
+    weights, values = (0.9, 0.1), ((0.01, 0.0), (5.0, 5.0))
+    contrib = [tuple(w * v for v in val) for w, val in zip(weights, values)]
+    vec = lambda t: "(" + ", ".join(f"{x + 0.0:.4g}" for x in t) + ")"
     sections = [
         section(
             "fig3", "🔬 Figure 3: a long-distance dependency", "Encoder self-attention, layer 5 of 6",
@@ -45,7 +49,8 @@ def build(N) -> dict:
                         ["#b83d50", "#006f69", "#6340a7", "#a34f12"], "From “making”: one colour per head (schematic redraw of the paper's Figure 3)"),
                    "Schematic redraw of Figure 3: many heads, from the word “making”, attend to “more … difficult” several words away, completing the phrase “making … more difficult”. Arc thickness is illustrative, not the paper's exact weights."),
             quote("Figure 3 caption", "An example of the attention mechanism following long-distance dependencies in the encoder self-attention in layer 5 of 6. Many of the attention heads attend to a distant dependency of the verb ‘making’, completing the phrase ‘making...more difficult’."),
-            p("This is Table 1's “maximum path length O(1)” in action: “making” and “difficult” are 7 tokens apart, and one attention hop connects them. An RNN would have needed 7 hand-offs."),
+            p(f"This is Table 1's “maximum path length O(1)” in action: “making” and “difficult” are {diff - mk} tokens apart, and one attention hop connects them. An RNN would have needed {diff - mk} hand-offs."),
+            p("**Reading the paper's own plots.** The appendix draws the sentence twice, one copy above the other. Each line runs from a word in the top copy (the query, the word doing the looking) to a word in the bottom copy (the key it looks at); each head has its own colour, and a stronger line means a bigger attention weight. Our redraws keep only the lines from one word, as arcs over a single copy, so they stay readable."),
         ),
         section(
             "fig4", "🎯 Figure 4: who is “its”?", "Two heads doing anaphora resolution",
@@ -53,11 +58,31 @@ def build(N) -> dict:
                         ["#b83d50", "#006f69"], "From “its”: heads 5 and 6 of layer 5 (schematic)"),
                    "“its application” refers to the Law's application. In the paper's plot, head 5's attention from “its” lands almost entirely on “Law”, and head 6 splits between “Law” and “application”. Very sharp, concentrated attention."),
             quote("Figure 4 caption", "Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top: Full attentions for head 5. Bottom: Isolated attentions from just the word ‘its’ for attention heads 5 and 6. Note that the attentions are very sharp for this word."),
+            table(
+                ["English", "What “its” refers to", "German", "Why it matters"],
+                [
+                    ["the Law … its application", "das Gesetz (neuter)", "seine Anwendung", "neuter possessor → “sein-”"],
+                    ["the rule … its application", "die Regel (feminine)", "ihre Anwendung", "feminine possessor → “ihr-”"],
+                    ["the treaty … its application", "der Vertrag (masculine)", "seine Anwendung", "masculine possessor → “sein-”"],
+                ],
+                note="How to read it: the English word “its” is identical in every row, but the German word depends on what “its” points back to. A translator that does not resolve the pronoun has to guess. (The ending “-e” in both comes from Anwendung, which is feminine.)",
+            ),
             p("**Anaphora resolution**: working out what a pronoun refers to. Nobody programmed this. A plausible reason it emerged: resolving “its” helps the translation (in German the possessive's stem follows the possessor, “sein-” for das Gesetz, while its ending follows the noun it modifies). The figure shows the pattern, though, not proof of why it was learned or whether the model needs it. Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp. 🎯"),
         ),
         section(
             "fig5", "🌳 Figure 5: heads with different jobs", "Structure without supervision",
             quote("Figure 5 caption", "Many of the attention heads exhibit behaviour that seems related to the structure of the sentence. We give two such examples above, from two different heads from the encoder self-attention at layer 5 of 6. The heads clearly learned to perform different tasks."),
+            table(
+                ["Kind of head", "Where it puts its weight", "Example"],
+                [
+                    ["Positional", "the previous or the next token", "each word looks one step left"],
+                    ["Syntactic", "a grammatical partner", "a verb looks at its direct object; a noun at its determiner"],
+                    ["Coreference", "an earlier mention of the same thing", "“its” looks at “Law” (Figure 4)"],
+                    ["Broad", "spread thinly over the whole sentence", "a kind of sentence-wide average"],
+                    ["Delimiter", "punctuation or `<EOS>`", "often a “nothing useful here” resting place"],
+                ],
+                note="Kinds of heads that follow-up studies reported in trained Transformers (Clark et al. 2019 on BERT, among others). How to read it: these are descriptions of observed weight patterns, not jobs anyone assigned.",
+            ),
             p("This is the payoff of Chapter 09: eight heads per layer, each free to specialise. Follow-up studies (for example Clark et al. 2019 on BERT) found heads that track direct objects, determiners of nouns, the next or previous token, and so on. The `<pad>` tokens visible at the end of the paper's plots are the padding of Chapter 10."),
         ),
         section(
@@ -68,6 +93,7 @@ def build(N) -> dict:
                 "Modern **mechanistic interpretability** (circuits, induction heads, sparse features) traces information through whole networks rather than reading single heat maps. Your favourite LLM labs publish a lot of it.",
                 "The paper is careful too: “apparently involved”, “seems related”. Good scientific hedging. 🎩",
             ),
+            p(f"**A big weight is not the same as a big influence.** A query's output is the weighted sum of the values (Chapter 07). Suppose it gives weight {weights[0]} to a key whose value is {vec(values[0])} and {weights[1]} to one whose value is {vec(values[1])}. The contributions are {vec(contrib[0])} and {vec(contrib[1])}: the key with the small weight dominates the output, because its value is large. A heat map of the weights alone would point at the wrong word. (Illustrative numbers.)"),
             quote("§4", "Not only do individual attention heads clearly learn to perform different tasks, many appear to exhibit behavior related to the syntactic and semantic structure of the sentences."),
         ),
         section(
