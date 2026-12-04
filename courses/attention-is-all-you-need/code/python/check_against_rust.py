@@ -71,6 +71,15 @@ for p in N["ch02"]["pairs"]:
 w, b = learning.line_fit(2000)
 check("ch03 line fit w after 2000 steps", w, 2.0, 1e-6)
 c3 = N["ch03"]
+for row in c3["lr_compare"]:
+    # The same fit in float64 with this learning rate; the loss is measured before each step, as in Rust.
+    xs, ys = T(c3["line_xs"]), T(c3["line_ys"])
+    lw, lb, got = 0.0, 0.0, []
+    for _ in range(len(row["losses"])):
+        err = lw * xs + lb - ys
+        got.append((err ** 2).mean().item())
+        lw, lb = lw - row["lr"] * (2 * err * xs).mean().item(), lb - row["lr"] * (2 * err).mean().item()
+    check(f"ch03 line fit losses with learning rate {row['lr']}", got, [l for _, l in row["losses"]], 1e-9)
 net = learning.TinyMlp(c3["xor_init_w1"], c3["xor_init_b1"], c3["xor_init_w2"], c3["xor_init_b2"])
 x, y = T(c3["xor_x"]), T(c3["xor_y"])
 loss, net = learning.xor_gradients(net, x, y)

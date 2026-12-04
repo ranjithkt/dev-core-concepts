@@ -170,12 +170,13 @@ fn ch02() -> Res<Json> {
 fn ch03() -> Res<Json> {
     let xs = [0.0, 1.0, 2.0, 3.0];
     let ys: Vec<f64> = xs.iter().map(|x| 2.0 * x + 1.0).collect();
+    let lr = 0.05;
     let (mut w, mut b) = (0.0, 0.0);
     let marks = [0usize, 1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
     let mut table = Vec::new();
     let mut curve = Vec::new();
     for step in 0..=2000usize {
-        let (nw, nb, loss) = mlp::line_fit_step(w, b, &xs, &ys, 0.05)?;
+        let (nw, nb, loss) = mlp::line_fit_step(w, b, &xs, &ys, lr)?;
         if marks.contains(&step) {
             table.push(Json::obj([
                 ("step", step.into()),
@@ -189,6 +190,22 @@ fn ch03() -> Res<Json> {
         }
         w = nw;
         b = nb;
+    }
+    // The same fit with four step sizes: too small crawls, too big overshoots and diverges.
+    let mut lr_compare = Vec::new();
+    for rate in [0.01, 0.05, 0.2, 0.25] {
+        let (mut w, mut b) = (0.0, 0.0);
+        let mut points = Vec::new();
+        for step in 0..=30usize {
+            let (nw, nb, loss) = mlp::line_fit_step(w, b, &xs, &ys, rate)?;
+            points.push(Json::Arr(vec![step.into(), loss.into()]));
+            w = nw;
+            b = nb;
+        }
+        lr_compare.push(Json::obj([
+            ("lr", rate.into()),
+            ("losses", Json::Arr(points)),
+        ]));
     }
     let (x, y) = mlp::xor_data();
     let mut net = mlp::TinyMlp::random(2, 4, 11);
@@ -214,8 +231,12 @@ fn ch03() -> Res<Json> {
     let (_, preds) = net.forward(&x)?;
     let (_, preds0) = init.forward(&x)?;
     Ok(Json::obj([
+        ("line_xs", v(&xs)),
+        ("line_ys", v(&ys)),
+        ("line_lr", lr.into()),
         ("line_table", Json::Arr(table)),
         ("line_curve", Json::Arr(curve)),
+        ("lr_compare", Json::Arr(lr_compare)),
         ("xor_x", m(&x)),
         ("xor_y", v(&y)),
         ("xor_init_w1", m(&init.w1)),

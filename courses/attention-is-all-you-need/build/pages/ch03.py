@@ -1,5 +1,7 @@
 """Chapter 03: neurons, layers, activations, loss, gradient descent, backpropagation."""
 
+import math
+
 from lib import course
 from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, line_chart
@@ -42,19 +44,113 @@ def chain() -> str:
     return s.render()
 
 
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"  # never print -0
+
+
+def gp(v: float) -> str:
+    return f"({g(v)})" if v < 0 else g(v)
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def sigmoid(z: float) -> float:
+    return 1 / (1 + math.exp(-z))
+
+
+def line_step1(c):
+    """Step 0 -> 1 of the line fit, point by point, re-derived and checked against the crate's table."""
+    xs, ys, lr = c["line_xs"], c["line_ys"], c["line_lr"]
+    w, b = c["line_table"][0]["w"], c["line_table"][0]["b"]
+    n, rows, loss, dw, db = len(xs), [], 0.0, 0.0, 0.0
+    for x, y in zip(xs, ys):
+        pred = w * x + b
+        err = pred - y
+        rows.append([g(x), g(y), g(pred), g(err), g(err * err), f"2×{gp(err)}×{g(x)} = {g(2 * err * x)}", f"2×{gp(err)} = {g(2 * err)}"])
+        loss += err * err / n
+        dw += 2 * err * x / n
+        db += 2 * err / n
+    rows.append(["**mean**", "", "", "", f"**{g(loss)}** = loss", f"**{g(dw)}** = ∂L/∂w", f"**{g(db)}** = ∂L/∂b"])
+    nw, nb = w - lr * dw, b - lr * db
+    assert close(loss, c["line_table"][0]["loss"]) and close(nw, c["line_table"][1]["w"]) and close(nb, c["line_table"][1]["b"])
+    return rows, dict(w=w, b=b, lr=lr, dw=dw, db=db, nw=nw, nb=nb, loss1=c["line_table"][1]["loss"])
+
+
+def xor_forward(c, e: int):
+    """Forward pass of the untrained XOR network for example e, unit by unit."""
+    x, w1, b1, w2, b2 = c["xor_x"][e], c["xor_init_w1"], c["xor_init_b1"], c["xor_init_w2"], c["xor_init_b2"]
+    hs = [math.tanh(sum(x[i] * w1[i][j] for i in range(len(x))) + b1[j]) for j in range(len(b1))]
+    z2 = sum(h * w2[j][0] for j, h in enumerate(hs)) + b2
+    p = sigmoid(z2)
+    assert close(p, c["xor_init_preds"][e])
+    return hs, z2, p
+
+
+def forward_rows(c, e: int):
+    x, w1, b1, w2 = c["xor_x"][e], c["xor_init_w1"], c["xor_init_b1"], c["xor_init_w2"]
+    hs, z2, p = xor_forward(c, e)
+    rows = []
+    for j, h in enumerate(hs):
+        z = sum(x[i] * w1[i][j] for i in range(len(x))) + b1[j]
+        terms = " + ".join(f"{g(x[i])}×{gp(w1[i][j])}" for i in range(len(x))) + f" + {g(b1[j])}"
+        rows.append([f"h{j + 1}", f"{terms} = {g(z)}", g(h), g(w2[j][0]), g(h * w2[j][0])])
+    return rows, z2, p
+
+
+def chain_rows(c, i: int = 1, j: int = 2):
+    """dL/dW1[i][j] as the chain rule multiplied out for each training example, then summed;
+    checked against the crate's backprop gradient."""
+    xs, ys, w2 = c["xor_x"], c["xor_y"], c["xor_init_w2"]
+    n, rows, total = len(ys), [], 0.0
+    for e, (x, y) in enumerate(zip(xs, ys)):
+        hs, _, p = xor_forward(c, e)
+        d_out = (p - y) / n
+        slope = 1 - hs[j] ** 2
+        contrib = d_out * w2[j][0] * slope * x[i]
+        total += contrib
+        rows.append([f"({g(x[0])}, {g(x[1])})", g(y), g(p), g(d_out), g(w2[j][0]), g(slope), g(x[i]), f"**{g(contrib)}**"])
+    assert close(total, c["xor_grad_w1"][i][j], 1e-15)
+    return rows, total
+
+
 def build(N) -> dict:
     c = N["ch03"]
     line_pts = [(a, b) for a, b in c["line_curve"]]
     xor_pts = [(a, b) for a, b in c["xor_curve"]]
     rows = [[str(r["step"]), f"{r['w']:.4f}", f"{r['b']:.4f}", f"{r['loss']:.6f}"] for r in c["line_table"]]
-    g = c["xor_grad_w1"]
+    gw = c["xor_grad_w1"]
+    s1_rows, s1 = line_step1(c)
+    lr_series = [{"label": f"η = {r['lr']:g}", "points": [(a, b) for a, b in r["losses"]], "color": col}
+                 for r, col in zip(c["lr_compare"], ["teal", "coral", "purple", "orange"])]
+    lr_end = {r["lr"]: r["losses"][-1][1] for r in c["lr_compare"]}
+    lr_steps = len(c["lr_compare"][0]["losses"]) - 1
+    f_rows, f_z2, f_p = forward_rows(c, 1)
+    ch_rows, ch_total = chain_rows(c)
+    shapes = [len(c['xor_init_w1']) * len(c['xor_init_w1'][0]), len(c['xor_init_b1']), len(c['xor_init_w2']), 1]
+    n_params = sum(shapes)
+    # The prose below says the biases start at zero and that (0, 1) starts right but (1, 0) starts wrong.
+    assert all(b == 0 for b in c['xor_init_b1']) and c['xor_init_b2'] == 0
+    assert c['xor_init_preds'][1] > 0.5 > c['xor_init_preds'][2]
     sections = [
         section(
             "what", "🤖 What a neural network is", "A function with millions of knobs",
             p(
                 "A neural network is a function whose behaviour is set by a big pile of numbers called **parameters** (or weights). Training is a robot turning those knobs, a tiny bit at a time, until the function's outputs stop being embarrassing on the training examples. That is genuinely all of it; the rest is details about which function and how to turn knobs efficiently. 🎛️",
-                "The paper's base model has about 65 million knobs. We will count them ourselves in Chapter 13. Here we start with one.",
+                "Think of adjusting a shower with two taps you have never seen before. You try a setting, feel how wrong the temperature is, notice which way each tap makes it better, and turn each one a little in that direction. Repeat until it feels right. Training does exactly that, with millions of taps and a thermometer called the **loss**.",
             ),
+            table(
+                ["Move", "What happens", "In this chapter's line example"],
+                [
+                    ["1. Forward", "Run the function on some training examples with the current knob settings.", "predict y = w·x + b for four points"],
+                    ["2. Loss", "Measure how wrong the outputs are with one number.", "the mean of the squared errors"],
+                    ["3. Backward", "Work out, for every knob, which way to turn it and how strongly it matters (the slope).", "two slopes: one for w, one for b"],
+                    ["4. Update", "Turn every knob a small step in its downhill direction.", "w and b each move a little"],
+                ],
+                note="One pass through the four moves is one training **step**. The rest of this chapter works through each move with real numbers.",
+            ),
+            p("The paper's base model has about 65 million knobs and turned all of them 100,000 times (§5.2): the same four moves, just with more taps. We will count the knobs ourselves in Chapter 13. Here we start with one neuron."),
         ),
         section(
             "neuron", "⚪ Neurons and layers", "Weighted sum, bias, activation",
@@ -64,6 +160,13 @@ def build(N) -> dict:
             ),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)",
                r"$\max(0, \cdot)$ is **ReLU**, the “rectified linear unit”: negative numbers become 0, positive ones pass through. Chapter 11 is all about this equation."),
+            p(f"**A whole tiny network, worked by hand.** Later in this chapter we train a network on XOR: 2 inputs, a hidden layer of 4 neurons using **tanh** (which squashes any number into −1 to 1), and one output neuron using the **sigmoid** σ(z) = 1 / (1 + e^(−z)) (which squashes into 0 to 1, so the output reads as a probability). Here is its untrained, randomly initialised version on the input (0, 1). First the four hidden neurons:"),
+            table(
+                ["Hidden neuron", "Weighted sum: x₁×w + x₂×w + bias", "tanh of it", "Weight to the output", "Contribution"],
+                f_rows,
+                note=f"How to read a row: one neuron. Its weights are a column of $W_1$ (from the crate's random start). The input is (0, 1), so only the second weight matters, and with zero biases each sum is just that weight. Then the output neuron adds up the contributions plus its bias: z = {g(f_z2)}, and σ({g(f_z2)}) = **{g(f_p)}**.",
+            ),
+            p(f"So before any training the network says “{f_p:.0%} sure the answer is 1” for (0, 1). The right answer is 1, which is a lucky start; for (1, 0) it says {c['xor_init_preds'][2]:.0%}, which is wrong. Doing this for all four inputs at once is one matrix multiply: the 4 × 2 input matrix times the 2 × 4 weight matrix gives all 16 weighted sums in one go."),
             callout("🤔 Why the activation function?", r"Without it, two layers collapse into one: $(xW_1)W_2 = x(W_1W_2)$, and a product of matrices is just another matrix. Stacking linear layers buys nothing. The non-linearity (ReLU, tanh, ...) between them is what lets deep networks bend their way around complicated patterns, like XOR below."),
         ),
         section(
@@ -73,38 +176,61 @@ def build(N) -> dict:
             ),
             eq(r"w \leftarrow w - \eta \, \frac{\partial L}{\partial w}", None,
                r"$\frac{\partial L}{\partial w}$ reads “how much the loss changes when $w$ wiggles”. Positive slope: decrease $w$. Negative slope: increase it. That is gradient descent."),
-            p(r"The smallest possible example: fit a line $y = wx + b$ to four points that really lie on $y = 2x + 1$, using mean squared error as the loss, starting from $w = b = 0$ with $\eta = 0.05$."),
+            p(f"The smallest possible example: fit a line $y = wx + b$ to the four points x = {', '.join(g(v) for v in c['line_xs'])} with targets {', '.join(g(v) for v in c['line_ys'])} (they really lie on $y = 2x + 1$). The loss is the **mean squared error**: for each point take the error (prediction minus target), square it so that misses in either direction count and big misses count a lot, then average. Start from $w = b = 0$ with $\\eta = {g(s1['lr'])}$."),
+            p("**Step 1, point by point.** With w = 0 and b = 0 every prediction is 0, so every error is minus the target. The slope columns say how the loss for that point changes when w or b wiggles: the squared error changes at 2 × error per unit of error, and the error changes at x per unit of w and at 1 per unit of b. Multiply those two (the chain rule, coming in the next section):"),
+            table(
+                ["x", "Target y", "Prediction w·x + b", "Error", "Error²", "Slope for w: 2·error·x", "Slope for b: 2·error"],
+                s1_rows,
+                note=(f"How to read it: each row is one training point; the last row averages them. Both slopes are negative: increasing w or b would reduce the loss. "
+                      f"The update: w = {g(s1['w'])} − {g(s1['lr'])} × ({g(s1['dw'])}) = **{g(s1['nw'])}**, and b = {g(s1['b'])} − {g(s1['lr'])} × ({g(s1['db'])}) = **{g(s1['nb'])}**. "
+                      f"Run the four points again with the new w and b and the loss is already {g(s1['loss1'])} instead of {g(c['line_table'][0]['loss'])}."),
+            ),
+            p("Repeat the same step over and over. The crate's numbers, step by step:"),
             figure(line_chart([{"label": "loss (mean squared error)", "points": line_pts, "color": "coral"}], "Loss while fitting a line",
                               x_label="gradient-descent step", y_label="loss", y_log=True, legend="top-right"),
-                   "The loss drops fast, then keeps creeping toward zero (log scale on the vertical axis). Computed by `mlp::line_fit_step`."),
+                   "The loss drops fast, then keeps creeping toward zero. How to read it: the vertical axis is logarithmic, so each grid line is 10 times smaller than the one above; a straight downhill line means the loss shrinks by the same factor every step. Computed by `mlp::line_fit_step`."),
             table(["Step", "w", "b", "loss"], rows, note="After 2,000 steps $w$ and $b$ have landed on the true 2 and 1. Nobody told the code the answer; it walked downhill to it."),
+            p(f"**How big a step?** The learning rate is a knob for the human, not the model. The same fit with four learning rates, {lr_steps} steps each:"),
+            figure(line_chart(lr_series, "The same fit, four learning rates", x_label="step", y_label="loss", y_log=True, y_range=(1e-7, 1e4), legend="bottom-left"),
+                   f"η = 0.01 crawls (loss {g(lr_end[0.01])} after {lr_steps} steps). η = 0.05 is steady ({g(lr_end[0.05])}). η = 0.2 overshoots the bottom of the valley along its steepest direction on every step, so the parameters zig-zag from side to side, yet each landing is lower than the last and it ends lowest ({g(lr_end[0.2])}). η = 0.25 overshoots so far that every step lands higher than the last: the loss climbs to {lr_end[0.25]:,.0f}. Training has diverged."),
+            p("Real models live on that knife edge with millions of knobs at once. Chapter 15 shows the paper's answer: start with a tiny learning rate, warm it up, then slowly decay it."),
             code_pair("mlp.rs", "line_fit_step", "learning.py", "line_fit",
-                      note="Left: the slopes written by hand. Right: PyTorch's **autograd** records every operation on `w` and `b`, and `loss.backward()` computes the slopes for us. That is the superpower that made deep learning practical."),
+                      note="Left: the slopes written by hand, exactly the columns of the table above. Right: PyTorch's **autograd** records every operation on `w` and `b`, and `loss.backward()` computes the slopes for us. That is the superpower that made deep learning practical."),
         ),
         section(
             "backprop", "⛓️ Backpropagation", "The chain rule, applied to a whole network",
             p(
-                "A deep network is a chain of functions. To get the gradient for a weight deep inside, apply the calculus **chain rule**: multiply the local slopes along the path from the loss back to that weight. **Backpropagation** does this for every weight in one backward sweep, reusing shared pieces. It costs about twice the forward pass, which is why the training-cost rule of thumb in Chapter 20 is “6 FLOPs per parameter per token”: 2 forward, 4 backward.",
+                "A deep network is a chain of functions. To get the gradient for a weight deep inside, apply the calculus **chain rule**: multiply the local slopes along the path from the loss back to that weight. You already did it once: in the line fit, the slope for w was (slope of error² with respect to the error, 2·error) × (slope of the error with respect to w, x). **Backpropagation** does this for every weight in one backward sweep, reusing shared pieces. It costs about twice the forward pass, which is why the training-cost rule of thumb in Chapter 20 is “6 FLOPs per parameter per token”: 2 forward, 4 backward.",
             ),
-            figure(chain(), "Our tiny network for XOR: 2 inputs, 4 hidden tanh units, 1 sigmoid output, binary cross-entropy loss."),
+            figure(chain(), "Our tiny network for XOR: 2 inputs, 4 hidden tanh units, 1 sigmoid output, binary cross-entropy loss. How to read it: black arrows compute values left to right; dashed coral arrows carry slopes back right to left."),
             p(
-                "XOR (output 1 when exactly one input is 1) is the classic problem a single linear layer cannot solve, because no straight line separates the 1s from the 0s. A hidden layer with a non-linearity can. Below, the Rust crate computes every gradient by hand; PyTorch computes them with autograd; the cross-check script confirms they agree to about $10^{-17}$.",
+                "XOR (output 1 when exactly one input is 1) is the classic problem a single linear layer cannot solve, because no straight line separates the 1s from the 0s. A hidden layer with a non-linearity can. The loss here is **binary cross-entropy**: −ln(p) when the target is 1 and −ln(1 − p) when it is 0, so a confident wrong answer costs a lot (Chapter 04 explains it properly).",
             ),
+            p(f"**One gradient, multiplied out by hand.** Take the weight from input x₂ to hidden neuron h3 (the crate calls it W1[1][2]). For each training example, the chain rule multiplies four local slopes along the path loss → output → h3 → that weight:"),
+            table(
+                ["Example (x₁, x₂)", "Target", "Prediction p", "Loss slope at the output: (p − y) ÷ 4", "× weight h3 → output", "× tanh slope at h3: 1 − h3²", "× input x₂", "Contribution"],
+                ch_rows,
+                note=(f"How to read a row: the first factor is how the loss reacts to the output (sigmoid and cross-entropy together have the famously simple slope p − y, and ÷ 4 because the loss averages 4 examples). "
+                      f"Each next factor is one link of the chain. Examples where x₂ = 0 contribute nothing: an input that was 0 cannot have caused any error through this weight. "
+                      f"Adding the contributions gives **{ch_total:.10f}**, the crate's backprop gradient below, and the finite-difference check agrees."),
+            ),
+            p(f"Backpropagation computes all {n_params} such gradients ({' + '.join(str(k) for k in shapes)} parameters: $W_1$, $b_1$, $W_2$, $b_2$) in one sweep, sharing the common factors instead of recomputing them. Below, the Rust crate does it by hand; PyTorch does it with autograd; the cross-check script confirms they agree to about $10^{{-17}}$."),
             table(
                 ["Check", "Value"],
                 [
                     ["Initial loss (random weights)", f"{c['xor_init_loss']:.4f} (≈ ln 2 = 0.693: a coin flip)"],
-                    ["Backprop: $\\partial L / \\partial W_1[1][2]$", f"{g[1][2]:.10f}"],
+                    ["Backprop: $\\partial L / \\partial W_1[1][2]$", f"{gw[1][2]:.10f}"],
                     ["Finite difference: nudge that weight by ±10⁻⁶", f"{c['xor_numeric_w1_1_2']:.10f}"],
                     ["Loss after 3,000 steps (η = 0.5)", f"{c['xor_final_loss']:.4f}"],
                     ["Predictions for (0,0), (0,1), (1,0), (1,1)", " · ".join(f"{v:.3f}" for v in c["xor_final_preds"]) + "  (targets 0, 1, 1, 0) 🎉"],
                 ],
-                note="The finite-difference check is how you test a hand-written gradient: wiggle the weight, watch the loss, compare slopes. The Rust test suite does exactly this.",
+                note="The finite-difference check is how you test a hand-written gradient: wiggle the weight up and down by a tiny amount, watch the loss, and divide the change by the wiggle. The Rust test suite does exactly this.",
             ),
             code_pair("mlp.rs", "backprop", "learning.py", "autograd"),
             figure(line_chart([{"label": "XOR training loss", "points": xor_pts, "color": "purple"}], "XOR training loss",
                               x_label="step", y_label="binary cross-entropy", y_log=True),
                    "Learning XOR: slow start, a sudden “aha” as the hidden units find useful features, then polishing."),
+            p("**At the paper's scale** nothing new happens, only more of it: 65 million gradients per step instead of 17, computed by the same backward sweep through attention, feed-forward layers and normalisation, then the same update rule (with Adam's refinements, Chapter 15)."),
         ),
         section(
             "words", "🗣️ The vocabulary of training", "Words the paper uses without defining",
@@ -119,6 +245,7 @@ def build(N) -> dict:
                     ["overfitting", "Memorising training data instead of learning patterns that generalise.", "fought with dropout and label smoothing (§5.4)"],
                     ["regularization", "Anything that discourages overfitting.", "§5.4, Chapter 15"],
                 ],
+                note="An analogy for the three data sets: the training set is the textbook exercises, the dev set is the practice exams you use to decide how to study, and the test set is the final exam, taken once. Peeking at the final to choose your study plan would make the grade meaningless; that is why papers report test scores only for the settings chosen on dev.",
             ),
         ),
         section(
