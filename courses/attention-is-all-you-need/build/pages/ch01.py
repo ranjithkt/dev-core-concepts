@@ -1,5 +1,6 @@
 """Chapter 01: the job (sequence transduction), tokens, BPE, autoregressive generation."""
 
+import math
 import re
 from html import escape
 
@@ -16,14 +17,28 @@ def chip_row(s: Svg, x: float, y: float, tokens, fill, stroke, size=13, gap=6, m
     return x
 
 
+THREE_WAYS = [
+    ("🔡 characters", list("The cats are unbelievably fluffy"), "coral_soft", "coral", "tiny vocabulary (~100), very long sequences"),
+    ("📖 words", ["The", "cats", "are", "unbelievably", "fluffy"], "orange_soft", "orange", "short sequences, but a huge vocabulary and no plan for unseen words"),
+    ("🧩 subwords", ["The", "▁cat", "s", "▁are", "▁un", "believ", "ably", "▁fluff", "y"], "teal_soft", "teal", "the compromise: ~37,000 pieces, any word made of known characters can be spelled"),
+]
+
+
+def tradeoff_rows(N):
+    """Vocabulary size against sequence length for the example sentence: table rows of 512 numbers
+    per vocabulary entry, and n x n attention pairs per sentence."""
+    d_model, sizes = 512, [("Characters", 100, "about 100"), ("Words", 500_000, "say 500,000 (every form of every word)"), ("Subwords, as in the paper", 37_000, "about 37,000")]
+    assert 37_000 * d_model == N["ch13"]["base"]["embeddings"]
+    rows = []
+    for (name, v, label), (_, toks, *_r) in zip(sizes, THREE_WAYS):
+        n = len(toks)
+        rows.append([name, label, f"{v * d_model:,}", str(n), f"{n * n:,}"])
+    return rows
+
+
 def three_ways() -> str:
     s = Svg(1000, 300, "One sentence tokenized as characters, as words, and as subwords")
-    rows = [
-        ("🔡 characters", list("The cats are unbelievably fluffy"), "coral_soft", "coral", "tiny vocabulary (~100), very long sequences"),
-        ("📖 words", ["The", "cats", "are", "unbelievably", "fluffy"], "orange_soft", "orange", "short sequences, but a huge vocabulary and no plan for unseen words"),
-        ("🧩 subwords", ["The", "▁cat", "s", "▁are", "▁un", "believ", "ably", "▁fluff", "y"], "teal_soft", "teal", "the compromise: ~37,000 pieces, any word made of known characters can be spelled"),
-    ]
-    for i, (label, toks, f, st, note) in enumerate(rows):
+    for i, (label, toks, f, st, note) in enumerate(THREE_WAYS):
         y = 26 + i * 92
         s.text(20, y + 15, label, 15, st, anchor="start", weight=800)
         toks = [t if t != " " else "␣" for t in toks]
@@ -136,6 +151,55 @@ def merges_figure(N, word: str = "newest") -> str:
     return s.render()
 
 
+def toy_vocab(c):
+    """The toy tokenizer's vocabulary: the letters seen in training plus </w>, then one new piece per rule."""
+    letters = sorted({ch for w, _ in c["corpus"] for ch in w}) + ["</w>"]
+    learned = [m.replace(" ", "") for m in c["merges"]]
+    return letters, learned
+
+
+def vocab_figure(c) -> str:
+    letters, learned = toy_vocab(c)
+    s = Svg(1000, 200, "The toy vocabulary: every piece gets an id, letters first, then the pieces learned by the rules in order")
+    rows = [("the letters seen in training, plus </w>", letters, 0, "teal_soft", "teal"),
+            ("the 10 pieces learned by the rules, in order", learned, len(letters), "yellow_soft", "yellow")]
+    for r, (label, toks, start, fill, stroke) in enumerate(rows):
+        y = 34 + r * 88
+        s.text(20, y - 13, label, 13, "muted", anchor="start", weight=800)
+        x = 20
+        for k, tok in enumerate(toks):
+            w = max(30, len(tok) * 8 + 14)
+            s.box(x, y, w, 30, tok, "purple_soft" if tok == "</w>" else fill, "purple" if tok == "</w>" else stroke, 13, weight=700, r=7)
+            s.text(x + w / 2, y + 46, f"id {start + k}", 11, "muted", weight=700)
+            x += w + 8
+    return s.render()
+
+
+def ids_rows(c):
+    letters, learned = toy_vocab(c)
+    ids = {tok: i for i, tok in enumerate(letters + learned)}
+    return [[w, {"html": chips(c["tokenized"][w])}, ", ".join(str(ids[t]) for t in c["tokenized"][w])] for w in ("lowest", "newer")]
+
+
+def chain_rows(N, sentence: str = "the cat sat <eos>"):
+    """The chain rule, step by step, on Chapter 16's toy model: each step's next-token distribution,
+    the chosen token's probability and the running product, checked against the crate's totals."""
+    tree = N["ch16"]["tree"]
+    words, rows, prod, logsum = sentence.split(), [], 1.0, 0.0
+    for t, w in enumerate(words):
+        prefix = " ".join(words[:t])
+        options = [(r["path"].split()[-1], r["p"]) for r in tree if r["depth"] == t + 1 and r["path"].startswith(prefix)]
+        assert abs(sum(p for _, p in options) - 1) < 1e-12, (prefix, options)
+        p_w = dict(options)[w]
+        prod *= p_w
+        logsum += math.log(p_w)
+        node = next(r for r in tree if r["path"] == " ".join(words[: t + 1]))
+        assert abs(node["cumulative"] - prod) < 1e-12, (node, prod)
+        dist = ", ".join(f"`{o}` {p:g}" for o, p in sorted(options, key=lambda op: -op[1]))
+        rows.append([str(t + 1), f"`{prefix}`" if prefix else "(nothing yet)", dist, f"`{w}`", f"{p_w:g}", f"{prod:.3g}"])
+    return rows, prod, logsum
+
+
 def generation_loop() -> str:
     s = Svg(1000, 300, "Autoregressive generation: each step sees the source plus everything generated so far")
     steps = [(["<s>"], "Die"), (["<s>", "Die"], "Katze"), (["<s>", "Die", "Katze"], "saß"), (["<s>", "Die", "Katze", "saß"], "<eos>")]
@@ -160,10 +224,21 @@ def build(N) -> dict:
             "job", "🧳 The job", "Sequence in, sequence out",
             p(
                 "Before any attention, a question: what is the machine for? The paper calls it **sequence transduction**: turn one sequence of symbols into another. English sentence in, German sentence out. The output can be longer or shorter than the input, and word order can change (“the black cat” is “le chat noir” in French: the adjective jumps behind the noun). 🐈‍⬛",
-                "In code terms, the model is a function `fn translate(source: &[Token]) -> Vec<Token>`, except nobody writes its body by hand. It is learned from millions of example pairs. The paper's second task, **constituency parsing** (§6.3), uses the very same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols.",
+                "In code terms, the model is a function `fn translate(source: &[Token]) -> Vec<Token>`, except nobody writes its body by hand. It is learned from millions of example pairs. The paper's second task, **constituency parsing** (§6.3), uses the very same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols. For “The cat sat” the target looks roughly like `(S (NP DT NN) (VP VBD))`: a sentence made of a noun phrase (determiner + noun) and a verb phrase (a past-tense verb).",
             ),
+            p("**How the machine is split.** Think of a human interpreter. First they listen to the whole English sentence and form an understanding of it, word by word but with the whole sentence in mind: that is the **encoder**. Then they speak German one word at a time, at every word glancing back at their understanding of the source and at what they have already said: that is the **decoder**. Chapters 07 to 13 build both halves; this chapter is about the symbols that go in and come out."),
             quote("§3 Model Architecture", r"Here, the encoder maps an input sequence of symbol representations (x1, ..., xn) to a sequence of continuous representations z = (z1, ..., zn). Given z, the decoder then generates an output sequence (y1, ..., ym) of symbols one element at a time."),
-            p(r"Notation you will see everywhere: the source has $n$ tokens $x_1, \dots, x_n$, the output has $m$ tokens $y_1, \dots, y_m$. The $z_i$ are vectors (Chapter 02), one per source token: the encoder's understanding of each word in context."),
+            p(r"That sentence, decoded on the example this course follows from chapter to chapter (the source has $n$ tokens $x_1, \dots, x_n$, the output has $m$ tokens $y_1, \dots, y_m$):"),
+            table(
+                ["Symbol", "What it is", "In the example"],
+                [
+                    [r"$x_1, \dots, x_n$", "the source tokens, all known up front", "`The` `cat` `sat`, so $n = 3$"],
+                    [r"$z_1, \dots, z_n$", "the encoder's output: one vector (a list of numbers, Chapter 02) per source token, each describing that word **in the context of the whole sentence**", "3 vectors of 512 numbers each in the paper's base model: a 3 × 512 matrix"],
+                    [r"$y_1, \dots, y_m$", "the output tokens, produced one at a time", "`Die` `Katze` `saß` `<eos>`, so $m = 4$ (the last token means “done”)"],
+                ],
+                note=r"Nothing forces $m = n$. “Thank you very much” (4 words) becomes “Vielen Dank” (2 words). The decoder simply keeps going until it produces `<eos>`.",
+            ),
+            p("**Where the function body comes from.** From examples: about 4.5 million pairs of (English sentence, German translation). Training nudges the model's numbers until, for each pair, the model gives the real translation a high probability. Chapter 03 shows how that nudging works and Chapter 04 how “high probability” is measured. Nobody ever tells the model a grammar rule."),
         ),
         section(
             "tokens", "🔤 Tokens", "The model never sees letters or words, it sees tokens",
@@ -171,8 +246,19 @@ def build(N) -> dict:
                 "Computers need a finite menu of symbols. Three obvious choices, each with a problem:",
             ),
             figure(three_ways(), "Characters make sequences very long. Words make the vocabulary enormous and break on any word never seen in training. **Subwords** split rare words into frequent pieces (the ▁ marks “starts a new word”; this split is illustrative, not from a real tokenizer)."),
+            p("**Two costs pull in opposite directions.** Every entry in the vocabulary needs its own row in the model's embedding table (Chapter 05): 512 learned numbers per entry in the paper's base model. And every token in a sentence is one more position that attention compares with every other position (Chapter 14), so that work grows with the square of the sentence length. The same example sentence under each choice:"),
+            table(
+                ["Choice", "Vocabulary entries", "Embedding table (entries × 512)", "Tokens in the example", "Attention pairs (tokens × tokens)"],
+                tradeoff_rows(N),
+                note=(f"How to read it: left columns are the cost of the vocabulary, right columns the cost of each sentence. "
+                      f"Our count of the whole base model is about {N['ch13']['base']['total'] / 1e6:.0f} million numbers (Chapter 13): "
+                      f"a word vocabulary would need {500_000 * 512 / N['ch13']['base']['total']:.1f} times that for its table alone, "
+                      f"while characters make the example {len(THREE_WAYS[0][1]) / len(THREE_WAYS[2][1]):.1f} times longer than subwords and its attention "
+                      f"{len(THREE_WAYS[0][1]) ** 2 / len(THREE_WAYS[2][1]) ** 2:.0f} times more work. Subwords sit in the sweet spot."),
+            ),
             p(
                 "Subword tokenizers keep common words whole (“The”, “are”) and spell rare words from pieces (“un”, “believ”, “ably”). The vocabulary stays a manageable size, any word made of characters the tokenizer knows can still be written (byte-level BPE, below, extends that to any text at all), and pieces like “un” or “ably” carry meaning the model can reuse. 🧩",
+                "**From text to what the model reads.** Tokenizing is the first step of a short pipeline: text → pieces (the tokenizer) → ids (a plain dictionary lookup, like a `Dictionary<string, int>`) → vectors (the embedding table, Chapter 05). The network itself only ever sees ids, and from Chapter 05 on, the vectors they stand for. The next section builds a tiny tokenizer from scratch and ends with real ids.",
                 "If you have ever wondered why an LLM struggles to count the r's in “strawberry”: it may see something like “str” + “aw” + “berry”, not ten letters. Tokens are also what API bills and context windows are measured in. Now you know what you are paying for. 💸",
             ),
         ),
@@ -217,6 +303,13 @@ def build(N) -> dict:
                  for w, toks in c["tokenized"].items()],
                 note="Each chip is one piece, and each piece becomes one token for the model. Common words end up as one token, rare words as a few, and a word made of known letters can always be spelled somehow. With more rounds, “lower” would eventually earn its own piece too.",
             ),
+            p("**Step 5: from pieces to ids.** The model does not read the pieces either; it reads numbers. The final vocabulary is every starting letter plus every learned piece, each given an id, the same way GPT-2's tokenizer lists its 256 starting bytes first and then its learned merges in order:"),
+            fig(vocab_figure(c), f"The whole toy vocabulary: {sum(len(x) for x in toy_vocab(c))} pieces with ids {0} to {sum(len(x) for x in toy_vocab(c)) - 1}. Teal: the letters that occur in the training text, plus [[</w>]]. Yellow: one new piece per rule, in the order learned. The ids are just positions in this list, like an enum."),
+            table(
+                ["Word", "Pieces", "What the model receives"],
+                ids_rows(c),
+                note="Tokenizing is now complete: text in, a list of ids out. Chapter 05 turns each id into a vector of numbers, and everything after that is arithmetic.",
+            ),
             callout("📏 From toy to the paper", "Same algorithm, bigger numbers: the paper ran it on about 4.5 million sentence pairs (English and German together) until it had about 37,000 pieces. Frequent words (“the”, “Haus”) become one token; rare ones (“unbelievably”) become a few. The model only ever sees the resulting token ids."),
             p("The same algorithm as code. Training (count pairs, merge the most frequent, record the rule, repeat):"),
             code_pair("bpe.rs", "learn_merges", "tokenize_bpe.py", "learn_merges"),
@@ -226,6 +319,7 @@ def build(N) -> dict:
         ),
         section(
             "paper-data", "📦 What the paper fed it", "Datasets and vocabularies (§5.1)",
+            p("**WMT** is the yearly Workshop (now Conference) on Machine Translation. Its shared task hands every research group the same training data and the same held-out test sentences, so that scores from different papers can be compared: a standardized exam. One training example is simply a sentence and its human translation, such as “The cat sat on the mat.” and “Die Katze saß auf der Matte.”. The paper reports its final scores on the 2014 test set (newstest2014) and tunes its design choices on the 2013 one (newstest2013, Table 3)."),
             table(
                 ["Task", "Training data", "Tokenizer", "Vocabulary"],
                 [
@@ -236,7 +330,11 @@ def build(N) -> dict:
             ),
             quote("§5.1 Training Data and Batching", "Sentences were encoded using byte-pair encoding [3], which has a shared source-target vocabulary of about 37000 tokens."),
             callout("🐞 Spot the bug (preview)", "Reference [3] in the paper is Britz et al., “Massive exploration of neural machine translation architectures”. Byte-pair encoding for translation is reference [31], Sennrich et al. A tiny citation slip; Chapter 18 collects three of these."),
-            p("Why a **shared** vocabulary? English and German share many subword pieces (names, numbers, “Computer”, “Hotel”). One table for both languages also lets the model use a single embedding matrix for input and output, a trick called weight tying (Chapter 05)."),
+            p("Why a **shared** vocabulary? The BPE rules were learned on English and German text together, so pieces the two languages have in common (names, numbers, “Computer”, “Hotel”) exist once instead of twice. One table for both languages also lets the model use a single embedding matrix for the encoder input, the decoder input and the output layer, a trick called weight tying (Chapter 05)."),
+            p(f"**What that buys, in numbers** (our parameter count, Chapter 13): the shared table holds {N['ch13']['base']['embeddings']:,} numbers, "
+              f"{N['ch13']['base']['embeddings'] / N['ch13']['base']['total']:.0%} of the whole base model. "
+              f"With three separate tables the model would have {N['ch13']['untied_base_total']:,} numbers instead of {N['ch13']['base']['total']:,}: "
+              f"{(N['ch13']['untied_base_total'] - N['ch13']['base']['total']) / 1e6:.1f} million more, two extra tables of the same size."),
         ),
         section(
             "autoregressive", "🔁 One token at a time", "Autoregressive generation",
@@ -246,6 +344,22 @@ def build(N) -> dict:
             ),
             eq(r"P(y_1, \dots, y_m \mid x) = \prod_{t=1}^{m} P(y_t \mid y_1, \dots, y_{t-1}, x)", None,
                r"Read it as: the probability of the whole translation is the product of the probabilities of each token, given the source $x$ and all tokens before it. The $\prod$ is just multiplication in a loop, like `.product()`."),
+            p("**The chain, worked by hand.** A real model has about 37,000 possible next tokens, so here is a toy model with six (`<eos>`, `the`, `a`, `cat`, `dog`, `sat`), the same one Chapter 16 uses for beam search. At each step it gives every possible next token a probability; we pick one, multiply its probability into the running total, append it, and ask again:"),
+            table(
+                ["Step", "Tokens so far", "The model's next-token probabilities", "Chosen", "P(chosen)", "Running product"],
+                chain_rows(N)[0],
+                note=(r"How to read a row: the model looks at the tokens so far and answers with a full distribution that sums to 1 (tokens with probability 0 are left out). "
+                      r"The last column is the formula's $\prod$ after that step, so P(“the cat sat `<eos>`”) = "
+                      + " × ".join(r[4] for r in chain_rows(N)[0]) + f" = {chain_rows(N)[1]:g}. "
+                      r"Here there is no source sentence, so $x$ drops out; a translation model computes the same chain with the English sentence as extra input."),
+            ),
+            p(
+                "**Why the formula is exact.** It is the chain rule of probability, P(A and B) = P(A) × P(B given A), applied once per token. No approximation is involved. The only modelling choice is that one network computes every factor.",
+                f"**Why real systems add logs instead.** Every factor is below 1, so long products shrink fast. A 2,000-token reply in which every token had probability 0.5 has total probability $0.5^{{2000}} \\approx 10^{{{2000 * math.log10(0.5):.0f}}}$: "
+                f"too small even for a 64-bit float, which rounds it to exactly {0.5 ** 2000:g}. So in practice we add log-probabilities instead of multiplying: here {' + '.join('ln ' + r[4] for r in chain_rows(N)[0])} = {chain_rows(N)[2]:.3f}, "
+                f"the same as ln {chain_rows(N)[1]:g}. Chapter 04 meets this sum as cross-entropy, and Chapter 16 uses it to compare candidate translations.",
+                "**Writing versus training.** When writing, the steps must run one after another: step 3 needs the token chosen at step 2. When training, the correct German sentence is already known, so the model can compute every factor of the product at once, in parallel, as long as each position is stopped from peeking at the tokens after it. That no-peeking rule is the mask of Chapter 10, and the parallel training it allows is a big part of why the Transformer trained so fast.",
+            ),
             p(
                 "This is also exactly how your chatbot writes replies: one token at a time, each conditioned on everything so far. Three special tokens show up in practice: `<s>` (start), `<eos>` (end of sentence, “I'm done”), and `<pad>` (filler to make a batch of sentences the same length; you can see `<pad>` in the paper's attention plots in Figures 3 to 5).",
             ),

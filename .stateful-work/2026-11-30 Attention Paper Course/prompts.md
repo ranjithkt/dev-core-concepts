@@ -55,3 +55,6 @@ Ok now I started reading. I did not understand what is happening in the below se
 
 How a subword vocabulary is learned
 continue
+
+## [#14] 2026-12-04 time unknown
+Can you go through the remaining chapters and sections and see if any of the sections do not have this level of details, expand the explanation in same way. Go.

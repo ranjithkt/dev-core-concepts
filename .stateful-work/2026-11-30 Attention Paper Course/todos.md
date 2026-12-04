@@ -43,6 +43,32 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #14: expand every thin mechanism section to the BPE level (2026-12-04)
+Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny numbers with every intermediate value shown (tables); how-to-read line for every figure/table; why the result comes out so; toy -> paper scale; code pair kept. Numbers: crate data; intermediate arithmetic computed in build code from crate data with asserts that it reproduces the crate result; new Rust exports + Python checks only when the process is not reproducible from existing data. Skip: quiz, menu, map, where-next, tips. Inventory script: scratchpad scripts/inventory.py (BPE prose 6,922 chars; most sections 300-1,500). Push after each chapter (owner reads in order).
+- [x] ch01 rest: job (symbol table on the running example, interpreter analogy, m != n, where the body comes from), tokens (trade-off table: vocab rows x 512 vs n^2 pairs, pipeline text->pieces->ids->vectors), bpe step 5 (toy vocabulary figure with ids, lowest/newer -> ids), paper-data (WMT, newstest2013/2014, shared-table share 30% and untied +37.9M), autoregressive (chain-rule table on ch16 toy LM asserted vs crate cumulative, exactness, logs + underflow 10^-602, writing vs training). build.py now scans control characters
+- [ ] ch02: vectors, dot, matrices, matmul, projection, transpose
+- [ ] ch03: what, neuron, loss, backprop, words
+- [ ] ch04: scores, stable, temperature, cross-entropy, perplexity, paper
+- [ ] ch05: why, onehot, geometry, paper, tying, scale
+- [ ] ch06: rnn, problems, lstm, seq2seq, cnn
+- [ ] ch07: lookup, roles, scores, weights, output, self-cross
+- [ ] ch08: equation, running, footnote4, saturation, additive, matrix
+- [ ] ch09: why, equations, cost, example, table3a
+- [ ] ch10: three, teacher, causal, padding
+- [ ] ch11: ffn, residual, layernorm, addnorm, dropout
+- [ ] ch12: problem, formula, relative, learned
+- [ ] ch13: figure1, forward, params
+- [ ] ch14: desiderata, table1, numbers, conv
+- [ ] ch15: data, hardware, adam, schedule, regularization
+- [ ] ch16: problem, greedy, beam, penalty, paper
+- [ ] ch17: bleu, table2, table3, table4
+- [ ] ch18: fig3, fig4, fig5, caveats, bugs
+- [ ] ch19: decoder-only, block, norms, activations, rope, sizes
+- [ ] ch20: growth, six-nd, laws, moe, parallel, post-training
+- [ ] ch21: phases, kv, kv-memory, long, sampling, speculative, quant, prompt-cache
+- [ ] ch22: capstone read-through (check each part points back to the expanded chapters)
+- [ ] Final: full build 0 problems, cargo test + Python check, screenshots of every expanded chapter, push, summary
+
 ## Follow-up #13: Chapter 01 BPE section unclear to the owner (2026-12-04)
 - [x] Rust: bpe::learn_merges_traced (top pairs, merged pair, words after each round) + test; numbers.rs exports ch01 rounds + lowest_progress; cargo fmt/clippy clean, 91 tests
 - [x] Python check recounts every round's pair counts from the previous round's words: 115/115
