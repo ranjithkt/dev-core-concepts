@@ -1,5 +1,7 @@
 """Chapter 09: multi-head attention."""
 
+import math
+
 from lib import course, paper
 from lib.core import bullets, callout, code_pair, code_py, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, bar_chart, heatmap, line_chart
@@ -53,6 +55,41 @@ def reshape() -> str:
     return s.render()
 
 
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def vec(v, f=g) -> str:
+    return "(" + ", ".join(f(x) for x in v) + ")"
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def cols(w, start: int, width: int):
+    return [row[start:start + width] for row in w]
+
+
+def mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(len(b))) for j in range(len(b[0]))] for i in range(len(a))]
+
+
+def softmax(v):
+    ex = [math.exp(z - max(v)) for z in v]
+    return [e / sum(ex) for e in ex]
+
+
+def head(N, idx: int, width: int = 2):
+    """One head of the two-head example: its column block of W_Q, W_K, W_V, then equation 1."""
+    c, x = N["ch09"], N["ch07"]["x"]
+    q, k, v = (mm(x, cols(c[w], idx * width, width)) for w in ("w_q", "w_k", "w_v"))
+    scores = [[sum(a * b for a, b in zip(qi, kj)) / math.sqrt(width) for kj in k] for qi in q]
+    weights = [softmax(r) for r in scores]
+    out = mm(weights, v)
+    return q, k, v, scores, weights, out
+
+
 def build(N) -> dict:
     c = N["ch09"]
     tok = ["the", "cat", "sat"]
@@ -60,6 +97,17 @@ def build(N) -> dict:
     base = paper.TABLE3[0]
     heads_pts = sorted([(r[1]["h"], r[3]) for r in rows_a] + [(8, base[3])])
     ppl_pts = sorted([(r[1]["h"], r[2]) for r in rows_a] + [(8, base[2])])
+    h1, h2 = head(N, 0), head(N, 1)
+    for (want, got) in ((c["head1_weights"], h1[4]), (c["head2_weights"], h2[4]), (N["ch08"]["weights"], h1[4])):
+        assert all(close(a, b) for ra, rb in zip(want, got) for a, b in zip(ra, rb))
+    concat = [a + b for a, b in zip(h1[5], h2[5])]
+    assert all(close(a, b) for ra, rb in zip(concat, c["output"]) for a, b in zip(ra, rb))
+    d, h, n = 512, 8, 25
+    per_head = 3 * d * (d // h)
+    w_o = d * d
+    assert h * per_head + w_o == c["eight_heads_64_block"] == c["one_head_512_block"]
+    single = sorted(rows_a, key=lambda r: r[1]["h"])[0]
+    blend = [0.5 * a + 0.5 * b for a, b in zip((1, 0), (0, 1))]
     sections = [
         section(
             "why", "🐙 Why more than one head", "One softmax can only look one way at a time",
@@ -67,6 +115,7 @@ def build(N) -> dict:
                 "A single attention computes one set of weights per token, one weighted average. But a word has many relationships at once: “it” needs its antecedent (“the animal”), its verb (“was tired”), maybe a nearby adjective. Averaging all of that into one distribution blurs it. The paper's phrase: “With a single attention head, averaging inhibits this.” 🌀",
                 "The fix: run several attentions in parallel, each with its own learned projections, so each can specialise (syntax, coreference, nearby words, ...). Then glue their outputs together. Like a code review with several reviewers who each check something different: security, style, performance. 🕵️🕵️‍♀️🕵️‍♂️",
             ),
+            p(f"**Why averaging blurs, in numbers.** Suppose “it” needs two things: the noun's value (1, 0) and the verb's value (0, 1). One head that splits its attention 50/50 returns their average, {vec(blend)}: half a noun and half a verb, and nothing downstream can tell which half came from where. Two heads, one locked on each, return (1, 0) and (0, 1), and gluing them side by side gives (1, 0, 0, 1): both facts intact, in separate slots. (Illustrative numbers; real heads learn their focus.)"),
             quote("§3.2.2 Multi-Head Attention", "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. With a single attention head, averaging inhibits this."),
         ),
         section(
@@ -83,36 +132,71 @@ def build(N) -> dict:
                     ["$W^O$", "$512 \\times 512$", "mixes the heads' findings back into one 512-vector per token"],
                 ],
             ),
-            figure(figure2_right(), "Figure 2 (right) redrawn. The three inputs are projected h times; each head runs equation 1; the h outputs are concatenated and projected by W^O."),
+            figure(figure2_right(), "Figure 2 (right) redrawn. How to read it: bottom to top. The three inputs are projected h times (the stacked boxes); each head runs equation 1; the h outputs are concatenated and projected by W^O."),
+            p(f"**The shapes for one real sentence**, {n} tokens through one multi-head self-attention layer of the base model:"),
+            table(
+                ["Step", "Shape", "Notes"],
+                [
+                    ["Input X", f"{n} × {d}", "one row per token"],
+                    ["Head i's Q, K, V = X W_i", f"{n} × {d // h} each", f"{h} heads, each with its own three {d} × {d // h} matrices"],
+                    ["Head i's scores Q Kᵀ / √64", f"{n} × {n}", "Chapter 08's equation 1, inside each head"],
+                    ["Head i's output", f"{n} × {d // h}", "weights × V"],
+                    ["Concat of all heads", f"{n} × {h * (d // h)}", f"{h} blocks of {d // h} columns, side by side"],
+                    ["× W^O", f"{n} × {d}", "back to the model width, ready for the next sub-layer"],
+                ],
+                note="How to read it: the input and output have the same shape, so the layer can be stacked. In between, the work splits into 8 independent problems and joins again.",
+            ),
             quote("§3.2.2", "In this work we employ h = 8 parallel attention layers, or heads. For each of these we use dk = dv = dmodel/h = 64. Due to the reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality."),
         ),
         section(
             "cost", "💰 Same price, more views", "Why 8 heads of 64 cost the same as 1 head of 512",
             p(
-                r"Each head works in a 64-wide subspace instead of 512. Projection weights: one head of width 512 needs $W^Q$, $W^K$, $W^V$ of $512 \times 512$; eight heads of width 64 need eight $512 \times 64$ matrices each, which is again $512 \times 512$ in total. Plus $W^O$. Identical parameter count; the attention arithmetic is also about the same ($8 \times n^2 \times 64 = n^2 \times 512$).",
+                r"Each head works in a 64-wide subspace instead of 512. Projection weights: one head of width 512 needs $W^Q$, $W^K$, $W^V$ of $512 \times 512$; eight heads of width 64 need eight $512 \times 64$ matrices each, which is again $512 \times 512$ in total. Plus $W^O$. The arithmetic, both ways:",
+            ),
+            table(
+                ["", "8 heads of 64", "1 head of 512"],
+                [
+                    ["Q, K, V projections", f"8 × 3 × {d} × {d // h} = {h * per_head:,}", f"3 × {d} × {d} = {3 * d * d:,}"],
+                    ["W^O", f"{d} × {d} = {w_o:,}", f"{d} × {d} = {w_o:,}"],
+                    ["Total parameters", f"**{h * per_head + w_o:,}**", f"**{3 * d * d + w_o:,}**"],
+                    [f"Score arithmetic for n = {n}", f"8 × {n}² × {d // h} = {h * n * n * (d // h):,}", f"{n}² × {d} = {n * n * d:,}"],
+                ],
+                note="How to read it: splitting the width among heads moves the same numbers around; it does not add any. The one thing that grows with more heads is the number of n × n weight grids (8 instead of 1), which is cheap at the paper's sentence lengths.",
             ),
             table(
                 ["Heads h", "d_k = d_v", "Parameters of one attention block"],
                 [[str(r["h"]), str(r["d_k"]), f"{r['attention_block']:,}"] for r in c["table3_rows_a"]],
-                note="Computed by `params::count`: always 4 × 512 × 512 = 1,048,576. Table 3 rows (A) vary h “keeping the amount of computation constant”, exactly as here.",
+                note=f"Computed by `params::count`: always 4 × 512 × 512 = {4 * d * d:,}. Table 3 rows (A) vary h “keeping the amount of computation constant”, exactly as here.",
             ),
         ),
         section(
             "example", "🔢 Two heads on “the cat sat”", "Different projections, different attention patterns",
-            p("Our running example with $h = 2$: head 1 uses the Chapter 07 projections; head 2 uses different hand-picked ones. $d_{\\text{model}} = 4$, each head is 2 wide, and $W^O$ is the identity so you can see the concatenated heads directly:"),
+            p("Our running example with $h = 2$: head 1 uses the Chapter 07 projections; head 2 uses different hand-picked ones. $d_{\\text{model}} = 4$, each head is 2 wide, and $W^O$ is the identity so you can see the concatenated heads directly. In code the two heads live in one 4 × 4 matrix per role: columns 1-2 belong to head 1, columns 3-4 to head 2."),
+            p("**Head 1** is exactly Chapter 08's computation, same weights to the last digit. **Head 2**, worked out: its queries, keys and values are the last two columns of $XW^Q$, $XW^K$, $XW^V$:"),
+            table(
+                ["Token", "Head 2 query", "Head 2 key", "Head 2 value", "Head 2 scores ÷ √2 (against the, cat, sat)", "Head 2 weights"],
+                [[t, vec(q), vec(k), vec(v), vec(sc, lambda x: f"{x:.3f}"), vec(w, lambda x: f"{x:.3f}")] for t, q, k, v, sc, w in zip(tok, *h2[:5])],
+                note=f"How to read a row: the same three steps as Chapters 07 and 08, with head 2's own projections. “sat”'s key {vec(h2[1][2])} is big in both slots, so whatever a query asks for, “sat” offers the most of it, and every row leans toward “sat”. Re-derived here and checked against the crate.",
+            ),
             figures(
                 (heatmap(c["head1_weights"], tok, tok, "Head 1 weights", cell=62, digits=3, hi="purple"), "Head 1: “the” looks at “cat”, “sat” looks at itself."),
                 (heatmap(c["head2_weights"], tok, tok, "Head 2 weights", cell=62, digits=3, hi="coral"), "Head 2: a different pattern; everyone leans toward “sat”."),
             ),
+            p(f"**Concatenate.** Each token's output is its head 1 output followed by its head 2 output. For “the”: {vec(h1[5][0], lambda x: f'{x:.3f}')} from head 1 and {vec(h2[5][0], lambda x: f'{x:.3f}')} from head 2 give the 4-number row {vec(concat[0], lambda x: f'{x:.3f}')}."),
             figure(heatmap(c["output"], tok, ["h1·1", "h1·2", "h2·1", "h2·2"], "Concat(head₁, head₂) W^O", cell=64, digits=3, hi="teal"),
-                   "Output: columns 1-2 come from head 1, columns 3-4 from head 2 (W^O = I here; a learned W^O would mix them)."),
+                   "Output: columns 1-2 come from head 1, columns 3-4 from head 2 (W^O = I here; a learned W^O would mix them, so that later layers can combine what different heads found)."),
             code_pair("multi_head.rs", "multi_head_forward", "attention.py", "multi_head",
                       note="Two implementations of the same equations. Rust loops over heads and slices column blocks (readable). PyTorch reshapes to (heads, n, d_k) and runs all heads as one batched matmul (fast). The cross-check confirms both match `torch.nn.MultiheadAttention`."),
-            figure(reshape(), "The reshape trick: one big projection, viewed as 8 slices, transposed so the head dimension acts like a batch dimension."),
+            figure(reshape(), "The reshape trick: one big projection, viewed as 8 slices, transposed so the head dimension acts like a batch dimension. How to read it: no numbers are copied; only the way the same memory is indexed changes."),
             code_py("attention.py", "multi_head_builtin"),
         ),
         section(
             "table3a", "📊 How many heads?", "Table 3 rows (A)",
+            table(
+                ["Heads h", "d_k = d_v", "Dev perplexity", "Dev BLEU"],
+                [[str(r[1].get("h", 8)), str(r[1].get("d_k", 64)), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in sorted([base] + rows_a, key=lambda r: r[1].get("h", 8))],
+                note=f"How to read it: every row has the same parameter count and about the same compute (previous section); only the split changes. Lower perplexity and higher BLEU are better. One head scores {base[3] - single[3]:.1f} BLEU below the base model's 8.",
+            ),
             figures(
                 (line_chart([{"label": "BLEU (dev)", "points": heads_pts, "color": "teal", "markers": True}], "BLEU versus number of heads",
                             w=480, h=300, x_label="heads h (log scale)", y_label="BLEU", x_log=True, x_ticks=[1, 4, 8, 16, 32]),
