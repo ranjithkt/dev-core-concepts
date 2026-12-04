@@ -1,6 +1,7 @@
 """Chapter 04: softmax, stability, temperature, cross-entropy, perplexity."""
 
 import math
+import sys
 
 from lib import course
 from lib.core import callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
@@ -31,20 +32,108 @@ def logits_to_probs(N) -> str:
     return s.render()
 
 
+LABELS = ["cat", "dog", "car"]
+
+
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def softmax_rows(c):
+    """Softmax of the example logits step by step, checked against the crate's exps and softmax."""
+    lg, ex, pr = c["logits"], c["exps"], c["softmax"]
+    total = sum(ex)
+    rows = []
+    for lab, z, e, p_ in zip(LABELS, lg, ex, pr):
+        assert close(math.exp(z), e) and close(e / total, p_)
+        rows.append([lab, g(z), f"e^{g(z)} = {g(e)}", f"{g(e)} ÷ {g(total)}", f"**{p_:.3f}**"])
+    rows.append(["**total**", "", f"**{g(total)}**", "", f"**{sum(pr):.3f}**"])
+    return rows, total
+
+
+def stable_rows(c):
+    big, st = c["big"], c["stable_big"]
+    m = max(big)
+    shifted = [z - m for z in big]
+    ex = [math.exp(z) for z in shifted]
+    tot = sum(ex)
+    rows = []
+    for z, sh, e, p_ in zip(big, shifted, ex, st):
+        assert close(e / tot, p_)
+        rows.append([g(z), f"e^{g(z)} = ∞", f"{g(z)} − {g(m)} = {g(sh)}", f"e^{g(sh)} = {g(e)}", f"{g(e)} ÷ {g(tot)} = **{p_:.4f}**"])
+    return rows, m
+
+
+def temp_rows(c):
+    rows = []
+    for r in c["by_temperature"]:
+        t = r["t"]
+        scaled = [z / t for z in c["logits"]]
+        ex = [math.exp(z) for z in scaled]
+        probs = [e / sum(ex) for e in ex]
+        assert all(close(a, b) for a, b in zip(probs, r["p"]))
+        ratio = r["p"][0] / r["p"][1]
+        assert close(ratio, math.exp((c["logits"][0] - c["logits"][1]) / t), 1e-9)
+        rows.append([g(t), ", ".join(g(z) for z in scaled), ", ".join(f"{v:.3f}" for v in r["p"]), f"{ratio:.2f}×"])
+    return rows
+
+
+def ce_rows(c):
+    rows = []
+    for i, lab in enumerate(LABELS):
+        p_ = c["softmax"][i]
+        loss = -math.log(p_)
+        assert close(loss, -c["log_softmax"][i])
+        grad = [q - (1 if j == i else 0) for j, q in enumerate(c["softmax"])]
+        rows.append([lab, f"{p_:.3f}", f"−ln {p_:.3f} = **{loss:.3f}**", ", ".join(f"{v:+.3f}" for v in grad)])
+    assert close(-math.log(c["softmax"][0]), c["ce_target0"]) and close(-math.log(c["softmax"][2]), c["ce_target2"])
+    return rows
+
+
+def toy_sentence(N, sentence: str = "the cat sat <eos>"):
+    """Per-token probabilities of a sentence under Chapter 16's toy model (the same chain as Chapter 01)."""
+    nodes = {r["path"]: r for r in N["ch16"]["tree"]}
+    words = sentence.split()
+    probs = [nodes[" ".join(words[: t + 1])]["p"] for t in range(len(words))]
+    assert close(math.prod(probs), nodes[sentence]["cumulative"])
+    return words, probs
+
+
 def build(N) -> dict:
     c = N["ch04"]
     neglog = [(p_, l) for p_, l in c["neg_log"]]
     curve = [(x / 100, -math.log(x / 100)) for x in range(1, 101)]
     temps = c["by_temperature"]
+    sm_rows, sm_total = softmax_rows(c)
+    st_rows, st_max = stable_rows(c)
+    f64_max_exp = math.log(sys.float_info.max)
+    words, tprobs = toy_sentence(N)
+    tlosses = [-math.log(q) + 0.0 for q in tprobs]  # + 0.0 turns -0.0 (from ln 1) into 0.0
+    tmean = sum(tlosses) / len(tlosses)
+    vocab = 37_000
+    n_tok, layers, heads = 25, 6, 8
     sections = [
         section(
             "scores", "🎲 From scores to probabilities", "The model outputs scores; we want a probability distribution",
             p(
                 "At the end of the Transformer, the decoder produces one raw score per vocabulary entry, 37,000 numbers called **logits**. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a **probability distribution**: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟",
+                "Why not just divide each score by the total? Because scores can be negative, and a negative “probability” is nonsense; and because the total of (1, −1) is 0, and nobody wants to divide by that. The fix is to make every score positive first, in a way that keeps the order.",
             ),
             eq(r"\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}", None,
                r"Exponentiate every score (making it positive and exaggerating differences), then divide by the total. $e \approx 2.718$; $e^{z}$ is `z.exp()`."),
-            figure(logits_to_probs(N), "Worked example: logits (2, 1, 0.1) become probabilities (0.659, 0.242, 0.099). Bigger score, bigger share, and the biggest gets more than its linear share because of the exponential."),
+            figure(logits_to_probs(N), f"Worked example: logits ({', '.join(g(z) for z in c['logits'])}) become probabilities ({', '.join(f'{q:.3f}' for q in c['softmax'])}). How to read it: left to right are the three steps; bar lengths are to scale within each column. Bigger score, bigger share, and the biggest gets more than its linear share because of the exponential."),
+            p("The same three steps as a table, with every intermediate number:"),
+            table(
+                ["Token", "Logit", "Step 1: exponentiate", "Step 2: divide by the total", "Probability"],
+                sm_rows,
+                note=(f"How to read it: column 3 makes every score positive, column 4 shares out 1 in proportion. "
+                      f"A useful rule falls out: every +1 on a logit multiplies that token's probability by e ≈ 2.718, because e^(z+1) = e × e^z. "
+                      f"Cat's logit is 1 above dog's, so cat is {c['softmax'][0] / c['softmax'][1]:.3f} times as likely. Differences in logits become ratios of probabilities."),
+            ),
             table(
                 ["Property", "Why you care"],
                 [
@@ -55,31 +144,56 @@ def build(N) -> dict:
                     ["Exaggerates gaps", "Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides by $\\sqrt{d_k}$)."],
                 ],
             ),
+            p(f"**At the paper's scale** the output softmax runs over {vocab:,} logits for every position the decoder writes: {vocab:,} exponentials, one sum, {vocab:,} divisions. The arithmetic is the same as for our three."),
         ),
         section(
             "stable", "🧯 The overflow trap", "Why every library subtracts the maximum first",
             p(
-                f"Feed softmax the logits ({', '.join(f'{v:g}' for v in c['big'])}) and compute it straight from the formula: $e^{{1000}}$ overflows `f64` to infinity, and infinity divided by infinity is `NaN`. The naive result is ({', '.join('NaN' if math.isnan(v) else f'{v:g}' for v in c['naive_big'])}). 💥 Subtract the largest logit first (allowed, by the shift property) and the biggest exponent becomes $e^0 = 1$: the stable result is {', '.join(f'{v:.4f}' for v in c['stable_big'])}, which is the same as softmax(0, 1, 2). Every library does this internally.",
+                f"Feed softmax the logits ({', '.join(f'{v:g}' for v in c['big'])}) and compute it straight from the formula: $e^{{1000}}$ overflows `f64` to infinity, and infinity divided by infinity is `NaN`. The naive result is ({', '.join('NaN' if math.isnan(v) else f'{v:g}' for v in c['naive_big'])}). 💥",
+                f"How big is too big? The largest `f64` is about 1.8 × 10^308, and e^x passes it at x = ln(1.8 × 10^308) ≈ {f64_max_exp:.1f}. So e^709 is fine and e^710 is already infinity. Logits in the thousands are unusual, but a long run of training can produce them, and in `f16` (half precision) e^x overflows at just x ≈ 11.1.",
+                "The fix uses the property from the table above: subtracting the same number from every logit changes nothing. Subtract the largest one, and the biggest exponent becomes e^0 = 1 while all the others are below 1. Nothing can overflow any more:",
+            ),
+            table(
+                ["Logit", "Naive: exponentiate directly", "Stable step 1: subtract the max", "Step 2: exponentiate", "Step 3: divide by the total"],
+                st_rows,
+                note=f"How to read it: the second column is what goes wrong; the last three are what every library does instead. The result equals softmax(0, 1, 2), because ({', '.join(g(v) for v in c['big'])}) and (0, 1, 2) differ only by a constant. The same trick, written as log-sum-exp, keeps log-probabilities stable too.",
             ),
             code_pair("softmax.rs", "softmax", "basics.py", "softmax"),
         ),
         section(
             "temperature", "🌡️ Temperature", "Dividing the logits to sharpen or flatten",
             p(r"Divide the logits by a **temperature** $T$ before softmax. $T < 1$ sharpens (the favourite gets even more), $T > 1$ flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and Chapter 08's $\sqrt{d_k}$ is secretly a temperature."),
-            figures(*[(bar_chart([(lab, v, col) for lab, v, col in zip(["cat", "dog", "car"], row["p"], ["#b83d50", "#006f69", "#6340a7"])],
+            p("Why it works: dividing by $T$ stretches or squeezes the **gaps** between logits, and the previous section showed that gaps become probability ratios. Our three logits at four temperatures:"),
+            table(
+                ["T", "Logits ÷ T", "Probabilities (cat, dog, car)", "How many times likelier cat is than dog"],
+                temp_rows(c),
+                note="How to read it: cat's logit is 1 above dog's, so after dividing by T the gap is 1/T, and cat is e^(1/T) times as likely. As T heads to 0 the favourite takes everything (that is greedy picking); as T grows, everything heads toward one third each.",
+            ),
+            figures(*[(bar_chart([(lab, v, col) for lab, v, col in zip(LABELS, row["p"], ["#b83d50", "#006f69", "#6340a7"])],
                                  f"Softmax at temperature {row['t']}", w=300, h=230, y_label="probability", digits=2), f"T = {row['t']:g}") for row in temps]),
+            p("Chapter 08 divides the attention scores by $\\sqrt{d_k} = \\sqrt{64} = 8$ for exactly this reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from."),
         ),
         section(
             "cross-entropy", "🎯 Cross-entropy", "How wrong is a probability distribution?",
             p(r"Training needs a loss (Chapter 03). For “predict the next token”, the standard is **cross-entropy**: the negative log of the probability the model gave to the correct token."),
             eq(r"L = -\log p_{\text{correct}}", None, r"If the right answer got probability 1: loss 0. If it got 0.5: loss $\ln 2 \approx 0.693$. If it got 0.01: loss 4.6. Confidently wrong is punished hard."),
+            p(
+                "Why a log? Two reasons. First, the probability of a whole sentence is a product of per-token probabilities (Chapter 01), and the log turns that product into a sum, so the loss of a sentence is just the sum of its tokens' losses. Second, the curve below: it barely cares about the difference between 0.9 and 0.99, but goes through the roof as the probability of the right answer approaches 0.",
+                "Minimising this loss is the same as maximising the probability the model gives to the training data, which is the textbook definition of fitting a probability model (“maximum likelihood”).",
+            ),
             figures(
                 (line_chart([{"label": "−ln p", "points": curve, "color": "coral"}], "Cross-entropy as a function of the probability of the correct token",
                             w=520, h=320, x_label="probability given to the correct token", y_label="loss", y_range=(0, 4.8)),
-                 "The loss curve: gentle near 1, a cliff near 0."),
+                 "The loss curve: gentle near 1, a cliff near 0. How to read it: find the probability the model gave the right token on the horizontal axis; the height is the loss."),
             ),
             table(["Probability given to the right token", "Loss = −ln p"], [[f"{p_}", f"{l:.3f}"] for p_, l in neglog]),
-            p(f"With logits (2, 1, 0.1): if the right token is the first, the loss is {c['ce_target0']:.3f}; if it is the third, {c['ce_target2']:.3f}. Averaged over every token of every sentence, this is the quantity behind perplexity (below). The paper's actual training loss is the same idea measured against label-smoothed targets (Chapter 15)."),
+            p(f"**Worked on our three logits.** The model's distribution is ({', '.join(f'{q:.3f}' for q in c['softmax'])}). The loss depends on which token was actually right:"),
+            table(
+                ["If the right token is", "Its probability", "Loss", "Slope of the loss for each logit (cat, dog, car)"],
+                ce_rows(c),
+                note="How to read the last column: it is the gradient training uses, and it has a famously simple form: the softmax probabilities minus 1 at the right token. The right token's logit gets a negative slope (gradient descent pushes it up, by 1 − p); every other logit gets a positive slope equal to its probability (pushed down). It is the same p − y you met for the sigmoid in Chapter 03.",
+            ),
+            p(f"Averaged over every token of every sentence, this is the quantity behind perplexity (below). The paper's actual training loss is the same idea measured against label-smoothed targets (Chapter 15)."),
             code_pair("softmax.rs", "cross_entropy", "basics.py", "cross_entropy",
                       note="In practice you never compute softmax and then log: `log_softmax` does both stably in one go, and PyTorch's `F.cross_entropy` takes raw logits for that reason."),
         ),
@@ -87,9 +201,16 @@ def build(N) -> dict:
             "perplexity", "😵‍💫 Perplexity", "The number in Table 3's “PPL” column",
             eq(r"\text{PPL} = \exp\!\Big(\frac{1}{T}\sum_{t=1}^{T} -\log p(y_t)\Big)", None,
                r"The exponential of the average cross-entropy over $T$ tokens."),
+            p(f"**Worked on a whole sentence.** The toy model from Chapter 01 wrote “{' '.join(words)}” with these per-token probabilities. Take the loss of each token, average, exponentiate:"),
+            table(
+                ["Token", "Probability the model gave it", "Loss −ln p"],
+                [[f"`{w}`", f"{q:g}", f"{l:.3f}"] for w, q, l in zip(words, tprobs, tlosses)] + [["**average**", "", f"**{tmean:.3f}**"]],
+                note=f"Perplexity = e^{tmean:.3f} = **{math.exp(tmean):.2f}**. How to read it: on average the toy model was as unsure as someone choosing between {math.exp(tmean):.2f} equally likely options at every step. It also equals (1 ÷ {math.prod(tprobs):g}) to the power 1/{len(words)}, where {math.prod(tprobs):g} is the whole sentence's probability: perplexity is the per-token “one in how many”.",
+            ),
             p(
                 f"Perplexity reads as an **effective number of choices**: a model that spreads probability uniformly over 4 tokens has cross-entropy ln 4 = {c['uniform4_ce']:.3f} and perplexity exactly {c['uniform4_ppl']:.0f}. Lower is better; 1 would mean perfect certainty.",
                 f"The paper's base model reaches a development-set perplexity of **4.92** (Table 3): on average, as unsure as choosing among about 5 word-pieces, which is an average cross-entropy of ln 4.92 = {c['paper_base_ppl_nats']:.3f} nats per word-piece. The big model gets 4.33 ({c['paper_big_ppl_nats']:.3f} nats).",
+                f"For scale: a model that knows nothing and guesses uniformly among all {vocab:,} pieces has perplexity {vocab:,} (cross-entropy ln {vocab:,} = {math.log(vocab):.2f} nats). The base model is about {vocab / 4.92:,.0f} times less perplexed than that. In bits (log base 2 instead of e), 4.92 is {math.log2(4.92):.2f} bits per word-piece: a bit over two yes-or-no questions per token.",
             ),
             quote("Table 3 caption", "Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities."),
             callout("⚠️ Apples and oranges", "Perplexity depends on the tokenizer: with smaller pieces there are more tokens per sentence and each is easier to guess. That is why the paper warns not to compare per-word-piece perplexity with per-word numbers from other papers."),
@@ -104,6 +225,7 @@ def build(N) -> dict:
                 ],
             ),
             quote("§3.4 Embeddings and Softmax", "We also use the usual learned linear transformation and softmax function to convert the decoder output to predicted next-token probabilities."),
+            p(f"**How many softmaxes for one sentence pair?** Take a {n_tok}-token source and a {n_tok}-token target in the base model. Every attention head turns each query's row of scores into weights, so each of the three attention types runs {layers} layers × {heads} heads × {n_tok} rows = {layers * heads * n_tok:,} small softmaxes over {n_tok} scores; that is {3 * layers * heads * n_tok:,} in all. The top of the decoder then runs {n_tok} big ones over {vocab:,} logits each. Small and many inside, few and huge at the top."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to turn scores into a distribution",

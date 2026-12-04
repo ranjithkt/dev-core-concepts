@@ -79,5 +79,12 @@
 - Single letters in a code font: l looks like 1 at body size (Consolas). Show letter pieces as sans-serif chips (course.css .piece, ch01 [[x]] markup).
 - Kit table note given as a bare {"html"} loses its <p class="section-intro"> wrapper; pass a list (core._note).
 
+## Expansion pass lessons (#14, 2026-12-04)
+- Section inventory (scratchpad scripts/inventory.py): BPE 6,922 prose chars; most sections 300-1,500. Crop helper scripts/crop.py <png> <prefix> <slice_h> [start end].
+- Worked tables computed in page code from crate data with asserts against crate results (ch02 dots/matmul/QK^T vs ch07 raw_scores; ch03 step 1 vs line_table, XOR forward vs init_preds, chain rule vs xor_grad_w1). New Rust exports only when a process is not reproducible (ch03 lr_compare, line_xs/ys/lr).
+- Check log is NOT written by running the script: regenerate with `cd code/python && ../../.venv/Scripts/python check_against_rust.py > ../../raw/check_against_rust.txt` (README), then rebuild index (it shows the count). Now 119 of 119.
+- f-string traps: LaTeX in a plain f-string (\a in \approx = bell; braces {-17} evaluate as Python). Use doubled braces/backslashes; build.py now flags control characters. Format numbers with g() that never prints -0 and brackets negatives in products ((-0.9)², 0.9×(-0.9)).
+- Multi-series log charts: give y_range with headroom and put the legend where the data is not (line_chart legend="bottom-left").
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.
