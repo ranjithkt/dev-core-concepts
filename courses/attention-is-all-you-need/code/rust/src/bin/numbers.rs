@@ -579,11 +579,13 @@ fn ch10() -> Res<Json> {
 }
 
 fn ch11() -> Res<Json> {
+    let (ffn_w1, ffn_b1) = (Matrix::from_rows(&[[2.0, -1.0]]), vec![-1.0, 0.0]);
+    let (ffn_w2, ffn_b2) = (Matrix::from_rows(&[[1.0], [1.0]]), vec![0.5]);
     let ffn = FeedForward::new(
-        Matrix::from_rows(&[[2.0, -1.0]]),
-        vec![-1.0, 0.0],
-        Matrix::from_rows(&[[1.0], [1.0]]),
-        vec![0.5],
+        ffn_w1.clone(),
+        ffn_b1.clone(),
+        ffn_w2.clone(),
+        ffn_b2.clone(),
     )?;
     let ffn_in = Matrix::from_rows(&[[3.0], [-2.0]]);
     let ln = LayerNorm::new(4);
@@ -607,6 +609,10 @@ fn ch11() -> Res<Json> {
     ]);
     let added = x.add(&sub)?;
     Ok(Json::obj([
+        ("ffn_w1", m(&ffn_w1)),
+        ("ffn_b1", v(&ffn_b1)),
+        ("ffn_w2", m(&ffn_w2)),
+        ("ffn_b2", v(&ffn_b2)),
         ("ffn_in", m(&ffn_in)),
         ("ffn_out", m(&ffn.forward(&ffn_in)?)),
         ("ln_rows", m(&rows)),

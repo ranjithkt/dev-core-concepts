@@ -1,5 +1,7 @@
 """Chapter 11: position-wise FFN, residual connections, LayerNorm, Add & Norm, dropout."""
 
+import math
+
 from lib import course, paper
 from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, bar_chart, heatmap
@@ -39,29 +41,107 @@ def residual_fig() -> str:
     return s.render()
 
 
+EPS = 1e-5  # LayerNorm epsilon (PyTorch's default; the paper does not state one)
+
+
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def gp(v: float) -> str:
+    return f"({g(v)})" if v < 0 else g(v)
+
+
+def vec(v, f=g) -> str:
+    return "(" + ", ".join(f(x) for x in v) + ")"
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def ffn_rows(c):
+    """The FFN miniature step by step, checked against the crate's output."""
+    w1, b1, w2, b2 = c["ffn_w1"][0], c["ffn_b1"], [r[0] for r in c["ffn_w2"]], c["ffn_b2"][0]
+    rows = []
+    for (x,), (want,) in zip(c["ffn_in"], c["ffn_out"]):
+        hidden = [x * w + b for w, b in zip(w1, b1)]
+        relu = [max(0.0, h) for h in hidden]
+        out = sum(r * w for r, w in zip(relu, w2)) + b2
+        assert close(out, want)
+        rows.append([g(x), " , ".join(f"{g(x)}×{gp(w)} + {gp(b)} = {g(h)}" for w, b, h in zip(w1, b1, hidden)),
+                     vec(relu), f"{' + '.join(f'{g(r)}×{g(w)}' for r, w in zip(relu, w2))} + {g(b2)}", f"**{g(out)}**"])
+    return rows
+
+
+def ln_parts(row):
+    mu = sum(row) / len(row)
+    dev = [x - mu for x in row]
+    var = sum(d * d for d in dev) / len(row)
+    sd = math.sqrt(var + EPS)
+    return mu, dev, var, sd, [d / sd for d in dev]
+
+
+def ln_rows(rows, outs, labels):
+    table = []
+    for lab, row, want in zip(labels, rows, outs):
+        mu, dev, var, sd, out = ln_parts(row)
+        assert all(close(a, b, 1e-12) for a, b in zip(out, want))
+        table.append([lab, vec(row), g(mu), vec(dev), g(var), f"{sd:.4f}", f"**{vec(out, lambda v: f'{v:.3f}')}**"])
+    return table
+
+
+def addnorm_rows(c, tok):
+    rows = []
+    for t, x, sub, sm, out in zip(tok, c["addnorm_x"], c["addnorm_sub"], c["addnorm_sum"], c["addnorm_out"]):
+        added = [a + b for a, b in zip(x, sub)]
+        assert all(close(a, b) for a, b in zip(added, sm))
+        mu, _, var, _, normed = ln_parts(added)
+        assert all(close(a, b) for a, b in zip(normed, out))
+        rows.append([t, vec(x), vec(sub), vec(added), f"mean {g(mu)}, variance {g(var)}", f"**{vec(out, lambda v: f'{v:.2f}')}**"])
+    return rows
+
+
 def build(N) -> dict:
     c = N["ch11"]
     tok = ["the", "cat", "sat"]
     rows_d = paper.table3_rows("(D)")
     rows_c = paper.table3_rows("(C)")
+    base_row = paper.TABLE3[0]
+    pb = N["ch13"]["base"]
+    dff = {r[1]["d_ff"]: r[3] for r in rows_c if "d_ff" in r[1]}
+    no_drop = next(r for r in rows_d if r[1].get("P_drop") == 0.0)
+    d01, d05 = c["dropout_p01"][0], c["dropout_p05"][0]
+    places = 6 * 2 + 6 * 3 + 2
+    slope, depth = 0.01, 12
     sections = [
         section(
             "ffn", "🧱 The feed-forward network", "Equation 2: a little two-layer network for each token",
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)"),
             p(
                 r"After attention has let tokens exchange information, every token goes through the same small neural network **on its own**. $W_1$ widens each 512-vector to $d_{ff} = 2048$ numbers, ReLU zeroes the negatives (Chapter 03), $W_2$ shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️",
+                "Why widen, then shrink? Think of the 2,048 middle numbers as 2,048 little **detectors**, each a weighted recipe over the token's 512 features (a column of $W_1$, Chapter 02). ReLU lets a detector speak only when its recipe comes out positive and silences it otherwise. $W_2$ then writes back a mix of whatever the detectors that fired have to say. More detectors means more patterns the layer can recognise.",
             ),
-            figure(ffn_fig(), "Position-wise means per token: the three rows never mix inside the FFN. Mixing across positions happens only in attention."),
+            figure(ffn_fig(), "Position-wise means per token: the three rows never mix inside the FFN. How to read it: each row is one token taking the same path left to right. Mixing across positions happens only in attention."),
             quote("§3.3 Position-wise Feed-Forward Networks", "While the linear transformations are the same across different positions, they use different parameters from layer to layer. Another way of describing this is as two convolutions with kernel size 1."),
-            p(f"A hand-checkable miniature ($d_{{\\text{{model}}}} = 1$, $d_{{ff}} = 2$): with $W_1 = [2, -1]$, $b_1 = [-1, 0]$, $W_2 = [1, 1]^T$, $b_2 = 0.5$, the input 3 gives $\\text{{relu}}(5) + \\text{{relu}}(-3) + 0.5 = 5.5$ and the input −2 gives $\\text{{relu}}(-5) + \\text{{relu}}(2) + 0.5 = 2.5$. The crate agrees: {c['ffn_out'][0][0]:g} and {c['ffn_out'][1][0]:g}."),
+            p("(“Convolutions with kernel size 1” is the same thing in convolution language: a convolution that looks at a window of just one position, sliding along the sentence, is exactly a per-token linear layer.)"),
+            p(f"**A hand-checkable miniature**: $d_{{\\text{{model}}}} = 1$ and $d_{{ff}} = 2$, so two detectors. The weights, exported by the crate: $W_1$ = {vec(c['ffn_w1'][0])}, $b_1$ = {vec(c['ffn_b1'])}, $W_2$ = {vec([r[0] for r in c['ffn_w2']])} (one weight per detector), $b_2$ = {g(c['ffn_b2'][0])}. Two inputs, every step:"),
+            table(
+                ["Input x", "Detectors: x·W₁ + b₁", "ReLU", "Write back: ·W₂ + b₂", "Output"],
+                ffn_rows(c),
+                note="How to read it: for the input 3 only the first detector fires; for −2 only the second does. The same tiny network gives each input a different path through it, which is what a straight line (no ReLU) could never do. Computed by the crate and checked against PyTorch.",
+            ),
             code_pair("layers.rs", "ffn_forward", "layers.py", "ffn"),
-            callout("🏋️ Where the parameters live", r"Per encoder layer, the FFN has $2 \times 512 \times 2048 \approx 2.1$ million weights, twice the attention block's 1.05 million (in a decoder layer the two attention blocks together roughly match the FFN). So FFNs hold a big share of the model's capacity; interpretability research often finds stored associations there, though a parameter count alone cannot prove where knowledge lives. Table 3 (C) agrees that width matters: $d_{ff} = 1024$ drops the BLEU to 25.4, $d_{ff} = 4096$ raises it to 26.2."),
+            callout("🏋️ Where the parameters live", f"Per encoder layer, the FFN has $2 \\times 512 \\times 2048$ weights plus biases, {pb['feed_forward']:,} numbers in our count: {pb['feed_forward'] / pb['attention_block']:.1f} times the attention block's {pb['attention_block']:,} (in a decoder layer the two attention blocks together roughly match the FFN). So FFNs hold a big share of the model's capacity; interpretability research often finds stored associations there, though a parameter count alone cannot prove where knowledge lives. Table 3 (C) agrees that width matters: $d_{{ff}} = 1024$ drops the BLEU to {dff[1024]}, $d_{{ff}} = 4096$ raises it to {dff[4096]} (base: {base_row[3]})."),
         ),
         section(
             "residual", "↪️ Residual connections", "Let information skip around each sub-layer",
-            figure(residual_fig(), "Each sub-layer's output is added to its own input: the residual connection of He et al. (2016, reference [11])."),
+            figure(residual_fig(), "Each sub-layer's output is added to its own input: the residual connection of He et al. (2016, reference [11]). How to read it: the teal arc is the skip path; the sub-layer only contributes what it adds at the + sign."),
             p(
                 "Deep networks used to get **worse** as you added layers: signals and gradients had to squeeze through every transformation, fading on the way (Chapter 06's problem, vertically this time). Residual connections, invented for image networks in 2015 and 2016, fix it with an addition: the input skips around the sub-layer, which only has to learn a **change** to its input. Gradients flow back through the addition without having to pass through the sub-layer. (In the paper's Post-LN layout they still pass through each LayerNorm; the Pre-LN layout of later models, Chapter 19, gives a completely uninterrupted path.) A Transformer layer stack is a highway with on-ramps, not a series of tunnels. 🛣️",
+                r"**Why the gradient survives, in one line of calculus.** The slope of $x + f(x)$ with respect to $x$ is $1 + f'(x)$. Even if the sub-layer's own slope $f'(x)$ is tiny, the 1 from the skip path carries the signal through. " +
+                f"Illustration: if every sub-layer had a slope of {slope}, a stack of {depth} sub-layers without skips would pass {slope}^{depth} = {slope ** depth:.0e} of the gradient back to the bottom; with skips each step multiplies by {1 + slope}, giving {(1 + slope) ** depth:.2f}. (Illustrative numbers; real slopes are matrices.)",
+                "**Doing nothing is easy.** A sub-layer that has nothing useful to add can learn to output roughly zero, and then its input passes through unchanged. Without the skip, “pass the input through” would have to be learned as an exact identity mapping, which is surprisingly hard for a stack of weight matrices and ReLUs.",
                 r"Practical consequence: everything must have the same width so it can be added. That is why every sub-layer and the embeddings output $d_{\text{model}} = 512$ numbers per token (§3.1).",
             ),
         ),
@@ -69,17 +149,29 @@ def build(N) -> dict:
             "layernorm", "📏 Layer normalisation", "Rescale each token's vector to a standard size",
             eq(r"\text{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta, \qquad \mu = \frac{1}{d}\sum_i x_i,\quad \sigma^2 = \frac{1}{d}\sum_i (x_i - \mu)^2", None,
                r"For **each token separately**: subtract the mean of its $d$ features, divide by their standard deviation, then apply a learned per-feature scale $\gamma$ and shift $\beta$. $\odot$ is element-wise multiplication; $\epsilon$ is a tiny constant against division by zero (the paper does not state it; we use PyTorch's $10^{-5}$)."),
+            p("Three token vectors through it, every step (at the start of training $\\gamma$ is all 1s and $\\beta$ all 0s, so they change nothing yet):"),
+            table(
+                ["Row", "Input x", "Mean μ", "Deviations x − μ", "Variance σ²", "√(σ² + ε)", "Output (x − μ) ÷ √(σ² + ε)"],
+                ln_rows(c["ln_rows"], c["ln_out"], ["row 1", "row 2", "row 3"]),
+                note="How to read a row: centre the numbers on 0, measure their spread, divide by it. The variance is the average of the squared deviations. Every row was re-derived here and checked against the crate and `torch.nn.LayerNorm`.",
+            ),
             figures(
                 (heatmap(c["ln_rows"], ["row 1", "row 2", "row 3"], ["f1", "f2", "f3", "f4"], "Input rows", cell=58, digits=0, hi="orange"), "Three token vectors of very different sizes."),
                 (heatmap(c["ln_out"], ["row 1", "row 2", "row 3"], ["f1", "f2", "f3", "f4"], "After LayerNorm", cell=58, digits=3, hi="teal", scale="div"), "Each row now has mean 0 and variance just under 1 (the tiny ε). With learned γ and β, the final output can have any mean and scale the model wants."),
             ),
-            p("Notice rows 1 and 2: (2, 4, 6, 8) and (20, 40, 60, 80) give the **same** output, identical to six decimal places (the tiny ε makes them differ in the seventh). LayerNorm keeps the shape of the vector, not its scale. That keeps activations from drifting larger or smaller as they pass through many layers, which makes training much more stable."),
+            p("Notice rows 1 and 2: (2, 4, 6, 8) and (20, 40, 60, 80) give the **same** output, identical to six decimal places (the tiny ε makes them differ in the seventh). LayerNorm keeps the shape of the vector, not its scale. That keeps activations from drifting larger or smaller as they pass through many layers, which makes training much more stable. Row 3 shows the other job: one feature sticking out (the 5) is expressed as “how many standard deviations above this token's average”."),
             code_pair("layers.rs", "layer_norm", "layers.py", "layer_norm"),
             quote("§3.1", "We employ a residual connection [11] around each of the two sub-layers, followed by layer normalization [1]. That is, the output of each sub-layer is LayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer itself."),
+            p("**At the paper's scale** the mean and variance are taken over each token's 512 features, and γ and β are 512 learned numbers each, so every LayerNorm adds 1,024 parameters: tiny next to the 1 to 2 million of the sub-layers it wraps."),
         ),
         section(
             "addnorm", "➕📏 Add & Norm", "The box that appears six times on each side of Figure 1",
-            p("Put the two together and you get the “Add & Norm” box of Figure 1. On the running example with a made-up sub-layer output:"),
+            p("Put the two together and you get the “Add & Norm” box of Figure 1. On the running example with a made-up sub-layer output, every step:"),
+            table(
+                ["Token", "x", "Sublayer(x)", "Add: x + Sublayer(x)", "Norm: statistics of the sum", "LayerNorm(x + Sublayer(x))"],
+                addnorm_rows(c, tok),
+                note="How to read it: “cat”'s sub-layer output is all zeros, the “nothing to add” case from the residual section, so its result is just LayerNorm of its own input. Every row was re-derived here and checked against the crate and PyTorch.",
+            ),
             figures(
                 (heatmap(c["addnorm_x"], tok, ["f1", "f2", "f3", "f4"], "x", cell=52, digits=1, hi="orange"), "x"),
                 (heatmap(c["addnorm_sub"], tok, ["f1", "f2", "f3", "f4"], "Sublayer(x)", cell=52, digits=1, hi="purple", scale="div"), "Sublayer(x)"),
@@ -92,15 +184,18 @@ def build(N) -> dict:
         section(
             "dropout", "🎲 Dropout", "Randomly switching off parts of the network while training",
             p(
-                "**Dropout** (Srivastava et al. 2014, reference [33]) zeroes each number with probability $P_{drop}$ during training and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off.",
-                f"With $P_{{drop}} = 0.1$ on ten 1s, the crate's seeded run gives {', '.join(f'{v:.3g}' for v in c['dropout_p01'][0])}. Survivors become 1/0.9 ≈ 1.111. Over 100,000 entries the mean is {c['dropout_mean_100k']:.4f}: on average, nothing changes.",
+                "**Dropout** (Srivastava et al. 2014, reference [33]) zeroes each number with probability $P_{drop}$ during training and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off. Think of a team where any member may be off sick on any given day: everyone has to understand enough of the others' work to cover.",
+                f"**Worked.** With $P_{{drop}} = 0.1$ on ten 1s, the crate's seeded run zeroes {d01.count(0.0)} of them and scales the other {len(d01) - d01.count(0.0)} to 1/0.9 ≈ {1 / 0.9:.3f}: {', '.join(f'{v:.3g}' for v in d01)}. Their total is {sum(d01):.4g}, the same as before. "
+                f"With $P_{{drop}} = 0.5$ the survivors are doubled: {', '.join(f'{v:.3g}' for v in d05)}, total {sum(d05):.4g}. On a tiny sample the total wobbles; over 100,000 entries at 0.1 the mean is {c['dropout_mean_100k']:.4f}.",
+                r"**Why scale by $1/(1 - P_{drop})$?** Each number survives with probability $1 - P_{drop}$ and is then multiplied by $1/(1 - P_{drop})$, so its expected value is $(1 - P_{drop}) \times \frac{1}{1 - P_{drop}} = 1$ times its original value. The next layer sees the same average signal during training as it will at inference time, when nothing is dropped.",
             ),
             code_pair("layers.rs", "dropout", "layers.py", "dropout"),
             quote("§5.4 Regularization", "Residual Dropout: We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized. In addition, we apply dropout to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model, we use a rate of Pdrop = 0.1."),
+            p(f"Counting those places in the base model: 6 encoder layers × 2 sub-layers + 6 decoder layers × 3 sub-layers + 2 embedding sums = {places} dropout layers, all at 0.1."),
             table(
                 ["Table 3 row", "P_drop", "PPL (dev)", "BLEU (dev)"],
-                [["base", "0.1", "4.92", "25.8"]] + [[r[0], str(r[1]["P_drop"]), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in rows_d if "P_drop" in r[1]],
-                note="Without dropout the base model loses 1.2 BLEU (overfitting); 0.2 is also slightly worse than 0.1. The big model used 0.3, and 0.1 for English-French (§6.1).",
+                [["base", "0.1", f"{base_row[2]:.2f}", f"{base_row[3]:.1f}"]] + [[r[0], str(r[1]["P_drop"]), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in rows_d if "P_drop" in r[1]],
+                note=f"Without dropout the base model loses {base_row[3] - no_drop[3]:.1f} BLEU (overfitting); 0.2 is also slightly worse than 0.1. The big model used 0.3, and 0.1 for English-French (§6.1).",
             ),
         ),
         section(

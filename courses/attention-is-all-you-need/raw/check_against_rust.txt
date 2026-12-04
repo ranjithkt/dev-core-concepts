@@ -70,6 +70,7 @@ PASS  ch10 causal + padding weights                                             
 PASS  ch10 causal vs F.sdpa(is_causal=True)                                                       max diff 0.00e+00
 PASS  ch11 layer norm                                                                             max diff 2.22e-16
 PASS  ch11 layer norm vs torch.nn.LayerNorm                                                       max diff 0.00e+00
+PASS  ch11 FFN miniature with the exported weights                                                max diff 0.00e+00
 PASS  ch11 add & norm                                                                             max diff 2.22e-16
 PASS  ch11 dropout keeps the mean (100k samples, statistical)                                     max diff 7.33e-04
 PASS  ch12 PE 6 x 8                                                                               max diff 1.11e-16
@@ -118,4 +119,4 @@ PASS  ch21 top-k 2                                                              
 PASS  ch21 top-p 0.8                                                                              max diff 2.78e-17
 PASS  ch21 KV cache GiB (MHA, 4096 tokens)                                                        max diff 0.00e+00
 
-119 of 119 checks passed; torch 2.15.0+cpu
+120 of 120 checks passed; torch 2.15.0+cpu
