@@ -1,5 +1,7 @@
 """Chapter 19: from encoder-decoder to decoder-only LLMs; the modern block (Pre-LN, RMSNorm, SwiGLU, RoPE, GQA)."""
 
+import math
+
 from lib import course
 from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, bar_chart, heatmap, line_chart
@@ -42,14 +44,80 @@ def blocks() -> str:
     return s.render()
 
 
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def vec(v, f=g) -> str:
+    return "(" + ", ".join(f(x) for x in v) + ")"
+
+
+def rms_parts(c):
+    row = c["norm_row"][0]
+    sq = [x * x for x in row]
+    ms = sum(sq) / len(sq)
+    rms = math.sqrt(ms + 1e-5)  # the crate's epsilon, as in LayerNorm
+    out = [x / rms for x in row]
+    assert all(close(a, b, 1e-12) for a, b in zip(out, c["rms_norm"][0]))
+    return row, sq, ms, rms, out
+
+
+def act_rows(c, xs=(-2.0, -0.5, 0.0, 0.5, 2.0)):
+    by_x = {round(a[0], 6): a for a in c["activations"]}
+    rows = []
+    for x in xs:
+        a = by_x[round(x, 6)]
+        assert close(a[1], max(0.0, x)) and close(a[3], x / (1 + math.exp(-x)), 1e-12)
+        rows.append([g(x), g(a[1]), f"{a[2]:.4f}", f"{a[3]:.4f}"])
+    return rows
+
+
+def silu(z: float) -> float:
+    return z / (1 + math.exp(-z))
+
+
+def swiglu_rows(c, r: int = 0):
+    x, wg, wu, wd = c["swiglu_x"][r], c["swiglu_w_gate"], c["swiglu_w_up"], c["swiglu_w_down"]
+    hidden = len(wg[0])
+    gate = [sum(x[i] * wg[i][j] for i in range(len(x))) for j in range(hidden)]
+    up = [sum(x[i] * wu[i][j] for i in range(len(x))) for j in range(hidden)]
+    prod = [silu(a) * b for a, b in zip(gate, up)]
+    out = [sum(prod[j] * wd[j][k] for j in range(hidden)) for k in range(len(wd[0]))]
+    assert all(close(a, b, 1e-12) for a, b in zip(out, c["swiglu_out"][r]))
+    rows = [[f"h{j + 1}", f"{gate[j]:.3f}", f"{silu(gate[j]):.3f}", f"{up[j]:.3f}", f"**{prod[j]:.4f}**"] for j in range(hidden)]
+    return rows, out
+
+
+def rope_rows(c, pos: int = 42):
+    q, want = c["rope_q"][0], c["rope_q_at_42"][0]
+    d = len(q)
+    rows = []
+    for i in range(d // 2):
+        theta = 10000 ** (-2 * i / d)
+        ang = pos * theta
+        a, b = q[2 * i], q[2 * i + 1]
+        ra, rb = a * math.cos(ang) - b * math.sin(ang), a * math.sin(ang) + b * math.cos(ang)
+        assert close(ra, want[2 * i], 1e-12) and close(rb, want[2 * i + 1], 1e-12)
+        rows.append([str(i), f"({g(a)}, {g(b)})", f"{pos} × {theta:g} = {ang:g}", f"(**{ra:.4f}**, **{rb:.4f}**)", f"{math.hypot(a, b):.4f} → {math.hypot(ra, rb):.4f}"])
+    return rows
+
+
 def build(N) -> dict:
     c = N["ch19"]
     act = c["activations"]
     rope = c["rope_scores"]
+    r_row, r_sq, r_ms, r_rms, r_out = rms_parts(c)
+    sw_rows, sw_out = swiglu_rows(c)
+    prompt = ["Translate", "to", "German", ":", "The", "cat", "sat", ".", "German", ":"]
+    answer = ["Die", "Katze", "saß", ".", "<eos>"]
     sections = [
         section(
             "tree", "🧬 What happened next", "One paper, three families",
-            figure(family_tree(), "Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves."),
+            figure(family_tree(), "How to read it: top to bottom is time and lineage; each column is one family with famous members. Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves."),
             p(
                 "**Encoder-only** models (BERT, 2018) keep just the left half of Figure 1: bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.",
                 "**Encoder-decoder** models keep the paper's full shape: T5 frames every task as text in, text out, and BART is trained as a denoiser that reconstructs corrupted text. Speech recognition (Whisper) is still encoder-decoder.",
@@ -62,13 +130,22 @@ def build(N) -> dict:
                 "Without an encoder there is nothing to cross-attend to, so the middle sub-layer of the decoder disappears. The prompt and the reply become **one** token sequence, processed with the causal mask of Chapter 10. The model's only job: predict the next token. Translation becomes “here is a German sentence: … English:” and the model continues the text.",
                 "Why did this branch win for chat models? One simple objective (next-token prediction) works on any text the internet has to offer, with no labelled pairs needed. Every task can be phrased as a continuation (GPT-3, 2020, showed that big enough models learn tasks from a few examples in the prompt). And one stack of layers is simpler to scale and to serve (Chapter 21).",
             ),
+            p("**One sequence, worked.** The translation task as a decoder-only model sees it (an illustrative prompt format):"),
+            table(
+                ["Positions", "Tokens", "Role", "May look at"],
+                [
+                    [f"1 to {len(prompt)}", " ".join(prompt), "prompt (given)", "itself and everything before it"],
+                    [f"{len(prompt) + 1} to {len(prompt) + len(answer)}", " ".join(answer), "answer (generated one at a time)", "the whole prompt and the answer so far"],
+                ],
+                note=f"How to read it: one causal mask (Chapter 10) covers all {len(prompt) + len(answer)} positions. The encoder's job, reading the English, is now done by the same layers that write the German: the prompt tokens are simply earlier positions. In training on such examples, the loss is often counted only on the answer tokens.",
+            ),
             eq(r"P(t_1, \dots, t_T) = \prod_{i=1}^{T} P(t_i \mid t_1, \dots, t_{i-1})", None,
                "The same autoregressive factorisation as Chapter 01, without a separate source x: the prompt is simply the first tokens of the sequence."),
             callout("🔍 About Claude, GPT-4, Gemini", "Their developers describe them as Transformer-based language models, but the exact architectures (layer counts, attention variants, data, training recipes) are not published. Everything below about “modern blocks” comes from openly documented models such as LLaMA, Mistral and GPT-2/3."),
         ),
         section(
             "block", "🔧 The modern block", "Six swaps since 2017",
-            figure(blocks(), "Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts."),
+            figure(blocks(), "How to read it: data flows from the bottom up in both stacks. Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts."),
             table(
                 ["Part", "2017 paper", "Typical 2024 open LLM", "Why it changed"],
                 [
@@ -85,6 +162,7 @@ def build(N) -> dict:
             "norms", "📏 RMSNorm", "LayerNorm minus the mean",
             eq(r"\text{RMSNorm}(x) = \gamma \odot \frac{x}{\sqrt{\frac{1}{d}\sum_i x_i^2 + \epsilon}}", None,
                "Divide by the root-mean-square, scale by γ. No mean subtraction, no β."),
+            p(f"**Worked**, on the row {vec(r_row)} that Chapter 11 fed to LayerNorm: square every entry {vec(r_sq)}, average them ({g(r_ms)}), take the square root ({r_rms:.4f}), divide: {vec(r_out, lambda v: f'{v:.3f}')}. LayerNorm would first have subtracted the mean 5; RMSNorm skips that step, so the output keeps the row's sign pattern and is not centred on 0."),
             table(
                 ["Input row", "LayerNorm", "RMSNorm"],
                 [[", ".join(f"{v:g}" for v in c["norm_row"][0]), ", ".join(f"{v:.3f}" for v in c["layer_norm"][0]), ", ".join(f"{v:.3f}" for v in c["rms_norm"][0])]],
@@ -100,9 +178,20 @@ def build(N) -> dict:
                 {"label": "SiLU / swish (inside SwiGLU)", "points": [(a[0], a[3]) for a in act], "color": "teal"},
             ], "Activation functions", x_label="input", y_label="output", h=340, legend="top-left"),
                 "GELU and SiLU are smooth versions of ReLU that let small negative values through. Smoothness gives better-behaved gradients."),
+            table(
+                ["Input", "ReLU max(0, x)", "GELU", "SiLU x · σ(x)"],
+                act_rows(c),
+                note="How to read it: for big positive inputs all three pass the input through; for big negative ones all three give about 0. The difference is near 0, where ReLU has a hard corner and the other two bend smoothly, and even dip slightly below 0. Values from the crate; ReLU and SiLU re-derived here.",
+            ),
             eq(r"\text{SwiGLU}(x) = \big(\text{SiLU}(x W_{\text{gate}}) \odot x W_{\text{up}}\big)\, W_{\text{down}}", None,
                r"Two parallel projections; one, passed through SiLU, gates the other element by element. Three matrices instead of two, so the hidden width is shrunk to about $\tfrac{8}{3}d$ to keep the parameter count equal."),
             p(f"Parameter check at $d = 4096$: a ReLU FFN with $d_{{ff}} = 4d$ has $2 \\cdot d \\cdot 4d$ = {c['ffn_params_relu_d4096']:,.0f} weights; SwiGLU with $d_{{ff}} = \\tfrac{{8}}{{3}}d$ has $3 \\cdot d \\cdot \\tfrac{{8}}{{3}}d$ = {c['ffn_params_swiglu_d4096']:,.0f}. The same budget, spent on a gate. That is the ideal: $\\tfrac{{8}}{{3}} \\times 4096$ is not a whole number, so real models round, for example LLaMA 7B's hidden width of 11,008 gives {3 * 4096 * 11008:,} weights, slightly more."),
+            p(f"**One row through SwiGLU**, with the crate's small random weights ($d = 4$, hidden width 6). Each hidden unit computes a gate and an “up” value from the same input row, squashes the gate with SiLU, and multiplies:"),
+            table(
+                ["Hidden unit", "Gate x·W_gate", "SiLU(gate)", "Up x·W_up", "SiLU(gate) × up"],
+                sw_rows,
+                note=f"How to read it: a gate near 0 or negative mostly shuts its unit (SiLU of a negative number is small), however large the “up” value is; a positive gate lets it through. That is the “gated” in gated linear unit. The last column times $W_{{\\text{{down}}}}$ gives the output row {vec(sw_out, lambda v: f'{v:.4f}')}, re-derived here and checked against the crate.",
+            ),
             code_pair("modern.rs", "swiglu", "modern.py", "swiglu"),
         ),
         section(
@@ -111,6 +200,13 @@ def build(N) -> dict:
                 r"Remember Chapter 12's discovery: shifting a sinusoidal encoding by $k$ positions is a rotation. **RoPE** (Su et al. 2021) uses that directly. Instead of adding a position vector to the input, it rotates each (pair of) query and key coordinates by an angle proportional to the token's position, just before the dot product. A rotation preserves length, and the dot product of two rotated vectors depends on their positions only through the **difference** of their rotation angles (it still depends on what the query and key contain, of course). So attention scores see relative positions, automatically.",
             ),
             eq(r"\text{RoPE}(q, m) \cdot \text{RoPE}(k, n) = f(q, k, m - n)", None, r"Rotate the query at position $m$ and the key at position $n$; for the same query and key vectors, the score depends on the positions only through $m - n$."),
+            p(f"**Worked: rotating a query to position 42.** With $d = 4$ there are two coordinate pairs, with rotation speeds θ₀ = 1 and θ₁ = 0.01 (the same 10000^(−2i/d) frequencies as Chapter 12). Each pair turns by position × θᵢ:"),
+            table(
+                ["Pair i", "Query pair", "Angle = 42 × θᵢ", "Rotated pair", "Length before → after"],
+                rope_rows(c),
+                note="How to read it: each pair is a point on a circle that turns by its angle, using the rotation of Chapter 12 (x cos a − y sin a, x sin a + y cos a). The last column shows the length never changes: RoPE moves directions, not sizes. Checked against the crate.",
+            ),
+            p(r"**Why only the difference survives.** For one pair, a dot product is |q| · |k| · cos(angle between them). Rotating the query by $m\theta$ and the key by $n\theta$ changes the angle between them by $(m - n)\theta$, whatever $m$ and $n$ are separately. Sum over the pairs and the whole score depends on the positions only through $m - n$:"),
             table(
                 ["Query position m", "Key position n", "m − n", "Score after RoPE"],
                 [[str(int(a)), str(int(b)), str(int(a - b)), f"{sc:.6f}"] for a, b, sc in rope],
@@ -135,7 +231,7 @@ def build(N) -> dict:
                     ["Parameters", "65 million", "8 billion"],
                     ["Training tokens", "~2.5 billion (target side)", "over 15 trillion"],
                 ],
-                note="The skeleton is recognisably the same: embeddings, stacked attention + FFN blocks with residuals and norms, a softmax over the vocabulary. Everything else is scale and the six swaps above.",
+                note=f"The skeleton is recognisably the same: embeddings, stacked attention + FFN blocks with residuals and norms, a softmax over the vocabulary. Everything else is scale and the six swaps above: {4096 // 512}× wider, about {8e9 / 65e6:.0f}× more parameters and about {15e12 / 2.5e9:,.0f}× more training tokens.",
             ),
         ),
         section(
