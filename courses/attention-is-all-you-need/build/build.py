@@ -9,6 +9,7 @@ check the output: no kit warnings, no em dashes, no navy colours, no broken loca
 Run with page slugs as arguments to build only those pages.
 """
 
+import ast
 import colorsys
 import importlib
 import json
@@ -95,12 +96,22 @@ def source_problems() -> list[str]:
     and an invalid escape such as "\\," or "\\c" inside a non-raw string is a LaTeX bug waiting to happen."""
     found = []
     for src in sorted((COURSE / "build").rglob("*.py")):
+        code = src.read_text(encoding="utf-8")
         with warnings.catch_warnings():
             warnings.simplefilter("error", SyntaxWarning)
             try:
-                compile(src.read_text(encoding="utf-8"), str(src), "exec")
+                compile(code, str(src), "exec")
             except (SyntaxWarning, SyntaxError) as e:
                 found.append(f"{src.relative_to(COURSE)}: {e}")
+                continue
+        # Valid escapes can still break LaTeX: "\text" holds a tab, "\frac" a form feed, "\beta" a
+        # backspace. No page string ever wants those characters, so any string constant holding one is a bug.
+        if src.parent.name not in ("pages", "lib"):
+            continue  # build.py itself searches for tabs on purpose
+        for node in ast.walk(ast.parse(code)):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and re.search(r"[\x07-\x0d]", node.value.replace("\n", "")):
+                found.append(f"{src.relative_to(COURSE)}:{node.lineno}: a string holds a control character "
+                             f"(a LaTeX command like \\text or \\frac in a non-raw string?)")
     return found
 
 

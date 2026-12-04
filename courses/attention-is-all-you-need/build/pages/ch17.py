@@ -14,6 +14,43 @@ def fmt_cost(v):
     return f"{v / 10 ** e:.1f} · 10^{e}"
 
 
+PAIRS = [("the cat sat on the mat", "the cat is on the mat"), ("a dog is in the garden", "a dog is in the garden")]
+
+
+def ngrams(words, n):
+    return [tuple(words[i:i + n]) for i in range(len(words) - n + 1)]
+
+
+def clipped(cand, ref, n):
+    """Matched (clipped) and total n-gram counts of one candidate against one reference."""
+    c, r = ngrams(cand.split(), n), ngrams(ref.split(), n)
+    matched = sum(min(c.count(g), r.count(g)) for g in set(c))
+    return matched, len(c)
+
+
+def bleu_rows(c):
+    """Modified precisions for sentence 1 and for the corpus, n = 1..4, checked against the crate."""
+    rows = []
+    for n in range(1, 5):
+        per = [clipped(cand, ref, n) for cand, ref in PAIRS]
+        m1, t1 = per[0]
+        mc, tc = sum(m for m, _ in per), sum(t for _, t in per)
+        assert abs(m1 / t1 - c["first_sentence_alone"]["precisions"][n - 1]) < 1e-12
+        assert abs(mc / tc - c["corpus"]["precisions"][n - 1]) < 1e-12
+        unmatched = [" ".join(g) for g in ngrams(PAIRS[0][0].split(), n) if g not in ngrams(PAIRS[0][1].split(), n)]
+        rows.append([str(n), f"{m1} / {t1} = {m1 / t1:.3f}", ", ".join(f"“{u}”" for u in unmatched) or "(none)", f"{mc} / {tc} = **{mc / tc:.3f}**"])
+    return rows
+
+
+def f1_example():
+    """Labelled spans (label, start, end) of a gold and a predicted parse of a 4-word sentence: an illustration."""
+    gold = {("S", 0, 4), ("NP", 0, 2), ("VP", 2, 4), ("PP", 3, 4)}
+    pred = {("S", 0, 4), ("NP", 0, 2), ("VP", 2, 4), ("NP", 3, 4)}
+    hit = len(gold & pred)
+    prec, rec = hit / len(pred), hit / len(gold)
+    return gold, pred, hit, prec, rec, 2 * prec * rec / (prec + rec)
+
+
 def build(N) -> dict:
     c = N["ch17"]
     corpus = c["corpus"]
@@ -21,6 +58,15 @@ def build(N) -> dict:
     t2 = paper.TABLE2
     pts = [(r[3], r[1], r[0]) for r in t2 if r[1] is not None and r[3] is not None]
     t3 = paper.TABLE3
+    b_rows = bleu_rows(c)
+    logs = [math.log(v) for v in c["corpus"]["precisions"]]
+    assert abs(c["corpus"]["brevity_penalty"] * math.exp(sum(logs) / 4) - c["corpus"]["score"]) < 1e-12
+    hours_base, hours_big, gpus, tflops = 12, 3.5 * 24, 8, 9.5e12
+    assert abs(hours_base * 3600 * gpus * tflops - c["flops_base"]) < 1e6 and abs(hours_big * 3600 * gpus * tflops - c["flops_big"]) < 1e6
+    tok_base, tok_big = 2 * 2.5e9, 2 * 7.5e9  # source + target tokens seen
+    assert abs(6 * 65e6 * tok_base - c["six_nd_base"]) < 1e6 and abs(6 * 213e6 * tok_big - c["six_nd_big"]) < 1e6
+    f_gold, f_pred, f_hit, f_p, f_r, f_f1 = f1_example()
+    wide = next(r for r in t3 if r[0] == "(C)" and r[1].get("d_model") == 1024)
     lessons = {
         "(A)": "heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)",
         "(B)": "smaller d_k hurts, at fewer parameters (Ch 08)",
@@ -54,6 +100,13 @@ def build(N) -> dict:
             eq(r"\text{BLEU} = \text{BP} \cdot \exp\!\Big(\tfrac{1}{4}\sum_{n=1}^{4} \log p_n\Big), \qquad \text{BP} = \begin{cases} 1 & c > r \\ e^{\,1 - r/c} & c \le r \end{cases}", None,
                r"$c$ = total candidate length, $r$ = total reference length. Papers report BLEU × 100."),
             p(f"Clipping in action: the candidate “the the the the the the the” against the reference “the cat is on the mat” has 7 unigrams, all “the”, but only {c['clip_matched']} are credited (the reference has two “the”s): $p_1 = {c['clip_matched']}/{c['clip_total']}$."),
+            p("**Counting, step by step.** For each n, list the candidate's n-grams and credit each one only as often as it appears in the reference. Sentence 1 has 6 words, so 6 unigrams, 5 bigrams, 4 trigrams and 3 four-grams:"),
+            table(
+                ["n", "Sentence 1: matched / total", "Sentence 1's n-grams with no match", "Both sentences together"],
+                b_rows,
+                note="How to read it: every unmatched n-gram contains “sat”, the one wrong word, so the damage grows with n: one wrong word spoils 1 of 6 unigrams but all 3 four-grams. For the corpus, matched and total counts are added across sentences first, then divided. Re-derived here and checked against the crate.",
+            ),
+            p(f"**Finishing the corpus score.** Candidate and reference both have {c['corpus']['candidate_len']} words, so BP = 1. The geometric mean of the four precisions is exp(¼ · ({' + '.join(f'ln {v:.3f}' for v in c['corpus']['precisions'])})) = exp(¼ · {sum(logs):.3f}) = {math.exp(sum(logs) / 4):.3f}, so BLEU = {c['corpus']['score'] * 100:.1f}. The brevity penalty matters for short outputs: “the cat” against the 6-word reference gets BP = e^(1 − 6/2) = {c['short_output']['brevity_penalty']:.3f}."),
             table(
                 ["", "Candidate", "Reference"],
                 [["sentence 1", "the cat sat on the mat", "the cat is on the mat"], ["sentence 2", "a dog is in the garden", "a dog is in the garden"]],
@@ -83,12 +136,13 @@ def build(N) -> dict:
                 annotations=[(x, y, name.replace(" [", " [").split(" [")[0], "#006f69" if name.startswith("Transformer") else "#b83d50") for x, y, name in pts], h=380),
                 "Higher and further left is better. Both Transformers score above every earlier model, ensembles included. The base model cost less to train than every earlier model with a reported cost; the big model cost less than the two ensembles, the same as GNMT + RL, and more than ConvS2S and MoE."),
             quote("§6.1", "On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4."),
-            p(f"**Where the FLOP numbers come from.** Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 8 × 9.5 TFLOPS = {c['flops_base']:.2e} (Table 2: 3.3 · 10¹⁸); big 84 h × 8 × 9.5 = {c['flops_big']:.2e} (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20) gives {c['six_nd_base']:.2e} and {c['six_nd_big']:.2e}: the same order of magnitude. Neither is a measurement: the paper multiplies hours by an assumed throughput, and 6ND is a decoder-only rule that here treats every parameter as active for every source and target token, which overcounts an encoder-decoder."),
+            p(f"**Where the FLOP numbers come from.** Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 3,600 s × 8 GPUs × 9.5 × 10¹² = {c['flops_base']:.2e} (Table 2: 3.3 · 10¹⁸); big 84 h × 3,600 × 8 × 9.5 × 10¹² = {c['flops_big']:.2e} (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20), counting source and target tokens, gives 6 × 65M × {tok_base:.1e} = {c['six_nd_base']:.2e} and 6 × 213M × {tok_big:.1e} = {c['six_nd_big']:.2e}: the same order of magnitude. Neither is a measurement: the paper multiplies hours by an assumed throughput, and 6ND is a decoder-only rule that here treats every parameter as active for every source and target token, which overcounts an encoder-decoder."),
             code_pair("scaling.rs", "paper_flops", "scaling.py", "flops"),
             callout("🐞 41.0 or 41.8?", "The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper. It matters for one comparison: 41.8 beats the earlier English-French ensembles (41.16 and 41.29) while 41.0 would not; either value beats every earlier single model (best: 40.56). Chapter 18 lists it with two other slips."),
         ),
         section(
             "table3", "🧪 Table 3: the ablations", "What each design choice is worth",
+            p(f"**How to read one row**: the row (C) with $d_{{\\text{{model}}}} = 1024$ widens the model; since $h$ stays 8, it also sets $d_k = d_v = {wide[1]['d_k']}$. Everything else is the base model. Its perplexity falls from {t3[0][2]} to {wide[2]} and its BLEU rises from {t3[0][3]} to {wide[3]}, at {wide[4]} million parameters instead of {t3[0][4]}: wider helps, at a price. Every row below reads the same way, against the base row."),
             p("Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
             table(
                 ["Group", "Change from base", "PPL (dev)", "BLEU (dev)", "Params (M)", "Lesson"],
@@ -105,6 +159,12 @@ def build(N) -> dict:
         section(
             "table4", "🌳 Table 4: parsing", "Does it work beyond translation?",
             p("**Constituency parsing** turns a sentence into a tree of phrases, written as a bracketed sequence like `(S (NP The cat) (VP sat))`. The output is longer than the input and tightly structured, a different kind of challenge. The metric is **F1**: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found)."),
+            p("**F1 in miniature.** A parse is scored as a set of labelled spans: (phrase label, first word, last word). Suppose a 4-word sentence has the true spans below, and the parser gets one label wrong:"),
+            table(
+                ["", "Labelled spans (label, start, end)"],
+                [["Gold tree", ", ".join(f"{l} {a}-{b}" for l, a, b in sorted(f_gold))], ["Predicted tree", ", ".join(f"{l} {a}-{b}" for l, a, b in sorted(f_pred))]],
+                note=f"How to read it: {f_hit} of the {len(f_pred)} predicted spans are in the gold tree, so precision = {f_hit}/{len(f_pred)} = {f_p:.2f}; {f_hit} of the {len(f_gold)} gold spans were found, so recall = {f_r:.2f}. F1 = 2 × precision × recall ÷ (precision + recall) = {f_f1:.2f}, or {f_f1 * 100:.0f} in Table 4's units. (An illustration, not from the paper.)",
+            ),
             table(
                 ["Parser", "Training", "WSJ 23 F1"],
                 [[f"**{m}**" if m.startswith("Transformer") else m, t_, f"{f1:g}"] for m, t_, f1 in paper.TABLE4],
