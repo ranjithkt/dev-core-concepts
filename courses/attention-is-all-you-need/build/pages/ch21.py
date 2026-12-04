@@ -1,6 +1,8 @@
 """Chapter 21: inference at scale: prefill and decode, KV cache, GQA memory, long context, FlashAttention,
 sampling, speculative decoding, quantization, prompt caching."""
 
+import math
+
 from lib import course
 from lib.core import bullets, callout, code_pair, code_rust, eq, figure, figures, menu, p, quiz, quote, section, steps, table
 from lib.svg import Svg, bar_chart, heatmap
@@ -68,6 +70,26 @@ def spec_fig() -> str:
     return s.render()
 
 
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def online_softmax_rows(logits, split: int):
+    """FlashAttention's running softmax on one row, in two tiles (second tile first, so the max changes)."""
+    tiles = [logits[split:], logits[:split]]
+    m, total, rows = float("-inf"), 0.0, []
+    for k, tile in enumerate(tiles, 1):
+        new_m = max(m, max(tile))
+        rescale = math.exp(m - new_m) if m != float("-inf") else 0.0
+        total = total * rescale + sum(math.exp(z - new_m) for z in tile)
+        rows.append([str(k), ", ".join(f"{z:g}" for z in tile), f"{new_m:g}",
+                     "first tile" if k == 1 else f"old sum × e^({m:g} − {new_m:g}) = × {rescale:.4f}", f"{total:.4f}"])
+        m = new_m
+    direct = sum(math.exp(z - max(logits)) for z in logits)
+    assert close(total, direct)
+    return rows, m, total
+
+
 def build(N) -> dict:
     c = N["ch21"]
     kv = c["kv_cache_gib"]
@@ -75,10 +97,44 @@ def build(N) -> dict:
     att_mem = c["attention_matrix_gib_32_heads_fp16"]
     vocab = ["A", "B", "C", "D", "E"]
     bytes_per = [("fp32", 4), ("bf16 / fp16", 2), ("int8", 1), ("int4", 0.5)]
+    d = 4096
+    for r in cost:
+        n = int(r["n"])
+        assert close(r["with_cache"], n * 2 * d * d, 1) and close(r["without_cache"], n * (n + 1) // 2 * 2 * d * d, 1)
+    layers, heads, d_head, fp16 = 32, 32, 128, 2
+    for r in kv:
+        assert close(r["mha_32_heads_gib"], 2 * layers * heads * d_head * r["tokens"] * fp16 / 2 ** 30)
+    for n_tok, gib in att_mem:
+        assert close(gib, n_tok * n_tok * heads * fp16 / 2 ** 30)
+    on_rows, on_m, on_total = online_softmax_rows(c["logits"], 2)
+    assert close(math.exp(c["logits"][0] - on_m) / on_total, c["probs"][0])
+    order = sorted(range(5), key=lambda i: -c["probs"][i])
+    cum, acc = [], 0.0
+    for i in order:
+        acc += c["probs"][i]
+        cum.append(acc)
+    keep_k = order[:2]
+    assert all(close(c["top_k2"][i], c["probs"][i] / sum(c["probs"][j] for j in keep_k)) for i in keep_k)
+    n_p = next(k for k, v in enumerate(cum, 1) if v >= 0.8)
+    keep_p = order[:n_p]
+    assert all(close(c["top_p08"][i], c["probs"][i] / cum[n_p - 1]) for i in keep_p)
+    lo, ranges = 0.0, []
+    for i, pr in enumerate(c["probs"]):
+        ranges.append((lo, lo + pr))
+        lo += pr
+    for u, pick in c["samples"]:
+        assert ranges[int(pick)][0] <= u < ranges[int(pick)][1]
+    params7, prompt_tok, sys_tok, q_tok, bw = 7e9, 1000, 10_000, 200, 1e12
+    weights = [0.12, -0.5, 0.33, 0.9]  # illustrative weights for the int8 example
+    scale = max(abs(w) for w in weights) / 127
+    q8 = [round(w / scale) for w in weights]
+    deq = [q * scale for q in q8]
+    drafts = [("the", 0.6, 0.7), ("cat", 0.5, 0.4), ("sat", 0.7, 0.8), ("up", 0.4, 0.05)]  # illustrative q (draft) and p (big)
     sections = [
         section(
             "phases", "⚡ Two phases", "Prefill, then decode",
             figure(phases(), "Training processes whole sequences in parallel (Chapter 10). Generation can only do that for the prompt; after that it is one token at a time (Chapter 01)."),
+            p(f"**The two phases in numbers**, for a 7B-parameter model (forward pass ≈ 2 FLOPs per parameter per token, Chapter 20). Prefilling a {prompt_tok:,}-token prompt is 2 × 7B × {prompt_tok:,} = {2 * params7 * prompt_tok:.1e} FLOPs, but all in one parallel pass: plenty of arithmetic for every weight read from memory. Each decode step is only 2 × 7B = {2 * params7:.1e} FLOPs, yet it must still read all {params7 * 2 / 2 ** 30:.0f} GiB of 16-bit weights. On a GPU that moves about 1 TB per second (an assumed round number), reading them takes about {params7 * 2 / bw * 1000:.0f} ms, so one sequence decodes at most about {bw / (params7 * 2):.0f} tokens per second, however fast the arithmetic units are. That is what memory-bound means, and why servers batch many users' decode steps together."),
             p("The paper's training was massively parallel; its inference (Chapter 16) was a sequential beam search over short sentences. For a chatbot with long prompts and long answers, inference becomes the expensive part, and the paper's Table 1 cost model explains most of the tricks below."),
         ),
         section(
@@ -92,12 +148,13 @@ def build(N) -> dict:
             table(
                 ["Tokens generated (d = 4,096)", "K, V projection work without a cache", "with a cache", "saving"],
                 [[f"{r['n']:,}", f"{r['without_cache']:.2e}", f"{r['with_cache']:.2e}", f"{r['without_cache'] / r['with_cache']:,.0f}×"] for r in cost],
-                note="Without a cache, step t re-projects all t tokens: quadratic total work. With it, each token is projected once: linear.",
+                note="How to read it: projecting one token's key and value costs 2 × 4,096² multiply-adds. Without a cache, step t re-projects all t tokens, so n steps cost (1 + 2 + … + n) = n(n + 1)/2 times that: quadratic. With a cache each token is projected once: n times. Every row re-checked against the crate.",
             ),
         ),
         section(
             "kv-memory", "💾 The price: memory", "Why GQA and MQA exist",
             eq(r"\text{KV bytes} = 2 \times \text{layers} \times \text{KV heads} \times d_{\text{head}} \times \text{tokens} \times \text{bytes per number}"),
+            p(f"**Worked for 4,096 tokens with 32 KV heads**: 2 (a key and a value) × {layers} layers × {heads} heads × {d_head} numbers × 4,096 tokens × {fp16} bytes = {2 * layers * heads * d_head * 4096 * fp16:,} bytes = {2 * layers * heads * d_head * 4096 * fp16 / 2 ** 30:g} GiB. Grouped-query attention keeps 8 KV heads instead of 32, a quarter of that; multi-query keeps 1, a thirty-second."),
             table(
                 ["Context length", "MHA: 32 KV heads", "GQA: 8 KV heads", "MQA: 1 KV head"],
                 [[f"{r['tokens']:,.0f} tokens", f"{r['mha_32_heads_gib']:g} GiB", f"{r['gqa_8_heads_gib']:g} GiB", f"{r['mqa_1_head_gib']:g} GiB"] for r in kv],
@@ -114,6 +171,12 @@ def build(N) -> dict:
             table(
                 ["Tokens", "n × n scores, 32 heads, 16-bit, one layer"],
                 [[f"{n:,.0f}", f"{g:,.1f} GiB"] for n, g in att_mem],
+            ),
+            p(f"**How the n × n grid can be skipped: a running softmax.** Softmax needs the row's maximum and the sum of exponentials, which seems to require the whole row first. It does not. Process the row in tiles, keep a running maximum and a running sum, and whenever a new tile raises the maximum, shrink the old sum by e^(old max − new max). Here is the row of logits ({', '.join(f'{z:g}' for z in c['logits'])}) in two tiles, the second tile first:"),
+            table(
+                ["Tile", "Scores in the tile", "Running max", "Adjusting the old sum", "Running sum of e^(score − max)"],
+                on_rows,
+                note=f"How to read it: after the last tile the sum, {on_total:.4f}, is exactly what you get from the whole row at once, so the first token's probability e^(2 − 2) ÷ {on_total:.4f} = {1 / on_total:.4f} matches the softmax of the sampling section below (checked). FlashAttention does this for whole blocks of rows, keeping each tile in fast on-chip memory, and accumulates the weighted values the same way.",
             ),
             figure(tiles(), "FlashAttention (Dao et al. 2022) never stores the full grid: it walks over tiles of K and V, keeping a running max and sum for the softmax, so it computes the same math as equation 1 (up to floating-point rounding) with a fraction of the memory traffic."),
             bullets(
@@ -135,12 +198,24 @@ def build(N) -> dict:
                 (bar_chart(list(zip(vocab, c["top_k2"], ["#006f69"] * 5)), "top-k, k = 2", w=300, h=240, digits=2), "Top-k: keep the 2 best, renormalise."),
                 (bar_chart(list(zip(vocab, c["top_p08"], ["#166744"] * 5)), "top-p, p = 0.8", w=300, h=240, digits=2), "Top-p (nucleus): keep the smallest set reaching 80%."),
             ),
+            p("**Worked on the same five tokens.** Sort by probability and keep a running total; top-k keeps the first k, top-p keeps the first ones whose running total reaches p, and both renormalise what they keep:"),
+            table(
+                ["Token", "Probability", "Running total (sorted)", "Top-k (k = 2)", "Top-p (p = 0.8)"],
+                [[vocab[i], f"{c['probs'][i]:.3f}", f"{cum[r]:.3f}", f"{c['top_k2'][i]:.3f}" if c["top_k2"][i] else "dropped", f"{c['top_p08'][i]:.3f}" if c["top_p08"][i] else "dropped"] for r, i in enumerate(order)],
+                note=f"How to read it: top-p needs {n_p} tokens because two only reach {cum[1]:.3f}, short of 0.8. Renormalising means dividing each kept probability by the kept total. Checked against the crate.",
+            ),
+            p("**Drawing the token.** Lay the probabilities end to end on a line from 0 to 1 and pick a uniform random number u: the token whose stretch contains u is the sample. " + "; ".join(f"u = {u:g} falls in {vocab[int(k)]}'s stretch {ranges[int(k)][0]:.3f} to {ranges[int(k)][1]:.3f}" for u, k in c["samples"]) + ". Likely tokens own long stretches, so they come up more often, but any token can."),
             code_pair("sampling.rs", "top_p", "modern.py", "sampling",
                       note="Temperature 0 (or greedy) makes a model deterministic in principle, though floating-point and batching effects on real servers can still introduce tiny variations."),
         ),
         section(
             "speculative", "🏎️ Speculative decoding", "Guess cheaply, verify in parallel",
             figure(spec_fig(), "A small model proposes several tokens; the large model scores all of them in one parallel pass (like prefill) and accepts them one by one until the first rejection."),
+            table(
+                ["Drafted token", "Draft model q(x)", "Big model p(x)", "Accept with probability min(1, p/q)"],
+                [[f"`{w}`", f"{q:g}", f"{pp:g}", f"{min(1.0, pp / q):.3f}"] for w, q, pp in drafts],
+                note="Illustrative numbers. How to read it: when the big model likes a drafted token at least as much as the draft did, it is always kept; when it likes it less, it is kept only sometimes; “up”, which the big model finds unlikely, is almost always rejected and replaced. On average the big model then emits several tokens per pass instead of one.",
+            ),
             p("Decoding is slow because each big-model step does a full pass for one token. Checking k drafted tokens takes one big-model forward pass over k positions, because checking is parallel (Chapter 10's teacher-forcing trick, reused at inference). Each drafted token x is accepted with probability min(1, p(x)/q(x)), where p is the big model's probability and q the draft's; at the first rejection a replacement is sampled from the leftover probability mass, and if every draft passes, one bonus token comes for free. This rule (Leviathan et al. 2023; Chen et al. 2023) keeps the output distribution exactly that of the big model. With greedy decoding it reduces to “keep drafts while they match the big model's top choice”. Speedups of about 2 to 3× are commonly reported, depending on the draft model, batch size and hardware."),
         ),
         section(
@@ -148,11 +223,13 @@ def build(N) -> dict:
             table(
                 ["Number format", "Bytes per parameter", "7B model weights"],
                 [[name, f"{b:g}", f"{7e9 * b / 2 ** 30:,.1f} GiB"] for name, b in bytes_per],
-                note="The paper priced its training with single-precision (32-bit) GPU throughput. Models are now usually trained in bf16 and often served in 8 or 4 bits, with careful methods (GPTQ, AWQ, ...) to limit the quality loss. When decoding is limited by memory traffic (common at small batch sizes) and efficient low-bit kernels exist, fewer bytes per weight means more tokens per second.",
+                note="How to read it: weights × bytes per weight (1 GiB = 2³⁰ bytes). The paper priced its training with single-precision (32-bit) GPU throughput. Models are now usually trained in bf16 and often served in 8 or 4 bits, with careful methods (GPTQ, AWQ, ...) to limit the quality loss. When decoding is limited by memory traffic (common at small batch sizes) and efficient low-bit kernels exist, fewer bytes per weight means more tokens per second.",
             ),
+            p(f"**Quantization in miniature (int8).** Take four weights {tuple(weights)}. Pick one scale for the group so the largest magnitude maps to 127, the biggest 8-bit value: scale = {max(abs(w) for w in weights):g} ÷ 127 = {scale:.6f}. Store round(w ÷ scale) as 8-bit integers: {tuple(q8)}. To use them, multiply back by the scale: {tuple(round(x, 4) for x in deq)}. The worst error is {max(abs(a - b) for a, b in zip(weights, deq)):.4f}, for a quarter of the memory of 32-bit floats. (Illustrative weights; real methods such as GPTQ and AWQ choose groups and scales more cleverly to protect the weights that matter most.)"),
         ),
         section(
             "prompt-cache", "♻️ Prompt caching", "Why providers discount repeated prompts",
+            p(f"**Worked.** An agent sends a {sys_tok:,}-token system prompt (instructions, tool schemas, skills) followed by a {q_tok}-token new question. Without caching, every request prefills {sys_tok + q_tok:,} tokens; with the prefix cached, only {q_tok}, so {sys_tok / (sys_tok + q_tok):.0%} of the prefill work is skipped and the first answer token arrives that much sooner."),
             p(
                 "If many requests start with the same long prefix (a system prompt, a big document, your agent's tool definitions and skills), the KV cache for that prefix is identical every time. Serving systems keep it around and skip the prefill for the shared part. That is what “prompt caching” in LLM APIs is: the KV cache of this chapter, reused across requests. It is why cached input tokens are cheaper and faster, and why putting the stable part of a prompt first and the changing part last pays off. 💡",
             ),
