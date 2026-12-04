@@ -67,6 +67,9 @@ def scan(path: Path) -> list[str]:
     # A LaTeX command like \approx inside a plain (non-raw) f-string becomes a control character (\a = bell).
     for ch in sorted(set(re.findall(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text))):
         problems.append(f"control character U+{ord(ch):04X} (a backslash escape in a non-raw string?)")
+    # A tab outside code blocks is almost always \t from "\times" or "\theta" in a non-raw string.
+    if "\t" in re.sub(r"<pre[\s\S]*?</pre>", "", text):
+        problems.append("tab character outside a code block (a \\t escape in a non-raw string, like \\times?)")
     for m in HEX.finditer(text):
         hx = m.group(1) or "".join(ch * 2 for ch in m.group(2))
         r, g, b = (int(hx[i : i + 2], 16) for i in (0, 2, 4))

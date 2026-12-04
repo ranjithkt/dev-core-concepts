@@ -44,6 +44,20 @@ def paths() -> str:
     return s.render()
 
 
+def formula_rows(n50, n: int = 50, d: int = 512, k: int = 3, r: int = 10):
+    """Table 1's leading-order terms with n = 50, d = 512 plugged in, checked against the crate."""
+    rows = [
+        ("Self-attention", "n² pairs, each a d-long dot product", f"{n}² × {d}", n * n * d, n50["self_attention"], "1 (one hop)"),
+        ("Recurrent", "n steps, each a d-vector times a d × d matrix", f"{n} × {d}²", n * d * d, n50["recurrent"], f"{n - 1} hops"),
+        ("Convolution, k = 3", "n positions, each mixing k neighbours through a d × d matrix", f"{k} × {n} × {d}²", k * n * d * d, n50["convolution_k3"],
+         f"about {n50['conv_path_contiguous_k3']:.0f} layers (n/k), or {n50['conv_path_dilated_k3']:.1f} dilated (log_k n)"),
+        (f"Restricted attention, r = {r}", "n positions, each a dot product with r neighbours", f"{r} × {n} × {d}", r * n * d, n50["restricted_r10"], f"about {n // r} layers (n/r)"),
+    ]
+    assert all(abs(mine - crate) < 1e-6 for *_, mine, crate, _p in rows)
+    assert abs(n50["conv_path_contiguous_k3"] - n / k) < 1e-12 and abs(n50["conv_path_dilated_k3"] - math.log(n, k)) < 1e-12
+    return [[name, why, f"{worked} = {mine:,.0f}", path] for name, why, worked, mine, _c, path in rows]
+
+
 def build(N) -> dict:
     c = N["ch14"]
     n50 = c["n50"]
@@ -61,6 +75,7 @@ def build(N) -> dict:
                     ["Maximum path length", "How many layers or steps must a signal cross between two positions?", "Long-range learning: short paths, easy gradients (Chapter 06)."],
                 ],
             ),
+            p("In everyday terms: complexity is the size of the bill; sequential operations is how long the queue is when there is only one checkout (more cashiers do not help if every customer must wait for the one before); maximum path length is how many people a message passes through in a game of telephone before it reaches the other end. A good layer is cheap, has no queue and passes messages directly."),
             quote("§4 Why Self-Attention", "One key factor affecting the ability to learn such dependencies is the length of the paths forward and backward signals have to traverse in the network. The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]."),
         ),
         section(
@@ -75,13 +90,20 @@ def build(N) -> dict:
                 ],
                 note="n = sequence length, d = representation width, k = convolution kernel size, r = neighbourhood size. From the paper's Table 1.",
             ),
-            figure(paths(), "Maximum path length, drawn for 8 positions. The recurrent chain needs n − 1 hops, a dilated convolution about log₂ n layers, self-attention one."),
+            p("**Where each formula comes from**, with a 50-token sentence and $d = 512$ plugged in:"),
+            table(
+                ["Layer", "Count the work", "Worked for n = 50, d = 512", "Steps between word 1 and word 50"],
+                formula_rows(n50),
+                note="How to read it: each “count the work” line multiplies how many things happen by how much each one costs. Big-O keeps only these leading terms and drops constants (Chapter 08 counted the full multi-head layer, projections included). Every value was re-derived here and checked against the crate.",
+            ),
+            figure(paths(), "Maximum path length, drawn for 8 positions. How to read it: follow the thick line from the first position to the last. The recurrent chain needs n − 1 hops, a dilated convolution about log₂ n layers, self-attention one."),
             code_pair("complexity.rs", "table1", "scaling.py", "table1"),
         ),
         section(
             "numbers", "🔢 Plug in real numbers", "Where self-attention wins, and where it loses",
-            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and $d = 512$ into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} (10× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
+            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and $d = 512$ into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} ({n50['recurrent'] / n50['self_attention']:.0f}× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
             quote("§4", "In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence length n is smaller than the representation dimensionality d, which is most often the case with sentence representations used by state-of-the-art models in machine translations."),
+            p(r"**Where the crossover sits.** Self-attention costs $n^2 d$ and recurrence $n d^2$. Divide both by $n d$: the comparison becomes $n$ against $d$. So self-attention is cheaper exactly when the sentence is shorter than the model is wide. With $d = 512$: at $n = 50$ the ratio $d/n$ is about 10, the factor above; at $n = 512$ the two tie; at $n = 4{,}096$ recurrence is 8 times cheaper, at least by these leading terms."),
             figure(line_chart([
                 {"label": "self-attention n²d", "points": [(r["n"], r["self_attention"]) for r in ser], "color": "teal", "markers": True},
                 {"label": "recurrent nd²", "points": [(r["n"], r["recurrent"]) for r in ser], "color": "coral", "markers": True},
@@ -93,7 +115,7 @@ def build(N) -> dict:
             table(
                 ["n (tokens)", "projections 4nd²", "attention matrix 2n²d", "feed-forward 2n·d·d_ff", "attention-matrix share"],
                 [[f"{r['n']:,.0f}", f"{r['projections']:.2e}", f"{r['attention_matrix']:.2e}", f"{r['feed_forward']:.2e}", f"{r['attention_share']:.1%}"] for r in layer],
-                note="A whole encoder layer at d = 512, d_ff = 2048 (multiply-adds). At sentence length the n² part is a rounding error; at 32K tokens it is most of the bill. Chapter 21 is about living with that.",
+                note="A whole encoder layer at d = 512, d_ff = 2048 (multiply-adds). How to read it: the first two columns grow with n, the third with n², and the last column is the third's share of the total. At sentence length the n² part is a rounding error; at 32K tokens it is most of the bill. Chapter 21 is about living with that.",
             ),
             callout("📈 2017 versus 2026", "In 2017, n (tens of tokens) was far below d (512), so the n² term was a non-issue. Today's LLMs read prompts of 100,000+ tokens with d in the thousands: n ≫ d, and attention's quadratic cost dominates. The same Table 1 explains both why the Transformer won and why long context is expensive."),
         ),
@@ -102,6 +124,7 @@ def build(N) -> dict:
             bullets(
                 r"A convolution with kernel width $k < n$ connects only nearby positions; linking all pairs needs $O(n/k)$ stacked layers (contiguous kernels) or $O(\log_k n)$ (dilated kernels, as in ByteNet).",
                 r"Convolutions cost about $k$ times a recurrent layer. **Separable** convolutions cut that to $O(k \cdot n \cdot d + n \cdot d^2)$, and the paper notes that even with $k = n$ this equals the cost of a self-attention layer plus a feed-forward layer: “the approach we take in our model”.",
+                r"What “separable” means: split the convolution into two cheap parts. First a **depthwise** step: each of the $d$ features is slid over its $k$ neighbours on its own, with no mixing between features ($k \cdot n \cdot d$). Then a **pointwise** step: at each position, one $d \times d$ matrix mixes the features ($n \cdot d^2$). Set $k = n$ and the first part is $n^2 d$, the shape of self-attention's mixing across positions; the second is $n d^2$, the shape of the per-token feed-forward layer. The Transformer layer is that same two-part recipe, with the fixed window replaced by learned, content-dependent attention weights.",
                 r"For very long inputs, attention could be **restricted** to a window of $r$ neighbours: cost $O(r \cdot n \cdot d)$, path length $O(n/r)$. The authors “plan to investigate this approach further in future work”, and the field did (sliding-window attention, Chapter 21).",
             ),
             quote("§4", "As side benefit, self-attention could yield more interpretable models. We inspect attention distributions from our models and present and discuss examples in the appendix."),

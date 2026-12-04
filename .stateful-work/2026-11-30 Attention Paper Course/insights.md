@@ -85,6 +85,7 @@
 - Check log is NOT written by running the script: regenerate with `cd code/python && ../../.venv/Scripts/python check_against_rust.py > ../../raw/check_against_rust.txt` (README), then rebuild index (it shows the count). Now 119 of 119.
 - f-string traps: LaTeX in a plain f-string (\a in \approx = bell; braces {-17} evaluate as Python). Use doubled braces/backslashes; build.py now flags control characters. Format numbers with g() that never prints -0 and brackets negatives in products ((-0.9)², 0.9×(-0.9)).
 - latex2mathml does not support `\[4pt]` row spacing (rendered a literal “[4pt]” in ch10's cases equation); use a plain `\`. Grep pages for `pt]` when adding cases/aligned math.
+- Scripted edits with non-raw Python strings turn 	 in 	imes into a TAB (a heredoc fix did not stick; the Edit tool did). build.py now flags tabs outside <pre> and control characters. Prefer the Edit tool or raw strings for LaTeX.
 - Multi-series log charts: give y_range with headroom and put the legend where the data is not (line_chart legend="bottom-left").
 
 ## Sanity estimate (to verify by code later)
