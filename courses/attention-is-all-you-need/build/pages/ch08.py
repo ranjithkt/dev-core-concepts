@@ -3,6 +3,7 @@
 import math
 
 from lib import course
+from lib.paper import TABLE3
 from lib.core import bullets, callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, bar_chart, heatmap, line_chart
 
@@ -22,16 +23,73 @@ def pipeline() -> str:
     return s.render()
 
 
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def vec(v, f=g) -> str:
+    return "(" + ", ".join(f(x) for x in v) + ")"
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def scaled_rows(c, tok, d_k: int = 2):
+    """Every query row: raw scores, divided by sqrt(d_k), softmax; checked against the crate."""
+    rows = []
+    for t, raw, sc, w, uw in zip(tok, c["raw_scores"], c["scaled_scores"], c["weights"], c["unscaled_weights"]):
+        mine = [r / math.sqrt(d_k) for r in raw]
+        ex = [math.exp(z) for z in mine]
+        assert all(close(a, b) for a, b in zip(mine, sc)) and all(close(e / sum(ex), ww) for e, ww in zip(ex, w))
+        rows.append([t, vec(raw), vec(sc, lambda v: f"{v:.3f}"), vec(uw, lambda v: f"{v:.3f}"), f"**{vec(w, lambda v: f'{v:.3f}')}**"])
+    return rows
+
+
+def output_terms(c, v, i: int = 0):
+    w, out = c["weights"][i], c["output"][i]
+    got = [sum(w[j] * v[j][d] for j in range(len(w))) for d in range(len(out))]
+    assert all(close(a, b) for a, b in zip(got, out))
+    return " + ".join(f"{ww:.3f}×{vec(vv)}" for ww, vv in zip(w, v)), vec(out, lambda x: f"{x:.3f}")
+
+
+def gap_rows(c, gaps=(0, 1, 2, 4, 6, 8, 10, 15, 20)):
+    rows = []
+    by_gap = {gap: (pw, d) for gap, pw, d in c["two_class_gradient"]}
+    for gap in gaps:
+        pw, d = by_gap[float(gap)]
+        assert close(pw, 1 / (1 + math.exp(-gap))) and close(d, pw * (1 - pw))
+        rows.append([g(gap), f"{pw:.6g}", f"{1 - pw:.3g}", f"**{d:.3g}**"])
+    return rows
+
+
+def sat_rows(su, ss, d_k: int = 64):
+    rows = []
+    for i, (a, pa, b, pb) in enumerate(zip(su["scores"], su["probs"], ss["scores"], ss["probs"])):
+        assert close(a / math.sqrt(d_k), b, 1e-9)
+        rows.append([f"k{i + 1}", f"{a:.2f}", f"{pa:.2g}", f"{b:.3f}", f"{pb:.3f}"])
+    return rows
+
+
 def build(N) -> dict:
     c = N["ch08"]
     tok = ["the", "cat", "sat"]
     var = c["variance"]
     su, ss = c["saturation_unscaled"], c["saturation_scaled"]
-    two = [(g, d) for g, _, d in c["two_class_gradient"]]
+    two = [(gap, d) for gap, _, d in c["two_class_gradient"]]
+    terms, out0 = output_terms(c, N["ch07"]["v"])
+    rows_b = [r for r in TABLE3 if r[0] in ("base", "(B)")]
+    gap_u = sorted(su["scores"])[-1] - sorted(su["scores"])[-2]
+    gap_s = sorted(ss["scores"])[-1] - sorted(ss["scores"])[-2]
+    enc = N["ch14"]["encoder_layer_d512"]
+    slopes = {gap: d for gap, _, d in c["two_class_gradient"]}
+    slope0, slope10 = slopes[0.0], slopes[10.0]
+    bleu_drop = rows_b[0][3] - min(r[3] for r in rows_b)
     sections = [
         section(
             "equation", "⚖️ Equation 1", "Every symbol, named",
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
+            p("Read it from the inside out, the way the computer runs it: multiply $Q$ by $K^T$, divide every entry by $\\sqrt{d_k}$, softmax each row, multiply by $V$. In type-signature terms it is `fn attention(q: [n_q × d_k], k: [n_k × d_k], v: [n_k × d_v]) -> [n_q × d_v]`: one output row per query, as wide as a value."),
             table(
                 ["Symbol", "Shape", "Meaning", "Seen in"],
                 [
@@ -45,23 +103,24 @@ def build(N) -> dict:
                     ["$(\\dots)\\,V$", "$n_q \\times d_v$", "weighted sum of values", "Ch 07"],
                 ],
             ),
-            figure(pipeline(), "The paper's Figure 2 (left) as a pipeline. The mask step is optional: the decoder's causal mask, or a padding mask when a batch contains padding (Chapter 10)."),
+            figure(pipeline(), "The paper's Figure 2 (left) as a pipeline. How to read it: left to right is the order of computation; the grey box is optional. The mask step is the decoder's causal mask, or a padding mask when a batch contains padding (Chapter 10)."),
             quote("§3.2.1 Scaled Dot-Product Attention", "We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values."),
         ),
         section(
             "running", "🔢 The running example, scaled", "Same numbers as Chapter 07, plus one division",
-            p(r"Here $d_k = 2$, so every raw score is divided by $\sqrt{2} \approx 1.414$ before the softmax. Watch the weights get a little less extreme:"),
+            p(r"Here $d_k = 2$, so every raw score is divided by $\sqrt{2} \approx 1.414$ before the softmax. All three rows, with the unscaled weights from Chapter 07 for comparison:"),
+            table(
+                ["Query", "Raw scores Q Kᵀ", "÷ √2", "Weights without scaling (Ch 07)", "Weights with scaling (equation 1)"],
+                scaled_rows(c, tok),
+                note=f"How to read a row: dividing shrinks every gap by the same factor, so the ranking never changes, but the exponential has less to exaggerate. In row “the” the gap between “cat” and “sat” shrinks from 2 to {2 / math.sqrt(2):.3f}, and the weight ratio from e² ≈ {c['unscaled_weights'][0][1] / c['unscaled_weights'][0][2]:.1f} to e^{2 / math.sqrt(2):.3f} ≈ {c['weights'][0][1] / c['weights'][0][2]:.1f}.",
+            ),
             figures(
                 (heatmap(c["raw_scores"], tok, tok, "Q Kᵀ", cell=60, digits=0, hi="purple"), "Raw scores"),
                 (heatmap(c["scaled_scores"], tok, tok, "Q Kᵀ / √2", cell=60, digits=3, hi="purple"), "Scaled by 1/√d_k"),
                 (heatmap(c["weights"], tok, tok, "softmax", cell=60, digits=3, hi="teal"), "Weights (rows sum to 1)"),
             ),
-            table(
-                ["Query", "Unscaled weights (Ch 07)", "Scaled weights (equation 1)"],
-                [[t, " · ".join(f"{v:.3f}" for v in a), " · ".join(f"{v:.3f}" for v in b)] for t, a, b in zip(tok, c["unscaled_weights"], c["weights"])],
-                note="Same ranking, softer distribution. With d_k = 2 the difference is mild; with d_k = 64 it is dramatic, as the experiment below shows.",
-            ),
-            figure(heatmap(c["output"], tok, ["out1", "out2"], "Attention(Q, K, V)", cell=70, digits=3, hi="teal"), "The final output of equation 1 for “the cat sat”."),
+            p(f"The last step is unchanged from Chapter 07: blend the values with the new weights. Row “the”: {terms} = **{out0}**, a little less “cat” than before because the weights are a little less extreme."),
+            figure(heatmap(c["output"], tok, ["out1", "out2"], "Attention(Q, K, V)", cell=70, digits=3, hi="teal"), "The final output of equation 1 for “the cat sat”. With $d_k = 2$ the difference is mild; with $d_k = 64$ it is dramatic, as the rest of this chapter shows."),
             code_pair("attention.rs", "scaled_dot_product_attention", "attention.py", "scaled_dot_product_attention",
                       note="The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in `F.scaled_dot_product_attention` returns only the output, and on a GPU it may dispatch to fused kernels such as FlashAttention, depending on device, data type and shapes (Chapter 21). The cross-check confirms all three agree here."),
         ),
@@ -69,6 +128,8 @@ def build(N) -> dict:
             "footnote4", "🔍 Footnote 4", "Why dot products grow with the dimension",
             p("The paper justifies the scaling in one footnote. Let us unpack it slowly, because it is the only piece of probability in the whole architecture."),
             quote("Footnote 4", "To illustrate why the dot products get large, assume that the components of q and k are independent random variables with mean 0 and variance 1. Then their dot product, q · k = Σ qi ki, has mean 0 and variance dk."),
+            p("**The intuition first: a random walk.** Flip a coin 64 times and take a step forward for heads, back for tails. On average you end where you started, but you are rarely exactly there: the typical distance from the start is √64 = 8 steps. A dot product of random vectors is the same walk: 64 terms $q_i k_i$, each randomly positive or negative, adding up. The more terms, the further the sum typically wanders, growing like the square root of the count."),
+            p("**Why assume mean 0 and variance 1?** Because that is roughly where vectors sit at the start of training: weights are initialised that way, and the normalisation layers of Chapter 11 keep activations near that scale. The footnote describes the model on day one, which is exactly when a frozen softmax would do the most damage."),
             bullets(
                 r"**Mean.** Each term $q_i k_i$ has mean $E[q_i]\,E[k_i] = 0 \times 0 = 0$ (independence lets us multiply means). A sum of zero-mean terms has mean 0.",
                 r"**Variance of one term.** $\text{Var}(q_i k_i) = E[q_i^2 k_i^2] - (E[q_i k_i])^2 = E[q_i^2]\,E[k_i^2] - 0 = 1 \times 1 = 1$.",
@@ -78,44 +139,69 @@ def build(N) -> dict:
             eq(r"\operatorname{Var}(q \cdot k) = \sum_{i=1}^{d_k} \operatorname{Var}(q_i k_i) = d_k \quad\Longrightarrow\quad \operatorname{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{d_k}{d_k} = 1"),
             p("Do not trust algebra? Neither does the Rust crate. It draws 20,000 random pairs for each $d_k$ and measures:"),
             table(
-                ["d_k", "measured mean of q·k", "measured variance of q·k", "variance after ÷ √d_k"],
-                [[str(r["d_k"]), f"{r['mean']:.3f}", f"{r['variance']:.2f}", f"{r['scaled_variance']:.3f}"] for r in var],
-                note="Variance tracks d_k (theory: exactly d_k); after scaling it sits at about 1 for every dimension.",
+                ["d_k", "measured mean of q·k", "measured variance of q·k", "typical size √variance (theory √d_k)", "variance after ÷ √d_k"],
+                [[str(r["d_k"]), f"{r['mean']:.3f}", f"{r['variance']:.2f}", f"{math.sqrt(r['variance']):.2f} ({math.sqrt(r['d_k']):.2f})", f"{r['scaled_variance']:.3f}"] for r in var],
+                note="How to read it: the mean stays near 0, the variance tracks d_k (theory: exactly d_k), and so the typical score size grows like √d_k: about 8 at the paper's d_k = 64. After scaling the variance sits at about 1 for every dimension.",
             ),
             figure(line_chart([
                 {"label": "variance of q·k", "points": [(r["d_k"], r["variance"]) for r in var], "color": "coral", "markers": True},
                 {"label": "after ÷ √d_k", "points": [(r["d_k"], r["scaled_variance"]) for r in var], "color": "teal", "markers": True},
             ], "Variance of dot products versus dimension", x_label="d_k (log scale)", y_label="variance (log scale)", x_log=True, y_log=True, legend="top-left"),
-                "Unscaled scores spread out like √d_k; scaled scores stay put."),
+                "Unscaled scores spread out like √d_k; scaled scores stay put. How to read it: both axes are logarithmic, so the coral line climbing at 45 degrees means “variance proportional to d_k”."),
         ),
         section(
             "saturation", "🧊 Why big scores are bad", "Softmax saturates and gradients vanish",
             p(
                 "So scores get big. Why care? Because softmax exaggerates gaps (Chapter 04). With large scores, one weight goes to almost exactly 1 and the rest to almost 0: the softmax **saturates**. In that regime, wiggling a score barely changes the output, so the gradient (Chapter 03) is almost zero, and learning stalls.",
-                r"For two options with score gap $g$, the winner's probability is $p = 1/(1 + e^{-g})$ and its slope with respect to $g$ is $p(1 - p)$. At $g = 0$ the slope is 0.25, the maximum. At $g = 10$ it is about 0.00005.",
+                r"For two options with score gap $g$, the winner's probability is $p = 1/(1 + e^{-g})$ and its slope with respect to $g$ is $p(1 - p)$. Step by step:",
+            ),
+            table(
+                ["Score gap g", "Winner's weight p", "Loser's weight 1 − p", "Slope p(1 − p): how much learning can move it"],
+                gap_rows(c),
+                note=f"How to read it: at a gap of 0 the two options share the weight and the slope is at its maximum, 0.25. Every extra point of gap multiplies the loser's weight, and the slope, by about e⁻¹ ≈ 0.37. By a gap of 10 the slope is about {slope0 / slope10:,.0f} times smaller than at 0: the gradient has all but vanished.",
             ),
             figure(line_chart([{"label": "slope p(1 − p)", "points": two, "color": "purple"}], "Gradient through a two-way softmax",
                               x_label="score gap between the two options", y_label="gradient", w=760, h=300),
                    "The gradient collapses as the gap grows. Unscaled dot products at d_k = 64 routinely produce gaps of 10 or more."),
-            p(f"The experiment: one random query against 8 random keys, all with $d_k = 64$ standard-normal entries (exactly footnote 4's assumptions)."),
+            p(f"The experiment: one random query against 8 random keys, all with $d_k = 64$ standard-normal entries (exactly footnote 4's assumptions). Every score, before and after the division by √64 = 8:"),
+            table(
+                ["Key", "Unscaled score", "Unscaled weight", "Scaled score (÷ 8)", "Scaled weight"],
+                sat_rows(su, ss),
+                note=f"How to read it: the unscaled scores spread from {min(su['scores']):.1f} to {max(su['scores']):.1f}, exactly the ±8-ish spread footnote 4 predicts, and the top two are {gap_u:.1f} apart. Softmax hands the winner {su['max_p']:.4f} of the weight. Divided by 8, the gap is {gap_s:.2f}, the winner gets {ss['max_p']:.2f} and the others keep real shares.",
+            ),
             figures(
                 (bar_chart([(f"k{i + 1}", v, "#b83d50") for i, v in enumerate(su["probs"])], "Unscaled", w=460, h=280, y_label="weight", digits=2),
                  f"Without scaling: max weight {su['max_p']:.4f}, entropy {su['entropy']:.3f}, largest gradient entry {su['max_jacobian']:.4f}. Saturated. 🥶"),
                 (bar_chart([(f"k{i + 1}", v, "#006f69") for i, v in enumerate(ss["probs"])], "Scaled by 1/8", w=460, h=280, y_label="weight", digits=2),
                  f"With ÷ √64: max weight {ss['max_p']:.3f}, entropy {ss['entropy']:.3f}, largest gradient entry {ss['max_jacobian']:.2f}. Alive and learning. 🌱"),
             ),
+            p(f"**Entropy** (in the captions) measures how spread out a distribution is: 0 for all weight on one key, ln 8 ≈ {math.log(8):.2f} for an even split over 8 keys. The “largest gradient entry” is the biggest slope of any weight with respect to any score: {su['max_jacobian'] / ss['max_jacobian']:.1e} times smaller without scaling. That is the whole case for the division in one number."),
             quote("§3.2.1", "We suspect that for large values of dk, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients. To counteract this effect, we scale the dot products by 1/√dk."),
             callout("🌡️ It is a temperature", r"Dividing scores by $\sqrt{d_k}$ is softmax with temperature $T = \sqrt{d_k}$ (Chapter 04). The paper picks the temperature that keeps scores at unit scale at initialisation. Training can still learn sharp attention when it is useful (Chapter 18's plots show some very sharp heads); it just does not start out frozen."),
         ),
         section(
             "additive", "🥊 Dot versus additive", "Why the paper did not just use Bahdanau's attention",
             quote("§3.2.1", "While for small values of dk the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling for larger values of dk [3]."),
-            p("Reference [3] (Britz et al. 2017) had found that unscaled dot-product attention fell behind additive attention at large dimensions. The paper's explanation is the saturation story above, and its fix keeps the speed of dot products (one matmul, Chapter 06) while removing the weakness. Table 3 rows (B) later show that shrinking $d_k$ hurts quality, which the authors read as “determining compatibility is not easy”."),
+            p(
+                "Reference [3] (Britz et al. 2017) had found that unscaled dot-product attention fell behind additive attention at large dimensions. The saturation story explains why. Additive scores pass through tanh (Chapter 06), so each score is a sum of numbers between −1 and 1: bounded no matter how wide the vectors are (in Chapter 06's example they all landed between 1 and 2). Dot products have no such cap and grow like √d_k. The paper's fix gives dot products the same good behaviour with one division, and keeps their speed (one matmul).",
+                "Table 3 rows (B) then test the other direction: what if the keys are **narrower**? Smaller $d_k$ means cheaper scores but a cruder match:",
+            ),
+            table(
+                ["Model", "d_k", "Dev perplexity", "Dev BLEU", "Parameters (millions)"],
+                [[r[0], str(r[1].get("d_k", 64)), f"{r[2]:.2f}", f"{r[3]:.1f}", str(r[4])] for r in rows_b],
+                note=f"How to read it: lower perplexity and higher BLEU are better (Chapters 04 and 17). Shrinking d_k from 64 to 16 costs {bleu_drop:.1f} BLEU. The authors read this as “determining compatibility is not easy”, and suggest a more sophisticated compatibility function than the dot product might help.",
+            ),
         ),
         section(
             "matrix", "🧮 All queries at once", "Why this is fast, and what it costs",
             p(
                 r"For a sentence of $n$ tokens, $QK^T$ is $n \times n$: $n^2$ dot products of length $d_k$, so about $n^2 d_k$ multiply-adds; weights $\times V$ costs about $n^2 d_v$ more. Within each of the two stages the entries are independent, so a GPU computes them in parallel (the second stage waits for the first stage's softmax). That $n^2$ is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).",
+                f"**Worked for one sentence.** A 25-token sentence in one base-model head: $QK^T$ is 25 × 25 × 64 = {25 * 25 * 64:,} multiply-adds, and weights × V the same again. Over 8 heads that is {2 * 25 * 25 * 64 * 8:,} per attention layer. The weight grid itself is just {25 * 25} numbers per head.",
+            ),
+            table(
+                ["Sentence length n", "Q, K, V and output projections", "The n × n attention part", "Feed-forward", "Attention part's share"],
+                [[f"{int(r['n']):,}", f"{r['projections']:,.0f}", f"{r['attention_matrix']:,.0f}", f"{r['feed_forward']:,.0f}", f"{r['attention_share']:.0%}"] for r in enc],
+                note="Multiply-adds for one encoder layer of the base model, from the Rust crate (Chapter 14 builds the full comparison). How to read it: at sentence lengths like the paper's, the n × n part is a small slice of the work and the per-token layers dominate; at tens of thousands of tokens it takes over, which is why long-context models need the tricks of Chapter 21.",
             ),
         ),
         section(
