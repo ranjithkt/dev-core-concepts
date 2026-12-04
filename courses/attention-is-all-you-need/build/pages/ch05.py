@@ -1,11 +1,15 @@
 """Chapter 05: embeddings, lookup as one-hot matmul, meaning as geometry, weight tying, sqrt(d_model)."""
 
+import math
+
 from lib import course
 from lib.core import callout, code_pair, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, bar_chart, heatmap
 
 
-def lookup_figure() -> str:
+def lookup_figure(N) -> str:
+    table = N["ch05"]["table"]
+    vec = lambda r: "[" + ", ".join(f"{v:.2f}" for v in table[r]) + "]"
     s = Svg(1000, 260, "An embedding table: token id selects a row")
     s.text(90, 30, "token ids", 14, "muted", weight=800)
     for i, (tid, w) in enumerate([(5, "apple"), (0, "king")]):
@@ -22,15 +26,79 @@ def lookup_figure() -> str:
     s.arrow(140, 162, 338, 40 + 12, "coral", 2.2)
     s.arrow(662, 52, 780, 90, "teal", 2.2)
     s.arrow(662, 192, 780, 170, "teal", 2.2)
-    s.box(780, 70, 190, 40, "[0.95, 0.90, 0.05, 0.00]", "teal_soft", "teal", 12)
-    s.box(780, 150, 190, 40, "[0.00, 0.00, 0.00, 0.95]", "teal_soft", "teal", 12)
+    s.box(780, 70, 190, 40, vec(0), "teal_soft", "teal", 12)
+    s.box(780, 150, 190, 40, vec(5), "teal_soft", "teal", 12)
     s.text(875, 222, "vectors the model works with", 12, "muted", italic=True)
     return s.render()
+
+
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def gp(v: float) -> str:
+    return f"({g(v)})" if v < 0 else g(v)
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def vec(v) -> str:
+    return "(" + ", ".join(g(x) for x in v) + ")"
+
+
+def cos(a, b) -> float:
+    return sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+
+
+def sentence_rows(c, sentence=("king", "woman", "queen")):
+    """A sentence turned into a matrix: each token's id picks its row of the toy table."""
+    ids = [c["words"].index(w) for w in sentence]
+    return [[str(i), w, str(t), vec(c["table"][t])] for i, (w, t) in enumerate(zip(sentence, ids))]
+
+
+def onehot_rows(c, tid: int = 5):
+    """one-hot(tid) times each column of E: every product is zero except the one at row tid."""
+    table, oh = c["table"], c["one_hot_5"][0]
+    assert oh.index(1.0) == tid
+    rows = []
+    for j in range(len(table[0])):
+        col = [r[j] for r in table]
+        val = sum(a * b for a, b in zip(oh, col))
+        assert close(val, c["lookup_5"][0][j])
+        rows.append([f"column {j + 1}", vec(col), f"only row {tid} survives: 1 × {g(col[tid])}", f"**{g(val)}**"])
+    return rows
+
+
+def analogy_rows(c):
+    t = dict(zip(c["words"], c["table"]))
+    res = [k - m + w for k, m, w in zip(t["king"], t["man"], t["woman"])]
+    assert all(close(a, b) for a, b in zip(res, c["analogy"]))
+    steps = [[f["name"], vec(f["v"])] for f in ({"name": "king", "v": t["king"]}, {"name": "− man", "v": t["man"]}, {"name": "+ woman", "v": t["woman"]})]
+    steps.append(["**= result**", f"**{vec(res)}**"])
+    sims = sorted(((w, cos(res, v)) for w, v in t.items() if w not in ("king", "man", "woman")), key=lambda x: -x[1])
+    assert sims[0][0] == c["analogy_nearest"] and close(sims[0][1], c["analogy_cosine"])
+    return res, steps, sims
+
+
+def tied_rows(c):
+    h = c["tied_h"][0]
+    rows = []
+    for w, e, lg, pr in zip(c["words"], c["table"], c["tied_logits"][0], c["tied_probs"]):
+        v = sum(a * b for a, b in zip(h, e))
+        assert close(v, lg)
+        rows.append([w, vec(e), " + ".join(f"{g(a)}×{g(b)}" for a, b in zip(h, e)), f"**{g(v)}**", f"{pr:.3f}"])
+    return rows
 
 
 def build(N) -> dict:
     c = N["ch05"]
     words = c["words"]
+    base = N["ch13"]["base"]
+    vocab, d = 37_000, 512
+    res, an_steps, sims = analogy_rows(c)
+    roy = c["table"][words.index("queen")]
     sections = [
         section(
             "why", "🧲 Why embeddings", "A token id is a primary key, not a meaning",
@@ -38,24 +106,45 @@ def build(N) -> dict:
                 "After tokenization, “cat” is token 3891 or some such. That number is like a database primary key: it identifies a row but says nothing about the thing. Token 3891 is not “close to” 3892 in any useful sense. Neural networks need numbers that **mean** something, where similar things are close together. 🧭",
                 "An **embedding** gives every token a learned vector. The embedding table is a matrix with one row per vocabulary entry: for the paper, 37,000 rows × 512 columns. Looking up a token is just reading its row.",
             ),
-            figure(lookup_figure(), "Embedding lookup: the id picks a row; the row is the token's vector. (Toy 4-feature table from this chapter.)"),
+            figure(lookup_figure(N), "Embedding lookup: the id picks a row; the row is the token's vector. How to read it: coral arrows go from an id to its row, teal arrows from the row to the vector the model receives. (Toy 4-feature table from this chapter.)"),
+            p("**A whole sentence at once.** Look up every token and stack the rows, and the sentence becomes the matrix Chapter 02 called $X$, one row per token. With this chapter's toy table:"),
+            table(
+                ["Position", "Token", "Id (row number)", "Row of the table = the token's vector"],
+                sentence_rows(c),
+                note="How to read it: the result is a 3 × 4 matrix, ready for every layer that follows. Nothing has been computed yet; it is pure copying.",
+            ),
+            p(f"**At the paper's scale** the table is {vocab:,} × {d} = {vocab * d:,} learned numbers, {vocab * d / base['total']:.0%} of the whole base model by our count, or about {vocab * d * 4 / 1e6:.0f} MB in 32-bit floats. A 25-token sentence becomes a 25 × {d} matrix."),
             code_pair("matrix.rs", "gather_rows", "basics.py", "embedding"),
         ),
         section(
             "onehot", "1️⃣ Lookup is a matrix multiply", "One-hot vectors, and why nobody actually builds them",
             p(r"Mathematically, a lookup is a matrix product: write the token as a **one-hot** row vector (all zeros, a single 1 at its id) and multiply by the table $E$. The 1 selects exactly one row. For id 5 (“apple”) in our 7-word table:"),
-            eq(r"\underbrace{[0,0,0,0,0,1,0]}_{\text{one-hot}(5)} \; E = E_{5} = [0, 0, 0, 0.95]"),
-            p("This view matters for two reasons. It shows the embedding is just a linear layer (so backprop trains it like any weight matrix), and it explains weight tying below. In code, nobody multiplies by a 37,000-wide vector of zeros: you index the row. Same result, 37,000 times less work. 😅"),
+            eq(r"\underbrace{[" + ",".join(f"{v:g}" for v in c["one_hot_5"][0]) + r"]}_{\text{one-hot}(5)} \; E = E_{5} = [" + ", ".join(f"{v:g}" for v in c["lookup_5"][0]) + "]"),
+            p("Why it works, column by column: entry $j$ of the result is the one-hot vector dotted with column $j$ of $E$. Six of the seven products are 0 × something, so only row 5 survives:"),
+            table(
+                ["Result entry", "Column of E (one number per word)", "One-hot · column", "Value"],
+                onehot_rows(c),
+                note="How to read it: the result is exactly row 5 of the table, “apple”. Multiplying by a one-hot vector is a very expensive way to copy a row.",
+            ),
+            p(
+                "This view matters for two reasons. It shows the embedding is just a linear layer, so backprop trains it like any weight matrix, and it explains weight tying below. A bonus consequence: because the gradient flows back through that one-hot vector, only the rows of tokens that actually appeared in a batch get updated in that step. A rare token's row only learns when the token shows up.",
+                f"In code, nobody multiplies by a {vocab:,}-wide vector of zeros: you index the row. Same result, {vocab:,} times less work: {vocab * d:,} multiply-adds per token for the one-hot product against {d} copies for the lookup. 😅",
+            ),
         ),
         section(
             "geometry", "🗺️ Meaning as geometry", "A hand-made embedding to build intuition",
             p("Real embeddings have hundreds of unnamed features. To see the idea, here is a toy table with 4 named features: royalty, masculine, feminine, fruit."),
             figures(
-                (heatmap(c["table"], words, ["royal", "masc", "fem", "fruit"], "Toy embedding table", cell=58, hi="purple"), "The toy table: 7 words × 4 features."),
-                (heatmap(c["cosine"], words, [w[:5] for w in words], "Cosine similarity between every pair", cell=50, hi="teal"), "Cosine similarity of every pair (Chapter 02). Royals cluster, fruits cluster, the two clusters are near 0."),
+                (heatmap(c["table"], words, ["royal", "masc", "fem", "fruit"], "Toy embedding table", cell=58, hi="purple"), "The toy table: 7 words × 4 features. How to read it: one row per word, darker = more of that feature."),
+                (heatmap(c["cosine"], words, [w[:5] for w in words], "Cosine similarity between every pair", cell=50, hi="teal"), "Cosine similarity of every pair (Chapter 02). How to read it: row and column name the two words; the diagonal is 1 (every word matches itself). Royals cluster, fruits cluster, the two clusters are near 0."),
             ),
+            p("The famous party trick: take king − man + woman. Feature by feature:"),
+            table(["Step", "Vector (royal, masc, fem, fruit)"], an_steps,
+                  note=f"How to read it: subtracting “man” removes most of the masculine feature, adding “woman” puts in the feminine one, and the royalty of “king” survives (it ends at {g(res[0])}). The small leftovers come from “man” and “woman” not being perfectly pure."),
+            p("Which word is that result closest to? Cosine similarity with every word except the three inputs:"),
+            table(["Word", "Cosine with king − man + woman"], [[f"**{w}**" if k == 0 else w, f"{v:.3f}"] for k, (w, v) in enumerate(sims)]),
             p(
-                f"The famous party trick: take king − man + woman. Royalty stays, masculine is swapped for feminine. The nearest word (excluding the three inputs) is **{c['analogy_nearest']}**, with cosine similarity {c['analogy_cosine']:.3f}. 👑 With real learned embeddings (word2vec, 2013) this kind of arithmetic works approximately for many relations, which surprised everyone at the time.",
+                f"The nearest word is **{c['analogy_nearest']}**, with cosine similarity {c['analogy_cosine']:.3f}: queen's own vector is {vec(roy)}. 👑 With real learned embeddings (word2vec, 2013) this kind of arithmetic works approximately for many relations, which surprised everyone at the time.",
             ),
             callout("🧠 Learned, not designed", "Nobody picks the features in a real model. The table starts random and backprop adjusts it like any other weights (Chapter 03), so that tokens used in similar contexts drift toward similar vectors. After training, directions in the space often line up with meaningful properties, but no one labelled them."),
         ),
@@ -71,6 +160,7 @@ def build(N) -> dict:
                     ["Multiply by $\\sqrt{d_{\\text{model}}}$", "Embedding rows are scaled up by $\\sqrt{512} \\approx 22.6$ before the positional encoding is added."],
                 ],
             ),
+            p("Put together, this is the path of every token into the model: id → row of $E$ → multiply by 22.6 → add the positional encoding of its position (Chapter 12) → the first encoder (or decoder) layer. The next two sections take the second and third facts apart."),
         ),
         section(
             "tying", "🔗 Weight tying", "Using the embedding table backwards to score the next token",
@@ -78,11 +168,17 @@ def build(N) -> dict:
                 r"At the top of the decoder sits a vector $h$ (512 numbers) that “describes” the next token. To score every vocabulary entry, the paper multiplies by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token with the largest dot product wins**: mostly the one pointing in $h$'s direction, though a longer embedding also scores higher. Input and output speak the same geometric language.",
             ),
             eq(r"\text{logits} = h\,E^{T} \in \mathbb{R}^{1 \times V} \qquad P(\text{next token}) = \text{softmax}(h\,E^{T})"),
+            p(f"Worked on the toy table with a final decoder vector h = {vec(c['tied_h'][0])}: a lot of royalty, a lot of feminine. Every word's logit is the dot product of h with that word's row, then softmax (Chapter 04) turns the logits into probabilities:"),
+            table(
+                ["Word", "Its embedding (row of E)", "h · embedding, worked", "Logit", "Probability"],
+                tied_rows(c),
+                note="How to read it: each row is one dot product. Queen shares both of h's strong features and wins; king shares only royalty; the fruits share nothing and get logit 0, which softmax still turns into a small probability, because e^0 = 1 is not 0.",
+            ),
             figure(bar_chart([(w, v, "#6340a7" if w == "queen" else "#cdbbf1") for w, v in zip(words, c["tied_probs"])],
                              "Next-token probabilities from tied weights", w=760, h=300, y_label="probability", digits=2),
-                   f"Toy demo: a hidden state h = {c['tied_h'][0]} (royal, feminine) scores every word by its dot product with that word's embedding. “queen” wins."),
+                   f"The same probabilities as a chart. “queen” wins."),
             p(
-                "Why tie? Two reasons the paper inherits from Press and Wolf (2016, reference [30]): it saves parameters (without tying, the base model would need two more 37,000 × 512 tables, about 38 million extra numbers, more than half the model again), and it tends to improve quality because the output layer benefits from everything the embeddings learned.",
+                f"Why tie? Two reasons the paper inherits from Press and Wolf (2016, reference [30]). It saves parameters: without tying, the base model would need two more {vocab:,} × {d} tables, {(N['ch13']['untied_base_total'] - base['total']) / 1e6:.1f} million extra numbers, {(N['ch13']['untied_base_total'] - base['total']) / base['total']:.0%} of the model again. And it tends to improve quality, because the output layer benefits from everything the embeddings learned (and vice versa: every output prediction also trains the input table).",
             ),
             code_pair("transformer.rs", "logits", "transformer.py", "forward_by_hand",
                       note="Left: the Rust model's output layer is literally `h @ Eᵀ`. Right: the last line of the PyTorch forward pass does the same (`y @ E.T`). The full forward pass is Chapter 13."),
@@ -90,8 +186,16 @@ def build(N) -> dict:
         section(
             "scale", "📏 Why multiply by √d_model?", "Balancing the token signal against the position signal",
             p(
-                "The paper states the scaling but does not say why. Here is the usual explanation, which you can check with numbers. Embedding weights are typically initialised small, with a spread of about $1/\\sqrt{d_{\\text{model}}}$ per entry, so each embedding vector has a length of about 1. The positional encoding (Chapter 12) adds sines and cosines between −1 and 1 in every one of the 512 slots, so its length is $\\sqrt{256} = 16$.",
-                f"Unscaled, the position signal would drown the token's identity. Multiplying by $\\sqrt{{512}} \\approx {c['sqrt_512']:.1f}$ brings the embedding up to a comparable size. Measured on random rows: embedding length {c['embed_norm_d512']:.3f}, scaled {c['embed_norm_scaled_d512']:.1f}, positional encoding {c['pe_norm_d512']:.1f}.",
+                "The paper states the scaling but does not say why. Here is the usual explanation, which you can check with numbers. Two vectors get added together at the bottom of the model, the token's embedding and its positional encoding (Chapter 12), so their sizes should be comparable. Work out each length:",
+            ),
+            table(
+                ["Vector", "Each of its 512 entries", "Sum of the 512 squares", "Length (square root)"],
+                [
+                    ["Embedding row at the start of training", "small random numbers with variance 1/512 (standard deviation about 0.044)", "about 512 × 1/512 = 1", f"about 1 (measured: {c['embed_norm_d512']:.3f})"],
+                    ["Positional encoding", "256 sine and cosine pairs, each between −1 and 1", "every pair gives sin² + cos² = 1 exactly, so 256", f"exactly √256 = {c['pe_norm_d512']:g}"],
+                    ["Embedding × √512", "the same entries times 22.6", "1 × 512 = 512", f"about √512 ≈ {c['sqrt_512']:.1f} (measured: {c['embed_norm_scaled_d512']:.1f})"],
+                ],
+                note=f"How to read it: the length is Pythagoras over 512 entries (Chapter 02). Unscaled, the position signal would be about {c['pe_norm_d512'] / c['embed_norm_d512']:.0f} times stronger than the word itself and would drown its identity; scaled, the word is about {c['embed_norm_scaled_d512'] / c['pe_norm_d512']:.1f} times the position. The measured values come from 2,000 random rows in the Rust crate.",
             ),
             figure(bar_chart([("embedding (raw)", c["embed_norm_d512"], "#cdbbf1"), ("embedding × √512", c["embed_norm_scaled_d512"], "#6340a7"), ("positional encoding", c["pe_norm_d512"], "#006f69")],
                              "Vector lengths at d_model = 512", w=620, h=300, y_label="length (L2 norm)", digits=1),
