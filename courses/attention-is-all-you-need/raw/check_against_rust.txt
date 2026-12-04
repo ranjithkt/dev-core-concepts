@@ -19,6 +19,10 @@ PASS  ch02 cosine car/cat                                                       
 PASS  ch02 cosine car/kitten                                                                      max diff 0.00e+00
 PASS  ch02 cosine car/not-cat                                                                     max diff 1.11e-16
 PASS  ch03 line fit w after 2000 steps                                                            max diff 1.78e-15
+PASS  ch03 line fit losses with learning rate 0.01                                                max diff 0.00e+00
+PASS  ch03 line fit losses with learning rate 0.05                                                max diff 0.00e+00
+PASS  ch03 line fit losses with learning rate 0.2                                                 max diff 0.00e+00
+PASS  ch03 line fit losses with learning rate 0.25                                                max diff 0.00e+00
 PASS  ch03 XOR initial loss                                                                       max diff 1.11e-16
 PASS  ch03 dL/dW1: Rust backprop vs autograd                                                      max diff 2.78e-17
 PASS  ch03 dL/db1: Rust backprop vs autograd                                                      max diff 2.78e-17
@@ -114,4 +118,4 @@ PASS  ch21 top-k 2                                                              
 PASS  ch21 top-p 0.8                                                                              max diff 2.78e-17
 PASS  ch21 KV cache GiB (MHA, 4096 tokens)                                                        max diff 0.00e+00
 
-115 of 115 checks passed; torch 2.15.0+cpu
+119 of 119 checks passed; torch 2.15.0+cpu
