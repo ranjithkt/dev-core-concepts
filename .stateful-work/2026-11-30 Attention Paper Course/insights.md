@@ -88,7 +88,9 @@
 - Scripted edits with non-raw Python strings turn 	 in 	imes into a TAB (a heredoc fix did not stick; the Edit tool did). build.py now flags tabs outside <pre> and control characters. Prefer the Edit tool or raw strings for LaTeX.
 - Invalid escapes like \, in non-raw strings only warn (and .pyc caching hides the warning); build.py now compiles every build/*.py with SyntaxWarning as an error before building.
 - Fact fixed (#14): the ch15 stat said a 25K-token batch is a few hundred sentence pairs; at ~25 tokens per sentence it is about 1,000 (assumption stated on the page).
-- Valid escapes also break LaTeX silently: 	ext in an f-string is TAB+ext, and latex2mathml swallows the TAB (output scan cannot see it). build.py now walks the AST of build/pages and build/lib and fails on any string constant holding - (except newline). It found one more real bug (ch15 e^{logit gap}).
+- Valid escapes also break LaTeX silently: 	ext in an f-string is TAB+ext, and latex2mathml swallows the TAB (output scan cannot see it). build.py now walks the AST of build/pages and build/lib and fails on any string constant holding -
+ (except newline). It found one more real bug (ch15 e^{logit gap}).
+- Edit scripts: write them with the Write tool and use raw strings r'''...''' for every old/new snippet; heredoc scripts with non-raw strings mangled LaTeX (	heta, 	ext, pprox) several times. The build's AST guard catches what slips through.
 - Multi-series log charts: give y_range with headroom and put the legend where the data is not (line_chart legend="bottom-left").
 
 ## Sanity estimate (to verify by code later)

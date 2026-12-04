@@ -60,6 +60,20 @@ def build(N) -> dict:
     c = N["ch20"]
     models = c["models"]
     splits = c["chinchilla_splits"]
+    for r in models:
+        assert abs(6 * r["params"] * r["tokens"] - r["flops"]) < 1e6
+    for r in splits:
+        assert abs(math.sqrt(r["compute"] / 120) - r["params"]) < 1e-3 * r["params"] and abs(20 * r["params"] - r["tokens"]) < 1e-3 * r["tokens"]
+    shared, expert, n_exp, k = 1e9, 5e9, 8, 2
+    assert shared + n_exp * expert == c["moe_total"] and shared + k * expert == c["moe_active"]
+    scores = [0.1, -0.5, 2.0, 0.3, -1.0, 1.5, 0.0, -0.2]  # an illustrative router output for one token
+    ex = [math.exp(z) for z in scores]
+    probs = [e / sum(ex) for e in ex]
+    top = sorted(range(len(probs)), key=lambda i: -probs[i])[:k]
+    gates = {i: probs[i] / sum(probs[j] for j in top) for i in top}
+    p100 = 9.5e12
+    big_n, bytes_per = 70e9, 16
+    mid = splits[1]
     sections = [
         section(
             "growth", "🚀 From 65 million to hundreds of billions", "The same architecture, scaled up by a factor of thousands",
@@ -67,8 +81,9 @@ def build(N) -> dict:
             table(
                 ["Model", "Parameters", "Training tokens", "Tokens per parameter", "Training compute ≈ 6ND (FLOPs)"],
                 [[r["model"], f"{r['params']:.3g}", f"{r['tokens']:.3g}", f"{r['tokens_per_param']:.1f}", f"{r['flops']:.2e}"] for r in models],
-                note=f"Public figures from each model's paper. GPT-3 used about {c['gpt3_over_base']:,.0f} times the training compute of the paper's base model. For the 2017 row, tokens = 100,000 steps × 50,000 source and target tokens per batch.",
+                note=f"How to read it: the last column is 6 × the second × the third (next section), re-checked here for every row. Public figures from each model's paper. GPT-3 used about {c['gpt3_over_base']:,.0f} times the training compute of the paper's base model. For the 2017 row, tokens = 100,000 steps × 50,000 source and target tokens per batch.",
             ),
+            p(f"**What those FLOPs mean in GPU time.** At the paper's assumed 9.5 TFLOPS per P100, GPT-3's {models[1]['flops']:.2e} FLOPs would take {models[1]['flops'] / p100 / 3600 / 24 / 365:,.0f} GPU-years; the 2017 base model's {models[0]['flops']:.2e} take {models[0]['flops'] / p100 / 3600:,.0f} GPU-hours. Newer GPUs are much faster, but the gap is why frontier training runs use thousands of them at once (see the section on training on thousands of GPUs below)."),
             figure(bar_chart([(r["model"].split(" (")[0], r["flops"], col) for r, col in zip(models, ["#6340a7", "#b83d50", "#006f69", "#a34f12"])],
                              "Training compute (FLOPs, log scale)", w=760, h=320, y_label="FLOPs", log=True, y_fmt=lambda v: f"{v:.1e}"),
                    f"From the 2017 base model to GPT-3 is a factor of about {models[1]['flops'] / models[0]['flops']:,.0f}; the next two bars differ by only {models[2]['flops'] / models[1]['flops']:.1f}× and {models[3]['flops'] / models[2]['flops']:.1f}×. Log scale, or the 2017 bar would be invisible."),
@@ -80,6 +95,16 @@ def build(N) -> dict:
                 r"Why 6? For a decoder-only model, every parameter takes part in one multiply-add per token in the forward pass: 2 FLOPs per parameter per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
                 f"Rough comparison with the paper (Chapter 17): 6 × 65M × 5 billion tokens = {N['ch17']['six_nd_base']:.2e} FLOPs, versus the paper's GPU-hours estimate of 3.3e18. Same order of magnitude, but neither measures how busy the GPUs were: the paper multiplies hours by an assumed throughput, and here 6ND overcounts an encoder-decoder by treating all 65M parameters as active for every source and target token (the encoder only sees source tokens, the decoder only target tokens).",
             ),
+            table(
+                ["Pass", "Work for one weight w and one token", "FLOPs per weight per token"],
+                [
+                    ["Forward", "multiply w by its input and add to a sum (one multiply-add)", "2"],
+                    ["Backward, to the input", "multiply w by the incoming gradient, to pass blame further back (Chapter 03)", "2"],
+                    ["Backward, to the weight", "multiply the input by the incoming gradient, to get w's own gradient", "2"],
+                    ["**Total**", "", "**6**"],
+                ],
+                note="How to read it: every weight sits in some matrix multiply, and each of the three passes does one multiply-add (2 FLOPs) with it per token. The optimizer's update is per weight, not per token, so it is too small to count.",
+            ),
             code_pair("scaling.rs", "six_nd", "scaling.py", "flops"),
         ),
         section(
@@ -89,6 +114,7 @@ def build(N) -> dict:
                 "Hoffmann et al. (DeepMind, 2022, the “Chinchilla” paper) refined it: for a fixed compute budget, parameters and data should grow together, roughly **20 training tokens per parameter**. Many earlier giant models (GPT-3 included, 1.7 tokens per parameter) had been under-trained. Chinchilla (70B parameters, 1.4T tokens) beat much larger models with the same compute.",
             ),
             eq(r"C = 6ND, \quad D \approx 20N \;\Longrightarrow\; N \approx \sqrt{C / 120}, \quad D \approx 20\sqrt{C / 120}"),
+            p(f"The derivation is one substitution: put $D = 20N$ into $C = 6ND$ to get $C = 120N^2$, then take the square root. For a budget of {mid['compute']:.0e} FLOPs: N = √({mid['compute']:.0e} / 120) ≈ {mid['params']:.2e} parameters and D = 20N ≈ {mid['tokens']:.2e} tokens, the middle row below (checked against the crate)."),
             table(
                 ["Compute budget (FLOPs)", "Compute-optimal parameters", "Compute-optimal tokens"],
                 [[f"{r['compute']:.0e}", f"{r['params']:.3g}", f"{r['tokens']:.3g}"] for r in splits],
@@ -103,14 +129,21 @@ def build(N) -> dict:
         section(
             "moe", "🧑‍🔬 Mixture of experts", "More parameters without more compute per token",
             figure(moe_fig(), "An MoE layer replaces the single FFN with many expert FFNs and a small router. Each token visits only the top-k experts, and the output is their sum weighted by the router's gate values gᵢ."),
+            p("**How the router chooses**, for one token (illustrative scores): it scores all 8 experts, softmaxes the scores (Chapter 04), keeps the top 2 and rescales their two probabilities to sum to 1. Those are the gates gᵢ:"),
+            table(
+                ["Expert", "Router score", "Softmax probability", "Chosen?", "Gate gᵢ"],
+                [[str(i + 1), f"{sc:g}", f"{pr:.3f}", "yes" if i in gates else "", f"**{gates[i]:.3f}**" if i in gates else ""] for i, (sc, pr) in enumerate(zip(scores, probs))],
+                note=f"How to read it: experts {top[0] + 1} and {top[1] + 1} run on this token and their outputs are mixed {gates[top[0]]:.0%} to {gates[top[1]]:.0%}; the other six do no work at all. The figure above highlights the same two experts. Real routers also add tricks to keep the load balanced across experts.",
+            ),
             p(
-                f"Example: 1B shared parameters plus 8 experts of 5B each, 2 active per token: {c['moe_total'] / 1e9:.0f}B parameters stored, but only {c['moe_active'] / 1e9:.0f}B used per token. Knowledge capacity of a big model, compute bill of a small one (memory bill of the big one, though).",
+                f"Example: 1B shared parameters plus 8 experts of 5B each, 2 active per token: 1 + 8 × 5 = {c['moe_total'] / 1e9:.0f}B parameters stored, but only 1 + 2 × 5 = {c['moe_active'] / 1e9:.0f}B used per token, {c['moe_active'] / c['moe_total']:.0%} of the compute. Knowledge capacity of a big model, compute bill of a small one (memory bill of the big one, though).",
                 "Fun connection: “MoE [32]” in the paper's Table 2 is Shazeer et al. 2017, “Outrageously large neural networks”, an RNN with mixture-of-experts layers. Noam Shazeer co-authored both papers. Later the Switch Transformer (2021), GShard, Mixtral (2023) and DeepSeek-V3 (2024) put MoE inside Transformer FFNs.",
             ),
         ),
         section(
             "parallel", "🖥️🖥️🖥️ Training on thousands of GPUs", "How one model is spread over a datacenter",
             figure(parallel_fig(), "Big runs combine all three, plus sharding the optimizer state (ZeRO / FSDP) and training in 16-bit (bf16) arithmetic."),
+            p(f"**Why one GPU cannot hold it.** A common accounting for training with Adam in mixed precision is about {bytes_per} bytes per parameter: 2 for the 16-bit weights, 2 for their gradients, and 12 for Adam's 32-bit master weights and two running averages. For a {big_n / 1e9:.0f}B-parameter model that is {big_n * bytes_per / 1e12:.2f} TB before a single activation is stored; an 80 GB GPU holds {80e9 / bytes_per / 1e9:.0f}B parameters' worth at most, so the state alone must be spread over at least {math.ceil(big_n * bytes_per / 80e9)} GPUs. (A standard estimate from the ZeRO paper, 2019; exact numbers vary by setup.)"),
             p(
                 "The paper trained on one machine. A frontier model's weights, gradients and Adam's two running averages (Chapter 15) do not even fit on one GPU, let alone the compute. Notice how well the architecture splits: attention heads are independent (Chapter 09) and every layer is a few big matmuls, so tensor parallelism is natural. The Transformer is not only fast on one GPU, it is friendly to thousands of them. That is a big part of why it, and not an RNN, was the one that scaled.",
             ),
