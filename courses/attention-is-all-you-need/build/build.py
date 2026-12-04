@@ -88,6 +88,11 @@ def scan(path: Path) -> list[str]:
     for href in re.findall(r'href="([^"#:]+\.html)(?:#[^"]*)?"', text):
         if not (path.parent / href).resolve().exists():
             problems.append(f"broken link {href}")
+    # Links into a section (page.html#id) must land on an element with that id.
+    for href, anchor in re.findall(r'href="([^"#:]+\.html)#([^"]+)"', text):
+        target = (path.parent / href).resolve()
+        if target.exists() and f'id="{anchor}"' not in target.read_text(encoding="utf-8"):
+            problems.append(f"broken anchor {href}#{anchor}")
     return sorted(set(problems))
 
 

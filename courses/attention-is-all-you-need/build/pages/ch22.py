@@ -4,9 +4,49 @@ from lib import course
 from lib.core import bullets, callout, cards, html, p, quiz, quote, rich, section, table
 
 
+# For every part of the paper: what this course worked out by hand for it, and where (chapter, section).
+WORKED = {
+    "abstract": [("a whole sentence's probability as a chain of next-token probabilities", "01-the-job-tokens", "autoregressive"),
+                 ("a BPE vocabulary learned from four words, then turned into ids", "01-the-job-tokens", "bpe"),
+                 ("every step of a small RNN, and the vanishing gradient as a product of slopes", "06-before-2017", "problems")],
+    "background": [("additive (Bahdanau) attention scores, term by term", "06-before-2017", "seq2seq"),
+                   ("path lengths from word 1 to word 50: RNN, convolution, attention", "06-before-2017", "cnn")],
+    "arch": [("one sentence pair through Figure 1, with every shape", "13-full-architecture", "figure1"),
+             ("LayerNorm and Add & Norm, row by row", "11-ffn-residual-norm", "addnorm"),
+             ("every parameter sum behind the 63 million", "13-full-architecture", "params")],
+    "attention": [("all nine dot products of Q Kᵀ", "02-vectors-matrices", "transpose"),
+                  ("softmax weights and blended outputs for every row", "07-qkv", "weights"),
+                  ("the √d_k division row by row, and footnote 4 measured", "08-scaled-dot-product", "running")],
+    "multihead": [("head 2 of the running example, and the concatenation", "09-multi-head", "example"),
+                  ("why 8 heads of 64 cost the same as 1 head of 512", "09-multi-head", "cost")],
+    "uses": [("every row of the causal and padding masks through softmax", "10-masks-three-uses", "causal"),
+             ("what each position sees, and could copy, during teacher forcing", "10-masks-three-uses", "teacher")],
+    "ffn": [("the FFN miniature, detector by detector", "11-ffn-residual-norm", "ffn"),
+            ("tied output logits as dot products with the embedding table", "05-embeddings", "tying"),
+            ("the vector lengths behind the √512 scaling", "05-embeddings", "scale")],
+    "pe": [("one encoding row, pair by pair", "12-positional-encoding", "formula"),
+           ("the shift from position 3 to 8 as rotations", "12-positional-encoding", "relative")],
+    "why": [("Table 1's formulas at n = 50 and d = 512", "14-why-self-attention", "table1")],
+    "training": [("Adam's first step and equation 3, term by term", "15-training", "schedule"),
+                 ("the label-smoothed loss, token by token", "15-training", "regularization")],
+    "results": [("BLEU's n-gram counting", "17-results", "bleu"),
+                ("greedy and beam search, traced step by step", "16-decoding", "beam"),
+                ("the length-penalty flip", "16-decoding", "penalty")],
+    "conclusion": [("why a big attention weight is not a big influence", "18-what-heads-learned", "caveats"),
+                   ("RoPE rotating a query, and SwiGLU unit by unit", "19-decoder-only-and-modern-blocks", "rope"),
+                   ("the KV cache and FlashAttention's running softmax", "21-inference-at-scale", "long")],
+}
+
+
 def reading(sid, kicker, title, quotes, plain, chapters):
     blocks = [quote(where, q) for where, q in quotes]
     blocks.append(p(*plain))
+    if sid in WORKED:
+        blocks.append(table(
+            ["Worked out by hand in this course", "Where"],
+            [[what, f"[Chapter {slug[:2]}, “{anchor}”]({slug}.html#{anchor})"] for what, slug, anchor in WORKED[sid]],
+            note="How to use it: if a sentence above still feels abstract, open the worked example and redo one row with a calculator. If the numbers make sense, the sentence will too.",
+        ))
     blocks.append(html('<p class="section-intro">' + rich("📚 Learned in: " + " · ".join(f"[{n}]({s}.html)" for n, s in chapters)) + "</p>"))
     return section(sid, kicker, title, *blocks)
 
