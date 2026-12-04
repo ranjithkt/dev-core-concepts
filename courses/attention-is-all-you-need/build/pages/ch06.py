@@ -1,5 +1,7 @@
 """Chapter 06: RNNs, vanishing gradients, LSTMs, seq2seq, Bahdanau attention, CNN seq2seq."""
 
+import math
+
 from lib import course
 from lib.core import bullets, callout, code_pair, code_rust, eq, figure, figures, menu, p, quiz, quote, section, table
 from lib.svg import Svg, heatmap, line_chart
@@ -61,6 +63,65 @@ def lstm() -> str:
     return s.render()
 
 
+def g(v: float) -> str:
+    return f"{v + 0.0:.4g}" if v != 0 else "0"
+
+
+def vec(v) -> str:
+    return "(" + ", ".join(g(x) for x in v) + ")"
+
+
+def close(a: float, b: float, tol: float = 1e-12) -> bool:
+    return abs(a - b) < tol
+
+
+def rnn_rows(c):
+    """Every RNN step: x_t W_x, h_{t-1} W_h, plus b, tanh; checked against the crate's states."""
+    wx, wh, b = c["rnn_w_x"][0], c["rnn_w_h"], c["rnn_b"]
+    h, rows = [0.0] * len(b), []
+    for t, (x,) in enumerate(c["rnn_x"]):
+        xw = [x * w for w in wx]
+        hw = [sum(h[i] * wh[i][j] for i in range(len(h))) for j in range(len(b))]
+        pre = [a + bb + cc for a, bb, cc in zip(xw, hw, b)]
+        h = [math.tanh(z) for z in pre]
+        assert all(close(a, bb) for a, bb in zip(h, c["rnn_states"][t]))
+        rows.append([str(t + 1), g(x), vec(xw), vec(hw), vec(pre), f"**{vec(h)}**"])
+    return rows
+
+
+def vanish_rows(c, w: float = 0.9, h0: float = 0.5, show=(1, 2, 3, 4, 5, 10, 20, 50)):
+    """The chain rule through time for h_t = tanh(w h_{t-1}): one local slope per step, multiplied up;
+    checked against rnn::gradient_through_time at every step the crate exported."""
+    marks = dict(c["vanish_w09"])
+    h, grad, rows = h0, 1.0, []
+    for t in range(1, max(show) + 1):
+        h = math.tanh(w * h)
+        slope = w * (1 - h * h)
+        grad *= slope
+        if t in marks:
+            assert close(grad, marks[t])
+        if t in show:
+            rows.append([str(t), g(h), f"{g(w)} × (1 − {g(h)}²) = {g(slope)}", f"**{grad:.3g}**"])
+    return rows
+
+
+def additive_rows(c, q, k, tok, i: int = 0):
+    """Bahdanau scores for query i against every key, term by term, then softmax into weights."""
+    wq, wk, v = c["additive_w_q"], c["additive_w_k"], c["additive_v"]
+    qp = [sum(q[i][r] * wq[r][j] for r in range(len(wq))) for j in range(len(v))]
+    rows, scores = [], []
+    for j, kj in enumerate(k):
+        kp = [sum(kj[r] * wk[r][jj] for r in range(len(wk))) for jj in range(len(v))]
+        pre = [a + b for a, b in zip(qp, kp)]
+        sc = sum(vv * math.tanh(z) for vv, z in zip(v, pre))
+        assert close(sc, c["additive_scores"][i][j])
+        scores.append(sc)
+        rows.append([tok[j], vec(kj), f"{vec(qp)} + {vec(kp)} = {vec(pre)}", vec([math.tanh(z) for z in pre]), f"**{g(sc)}**"])
+    ex = [math.exp(z) for z in scores]
+    weights = [e / sum(ex) for e in ex]
+    return rows, qp, weights
+
+
 def build(N) -> dict:
     c = N["ch06"]
     states = c["rnn_states"]
@@ -68,6 +129,10 @@ def build(N) -> dict:
     v05 = [(a, abs(b)) for a, b in c["vanish_w05"]]
     ex = [(a, b) for a, b in c["explode_linear_15"]]
     tok = ["the", "cat", "sat"]
+    q, k = N["ch07"]["q"], N["ch07"]["k"]
+    add_rows, add_qp, add_w = additive_rows(c, q, k, tok)
+    paths = N["ch14"]["n50"]
+    forget = 0.98
     sections = [
         section(
             "rnn", "🔁 Recurrent networks", "Reading one token at a time, with a running summary",
@@ -76,52 +141,86 @@ def build(N) -> dict:
             ),
             eq(r"h_t = \tanh\!\big(x_t W_x + h_{t-1} W_h + b\big)", None,
                r"The paper's §1 puts it in words: recurrent models “generate a sequence of hidden states $h_t$, as a function of the previous hidden state $h_{t-1}$ and the input for position $t$”."),
-            figure(unrolled(), "The same cell applied at every step, passing its state to the right. Lovely for streaming; terrible for parallel hardware."),
+            p("Think of reading a novel while keeping a one-paragraph summary in your head, rewritten after every word. The summary is all you carry forward: you cannot look back at page 3, and you cannot start chapter 10 before finishing chapter 9."),
+            figure(unrolled(), "The same cell applied at every step, passing its state to the right. How to read it: orange arrows bring in each input, coral arrows carry the summary to the next step, teal arrows are the states you can read out. Lovely for streaming; terrible for parallel hardware."),
+            p(f"**Worked by hand.** A tiny RNN with a 1-number input and a 2-number state. Its weights: $W_x$ = {vec(c['rnn_w_x'][0])}, $W_h$ has rows {vec(c['rnn_w_h'][0])} and {vec(c['rnn_w_h'][1])}, $b$ = {vec(c['rnn_b'])}, and the state starts at $h_0$ = (0, 0). Every step does the same four things:"),
             table(
-                ["Step t", "Input xₜ", "Hidden state hₜ (2 numbers)"],
-                [[str(t + 1), f"{c['rnn_x'][t][0]:g}", f"({states[t][0]:.4f}, {states[t][1]:.4f})"] for t in range(len(states))],
-                note="A 2-unit RNN on a 4-step input, computed by `rnn::rnn_forward` and checked against `torch.nn.RNN`.",
+                ["Step t", "Input xₜ", "xₜ · W_x", "hₜ₋₁ · W_h", "Sum + b", "hₜ = tanh(sum)"],
+                rnn_rows(c),
+                note="How to read a row: the third column brings in the new token, the fourth brings in the old summary (row 1's is zero because h₀ = 0), the fifth adds them and the bias, and tanh squashes the result into −1 to 1. The last column is the next row's hₜ₋₁. Computed by `rnn::rnn_forward`, re-derived here, and checked against `torch.nn.RNN`.",
             ),
             code_pair("rnn.rs", "rnn_forward", "rnn.py", "rnn_forward",
                       note="Notice the loop in both languages. No amount of clever vectorisation removes it: step t needs h at step t − 1. In PyTorch, `torch.nn.RNN` hides the loop in C++ but cannot parallelise it across time."),
+            p("**At the paper's scale:** the strongest RNN translator of the day, Google's GNMT (reference [38]), used states of 1,024 numbers and stacked 8 LSTM layers on each side. A 50-token sentence meant 50 strictly ordered steps per layer, however many GPUs were available."),
         ),
         section(
             "problems", "😩 Two problems", "Sequential computation, and fading gradients",
             p("**Problem 1: no parallelism along the sentence.** A 50-token sentence needs 50 sequential steps, each waiting for the last. Within a step the GPU can still work on a whole batch of sentences at once, but the chain of steps cannot be shortened, and memory limits how large that batch can get. The paper's very first argument:"),
             quote("§1 Introduction", "This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples."),
-            p(r"**Problem 2: long-distance information fades.** To learn that word 2 influences word 50, the gradient must travel back through 48 steps, multiplying by a local slope at each one. In a one-number RNN $h_t = \tanh(w\,h_{t-1})$ that slope is $w(1 - h_t^2)$. Below 1, the product shrinks geometrically (the **vanishing gradient**); above 1 it can blow up (**exploding gradient**)."),
+            p(r"**Problem 2: long-distance information fades.** To learn that word 2 influences word 50, the gradient must travel back through 48 steps, multiplying by a local slope at each one (the chain rule of Chapter 03). In a one-number RNN $h_t = \tanh(w\,h_{t-1})$ that slope is $w(1 - h_t^2)$: the weight times the slope of tanh. Step by step, for $w = 0.9$ and a start of $h_0 = 0.5$:"),
+            table(
+                ["Step t", "State hₜ", "Local slope w(1 − hₜ²)", "Influence of h₀ on hₜ (product so far)"],
+                vanish_rows(c),
+                note="How to read it: each row multiplies the previous influence by that step's slope. Every slope is below 1 (w is 0.9 and the tanh slope is at most 1), so the product shrinks geometrically, like compound interest in reverse. That is the **vanishing gradient**. With slopes above 1 it would grow geometrically instead: the **exploding gradient**.",
+            ),
             figure(line_chart([
                 {"label": "w = 0.9 with tanh (vanishing)", "points": v09, "color": "coral", "markers": True},
                 {"label": "w = 0.5 with tanh (vanishing faster)", "points": v05, "color": "purple", "markers": True},
                 {"label": "factor 1.5 per step (exploding)", "points": ex, "color": "teal", "markers": True},
             ], "How much the first state still influences the last", x_label="steps between the two positions", y_label="gradient size (log scale)", y_log=True),
-                f"After 50 steps the influence of the first state has shrunk to about {v09[-1][1]:.1e} (w = 0.9) or {v05[-1][1]:.0e} (w = 0.5); with a factor of 1.5 per step it explodes to about {ex[-1][1]:.1e} instead. Computed by `rnn::gradient_through_time`; the w = 0.9 series is verified with PyTorch autograd."),
+                f"After 50 steps the influence of the first state has shrunk to about {v09[-1][1]:.1e} (w = 0.9) or {v05[-1][1]:.0e} (w = 0.5); with a factor of 1.5 per step it explodes to about {ex[-1][1]:.1e} instead. How to read it: on a log scale a steady factor per step is a straight line. Computed by `rnn::gradient_through_time`; the w = 0.9 series is verified with PyTorch autograd."),
+            p("A gradient of 0.002 means the training signal from word 50 barely reaches word 1, so the network never learns that they were related. Exploding gradients are easier to patch (clip them to a maximum size); vanishing ones need a change of architecture."),
             quote("§4 Why Self-Attention", "The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]."),
         ),
         section(
             "lstm", "🛤️ LSTMs and GRUs", "Gates as a partial fix",
             figure(lstm(), "Long short-term memory (Hochreiter and Schmidhuber 1997, the paper's reference [13]) adds a memory “conveyor belt” whose updates are mostly additive, so gradients survive many more steps. The GRU (reference [7]) is a lighter two-gate cousin."),
+            p(r"The LSTM keeps a second vector, the **cell state** $c_t$, and updates it with two element-wise multiplications ($\odot$, multiply matching entries) and an addition:"),
+            eq(r"c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t \qquad h_t = o_t \odot \tanh(c_t)", None,
+               r"$f_t$, $i_t$, $o_t$ are the forget, input and output gates: each is $\sigma(x_t W + h_{t-1} U + b)$, a sigmoid layer with its own weights, giving numbers between 0 (closed) and 1 (open). $\tilde{c}_t$ is the candidate new content, a tanh layer like the vanilla RNN's."),
+            p(
+                r"Why it helps: along the conveyor belt, the slope from $c_{t-1}$ to $c_t$ is just the forget gate $f_t$, with no squashing in between. The network can learn to hold the forget gate near 1 for information worth keeping.",
+                f"Compare 50 steps: the vanilla RNN above multiplied slopes of about 0.7 to 0.9 and kept {v09[-1][1]:.1e} of the signal. A forget gate sitting at {forget} keeps {forget}^50 = {forget ** 50:.2f} of it, about {forget ** 50 / v09[-1][1]:.0f} times more. (Illustrative numbers: a real forget gate varies from step to step.)",
+                "The price: four weight blocks (three gates plus the candidate) instead of one, so about four times the parameters and work of a vanilla RNN layer of the same size.",
+            ),
             p("LSTMs and GRUs made RNNs practical for translation, and by 2016 they powered Google Translate (GNMT, reference [38], 8 LSTM layers per side). But they are still sequential: gates fix the fading, not the waiting."),
         ),
         section(
             "seq2seq", "🍾 Encoder-decoder and attention", "seq2seq (2014) and Bahdanau attention (2014)",
             figure(seq2seq(), "Top: the 2014 sequence-to-sequence model squeezes the whole source sentence into one vector. Bottom: attention lets the decoder take a weighted look at every source position at every step."),
             p(
-                "**Seq2seq** (Sutskever et al. 2014 and Cho et al. 2014, references [35] and [5]) introduced the encoder-decoder shape the Transformer keeps: one network reads the source, another writes the target. Early versions passed only the encoder's final state to the decoder, one fixed-size vector for the whole sentence. Long sentences did not fit through that keyhole. 🔑",
+                "**Seq2seq** (Sutskever et al. 2014 and Cho et al. 2014, references [35] and [5]) introduced the encoder-decoder shape the Transformer keeps: one network reads the source, another writes the target. Early versions passed only the encoder's final state to the decoder, one fixed-size vector for the whole sentence. Long sentences did not fit through that keyhole. 🔑 Think of summarising a 50-word sentence into a single 1,000-number note and then translating from the note alone, never seeing the original again.",
                 r"**Attention** for translation (Bahdanau, Cho and Bengio 2014, reference [2]) removed the keyhole: at every output step, the decoder scores every encoder state, softmaxes the scores into weights (Chapter 04), and takes the weighted average. (A soft, learned alignment had already appeared in Graves's 2013 handwriting generator, reference [10]; Bahdanau's version is the one that took over translation.) Their scoring function was a tiny neural network, now called **additive attention**: $\text{score}(q, k) = \tanh(qW_q + kW_k) \cdot v$, with row vectors $q$ and $k$ as everywhere in this course.",
             ),
+            p(f"**Additive scores, worked.** Use the running example's queries and keys from Chapter 02, with toy weights: $W_q$ has rows {vec(c['additive_w_q'][0])} and {vec(c['additive_w_q'][1])}, $W_k$ has rows {vec(c['additive_w_k'][0])} and {vec(c['additive_w_k'][1])}, and $v$ = {vec(c['additive_v'])}. The query of “the” is {vec(q[0])}, so $qW_q$ = {vec(add_qp)}. Against every key:"),
+            table(
+                ["Key", "k", "qW_q + kW_k", "tanh of each entry", "Score = tanh(...) · v"],
+                add_rows,
+                note=f"How to read a row: project the query and the key, add, squash with tanh, then dot with v. Softmax turns the three scores into attention weights {', '.join(f'{w:.2f}' for w in add_w)}. Every score is a small neural network evaluated once per (query, key) pair.",
+            ),
             figures(
-                (heatmap(c["additive_scores"], tok, tok, "Additive attention scores", cell=60, hi="orange"), "Additive scores on the running example's queries and keys (toy weights)."),
-                (heatmap(c["dot_scores"], tok, tok, "Dot-product scores", cell=60, digits=0, hi="purple"), "Plain dot-product scores, $QK^T$, on the same queries and keys."),
+                (heatmap(c["additive_scores"], tok, tok, "Additive attention scores", cell=60, hi="orange"), "Additive scores for all nine pairs: row = query, column = key. The table above is the top row."),
+                (heatmap(c["dot_scores"], tok, tok, "Dot-product scores", cell=60, digits=0, hi="purple"), "Plain dot-product scores, $QK^T$, on the same queries and keys (Chapter 02 worked all nine)."),
             ),
             code_rust("attention.rs", "additive_scores"),
-            p("Both rank the keys sensibly. The difference is cost in practice: dot-product scores for all pairs are one matrix multiplication; additive scores need a little network evaluated for every (query, key) pair. The paper's §3.2.1 makes exactly this argument for choosing dot products."),
+            p("Both rank the keys sensibly. The difference is cost in practice: dot-product scores for all pairs are one matrix multiplication; additive scores need a little network evaluated for every (query, key) pair, so the intermediate $n \\times n \\times$ (hidden size) array has to be built in memory. The tanh also squashes every score into a narrow band (here between 1 and 2), while dot products spread out freely, which matters again in Chapter 08. The paper's §3.2.1 makes exactly the cost argument for choosing dot products."),
             quote("§3.2.1 Scaled Dot-Product Attention", "While the two are similar in theoretical complexity, dot-product attention is much faster and more space-efficient in practice, since it can be implemented using highly optimized matrix multiplication code."),
         ),
         section(
             "cnn", "🧱 The convolution detour", "Parallel, but far-away words need many layers",
             p(
                 "In 2016 and 2017, ByteNet (reference [18]) and ConvS2S (Facebook, reference [9]) replaced recurrence with **convolutions**: each layer looks at a small window of neighbours, so all positions compute in parallel. The catch: to connect word 1 with word 50, the signal must climb through enough layers for the windows to overlap. That takes $O(n/k)$ layers for kernel width $k$, or $O(\\log_k n)$ with dilated (gappy) kernels.",
+                "Picture a game of telephone. With a window of 3, layer 1 lets each word hear its immediate neighbours, layer 2 lets it hear neighbours of neighbours, and so on: the reach grows by a fixed amount per layer. Dilated kernels skip ahead (taps 1 apart, then 2 apart, then 4 apart, doubling per layer as in ByteNet), so the reach multiplies instead of adding.",
+            ),
+            table(
+                ["Architecture", "Steps between word 1 and word 50", "Why"],
+                [
+                    ["RNN", "49 sequential steps", "the signal is passed along one position at a time"],
+                    ["Convolution, kernel width 3 (ConvS2S-style)", f"about {paths['conv_path_contiguous_k3']:.0f} layers", "the reach grows by a window per layer: n / k"],
+                    ["Dilated convolution, kernel width 3 (ByteNet-style)", f"about {paths['conv_path_dilated_k3']:.1f} layers", "the reach multiplies per layer: log base k of n"],
+                    ["Self-attention (this paper)", "1 layer", "every position looks at every other position directly"],
+                ],
+                note="How to read it: fewer steps between two words means a shorter path for the gradient, the point of the §4 quote above. These are Table 1's estimates for n = 50, computed by the Rust crate (Chapter 14 builds that table).",
             ),
             quote("§2 Background", "In these models, the number of operations required to relate signals from two arbitrary input or output positions grows in the distance between positions, linearly for ConvS2S and logarithmically for ByteNet. ... In the Transformer this is reduced to a constant number of operations."),
             p("Self-attention also existed already, as “intra-attention” in reading-comprehension and summarisation models, almost always alongside an RNN (§1 notes a few exceptions, such as the decomposable attention model of Parikh et al., reference [27]). The paper's claim to fame is a full sequence-transduction model built on attention **alone**."),

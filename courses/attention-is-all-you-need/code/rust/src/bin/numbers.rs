@@ -375,7 +375,8 @@ fn ch06() -> Res<Json> {
     let k = example::x().matmul(&example::w_k())?;
     let w1 = Matrix::from_rows(&[[1.0, 0.0], [0.0, 1.0]]);
     let w2 = Matrix::from_rows(&[[0.5, 0.0], [0.0, 0.5]]);
-    let add = additive_scores(&q, &k, &w1, &w2, &[1.0, 1.0])?;
+    let v_add = [1.0, 1.0];
+    let add = additive_scores(&q, &k, &w1, &w2, &v_add)?;
     Ok(Json::obj([
         ("rnn_x", m(&x)),
         ("rnn_w_x", m(&w_x)),
@@ -385,6 +386,9 @@ fn ch06() -> Res<Json> {
         ("vanish_w09", vanish(0.9)),
         ("vanish_w05", vanish(0.5)),
         ("explode_linear_15", explode),
+        ("additive_w_q", m(&w1)),
+        ("additive_w_k", m(&w2)),
+        ("additive_v", v(&v_add)),
         ("additive_scores", m(&add)),
         ("dot_scores", m(&q.matmul(&k.transpose())?)),
     ]))

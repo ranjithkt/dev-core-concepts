@@ -119,7 +119,7 @@ check("ch06 RNN by hand", rnn.rnn_forward(*args6), c6["rnn_states"])
 check("ch06 RNN vs torch.nn.RNN", rnn.rnn_builtin(*args6), c6["rnn_states"])
 for steps, g in c6["vanish_w09"]:
     check(f"ch06 vanishing gradient, {steps} steps (autograd)", rnn.gradient_through_time(0.9, 0.5, steps), g, 1e-12)
-check("ch06 additive scores", att.additive_scores(att.q, att.k, torch.eye(2), 0.5 * torch.eye(2), T([1.0, 1.0])), c6["additive_scores"])
+check("ch06 additive scores", att.additive_scores(att.q, att.k, T(c6["additive_w_q"]), T(c6["additive_w_k"]), T(c6["additive_v"])), c6["additive_scores"])
 
 # ch07-08: attention
 c7, c8 = N["ch07"], N["ch08"]
