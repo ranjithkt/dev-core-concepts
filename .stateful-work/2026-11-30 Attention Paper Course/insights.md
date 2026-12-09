@@ -96,5 +96,8 @@
 ## Verification #14 (2026-12-04)
 - All 27 pages build with 0 problems under the stricter checks; 91 Rust tests; 120/120 Python cross-checks; facts corrected on the way: ch15 batch size (~1,000 pairs, not a few hundred), ch16 37000^20 has 92 digits, ch17 d_model=1024 row also sets d_k=128, ch10 literal [4pt], ch14/15/17/19 LaTeX escapes.
 
+## Owner confusion #15 (2026-12-09)
+- 'a vector with 512 numbers' read as 512 points. Say explicitly: one token = one vector = one point; the count of numbers = dimensions = coordinates = features. Show a 2 -> 3 -> 512 table and a strip picture.
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

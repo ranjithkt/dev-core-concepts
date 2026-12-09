@@ -1,6 +1,7 @@
 """Chapter 02: vectors, dot products, matrices, matmul, projections, shapes as types."""
 
 import math
+import random
 
 from lib import course
 from lib.core import bullets, callout, code_pair, code_text, eq, figure, figures, menu, p, quiz, section, table
@@ -9,17 +10,39 @@ from lib.svg import Svg, heatmap
 
 def vectors_figure(N) -> str:
     vecs = {v["name"]: v["v"] for v in N["ch02"]["vectors"]}
-    s = Svg(520, 440, "Four 2-D word vectors drawn as arrows")
-    ox, oy, sc = 260, 230, 190
-    s.line(40, oy, 500, oy, "line", 1.5)
+    s = Svg(700, 440, "Four 2-D word vectors drawn as arrows")
+    ox, oy, sc = 350, 230, 190
+    s.line(60, oy, 640, oy, "line", 1.5)
     s.line(ox, 20, ox, 420, "line", 1.5)
     colors = {"cat": "coral", "kitten": "orange", "car": "teal", "not-cat": "purple"}
     for name, (x, y) in vecs.items():
         s.arrow(ox, oy, ox + x * sc, oy - y * sc, colors[name], 3)
         dx = 10 if x >= 0 else -10
         s.text(ox + x * sc + dx, oy - y * sc - 10, f"{name} ({x}, {y})", 13, colors[name], anchor="start" if x >= 0 else "end", weight=800)
-    s.text(490, oy + 18, "feature 1", 11, "muted", anchor="end")
+    s.text(640, oy + 18, "feature 1", 11, "muted", anchor="end")
     s.text(ox + 8, 28, "feature 2", 11, "muted", anchor="start")
+    return s.render()
+
+
+def strip_figure(d: int = 512, shown_head: int = 8, shown_tail: int = 2) -> str:
+    """One token's vector drawn as a strip of numbered boxes: one box per dimension (illustrative values)."""
+    rng = random.Random(2017)
+    vals = [round(rng.uniform(-1, 1), 2) for _ in range(d)]
+    s = Svg(1000, 200, "One token's vector: 512 numbers in a row, one per dimension")
+    s.box(20, 70, 110, 44, "“cat”", "orange_soft", "orange", 16, sub="one token")
+    s.arrow(132, 92, 156, 92, "ink", 2)
+    cells = list(range(shown_head)) + [None] + list(range(d - shown_tail, d))
+    x = 160
+    for i in cells:
+        if i is None:
+            s.text(x + 57, 92, f"… {d - shown_head - shown_tail} more …", 13, "muted", weight=800)
+            x += 120
+            continue
+        s.box(x, 70, 60, 44, f"{vals[i]:+.2f}", "teal_soft", "teal", 13, weight=700, r=7)
+        s.text(x + 30, 134, f"dim {i + 1}", 11, "muted", weight=700)
+        x += 66
+    s.text(500, 30, "ONE vector = ONE point. Its 512 numbers are its 512 coordinates (one per dimension).", 14, "purple", weight=800)
+    s.text(500, 172, "made-up values for illustration; a trained model learns them (Chapter 05)", 12, "muted", italic=True)
     return s.render()
 
 
@@ -156,11 +179,23 @@ def build(N) -> dict:
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
             p(
-                "Mathematicians will be upset by this definition, so let us say it quietly: for this course a **vector** is a `[f64; d]`, a fixed-size array of $d$ numbers. In the paper every token becomes a vector with $d_{\\text{model}} = 512$ numbers. You can picture it as an arrow from the origin to a point, which works fine in 2 dimensions and requires a leap of faith in 512. 🧘",
+                "Mathematicians will be upset by this definition, so let us say it quietly: for this course a **vector** is a `[f64; d]`, a fixed-size array of $d$ numbers. In the paper every token becomes a vector with $d_{\\text{model}} = 512$ numbers. You can picture it as an arrow from the origin to **one point**: easy to draw when the vector has 2 numbers, impossible to draw when it has 512, but the idea is the same. 🧘",
                 "Each number is a **feature**. In a toy example we might name them (“is it an animal?”, “is it small?”). In a trained model nobody names them; they are whatever helped the model reduce its loss. Similar things end up pointing in similar directions.",
             ),
+            p("**512 is the number of dimensions, not the number of points.** One token is one vector, and one vector is one point (one arrow). The vector's length in numbers says how many coordinates you need to say where that point is, and that count is the number of dimensions of the space:"),
+            table(
+                ["Vector", "How many numbers", "Dimensions of the space", "What it pins down"],
+                [
+                    ["(3, 4)", "2", "2", "one point on a flat page: 3 steps right, 4 steps up"],
+                    ["(3, 4, 2)", "3", "3", "one point in a room: 3 right, 4 forward, 2 up"],
+                    ["a token in the paper", "512", "512", "one point in a space with 512 independent directions"],
+                ],
+                note="How to read it: every row describes exactly one point. Adding a number to the vector does not add a point; it adds a direction the point can move in. “Dimension”, “coordinate”, “feature” and “entry” all name the same thing here: one slot of the array.",
+            ),
+            figure(strip_figure(), "The same idea as a picture: “cat” becomes one row of 512 numbers. Dimension 1 holds the first number, dimension 512 the last. The arrows below are the same thing with only 2 slots, so they fit on the page."),
+            p("And a sentence? Each token is its own point, so a 25-token sentence is **25 points**, each with **512 coordinates**: 25 rows of 512 numbers, the 25 × 512 matrix of the “Matrices” section below. The number of tokens can change from sentence to sentence; the 512 never does, because every token's vector has the same fixed size (the `d` in `[f64; d]`)."),
             figures(
-                (vectors_figure(N), "Four toy word vectors with 2 features each. How to read it: every arrow starts at the centre; go right by the first number and up by the second (negative numbers go left and down). Cat and kitten point almost the same way; car points elsewhere; not-cat points the opposite way."),
+                (vectors_figure(N), "Four toy word vectors with 2 features each. How to read it: four tokens, so four points (four arrows); each has 2 numbers, so the space has 2 dimensions. Every arrow starts at the centre; go right by the first number and up by the second (negative numbers go left and down). Cat and kitten point almost the same way; car points elsewhere; not-cat points the opposite way."),
             ),
             p(f"**Length and direction are two separate facts.** A vector has a **length** (also called its norm, written ‖v‖) and a **direction**. The length is Pythagoras: square every entry, add them up, take the square root. For (3, 4): 3² + 4² = 9 + 16 = 25, and √25 = {c['norm_34']:g}, the 3-4-5 triangle from school. The same recipe on our four arrows:"),
             table(

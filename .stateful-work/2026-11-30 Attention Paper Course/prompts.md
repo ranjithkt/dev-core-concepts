@@ -58,3 +58,7 @@ continue
 
 ## [#14] 2026-12-04 time unknown
 Can you go through the remaining chapters and sections and see if any of the sections do not have this level of details, expand the explanation in same way. Go.
+
+## [#15] 2026-12-09 time unknown
+Here, what does 512 mean, just points or all of them are dimensions, not clear
+(attachment: screenshot of the Chapter 02 "A vector is a fixed-size array of numbers" section; saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-284a9a6d-b312-46a4-b0fc-4f765ed5dc47.png)
