@@ -148,7 +148,7 @@ def build(N) -> dict:
         section(
             "problem", "🔀 Attention cannot count", "Self-attention treats a sentence as a bag of words",
             p(
-                "Look back at equation 1: every token is compared with every other by a dot product, and the results are summed. Nothing in it knows that “dog” came first and “man” came last. Shuffle the input rows and the output rows shuffle the same way, with exactly the same values (mathematicians call this **permutation equivariance**; it holds for self-attention with no mask and no position information, which is the situation here). For an RNN, order was built in (it reads left to right); for the Transformer, order must be injected. 🧩",
+                "Look back at the paper's attention formula (its equation 1, Chapter 08): every token is compared with every other by a dot product, and the results are summed. Nothing in it knows that “dog” came first and “man” came last. Shuffle the input rows and the output rows shuffle the same way, with exactly the same values (mathematicians call this **permutation equivariance**; it holds for self-attention with no mask and no position information, which is the situation here). For an RNN, order was built in (it reads left to right); for the Transformer, order must be injected. 🧩",
             ),
             figure(bag_of_words(), "Same three words, two meanings, identical attention outputs (just reordered). The model needs to be told where each word sits."),
             p("**Seen in numbers.** Run Chapter 08's attention on “the cat sat” and on the same rows reversed, “sat cat the”. Then do both again after adding this chapter's positional encodings (at $d_{\\text{model}} = 4$):"),
@@ -161,6 +161,7 @@ def build(N) -> dict:
         ),
         section(
             "formula", "🌊 Sines and cosines", "The paper's encoding: a different frequency for every pair of dimensions",
+            p("So how do you tell the model where each word sits? The authors' answer, in section 3.5 of the paper, is a fixed formula rather than anything learned: every position gets its own vector of sine and cosine waves, exactly as wide as a token (512 numbers in their base model), and it is simply added to the token's vector. Here is the formula; do not panic, the worked table right after it is friendlier than it looks: 🌊"),
             eq(r"PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right), \qquad PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)", None,
                r"$pos$ is the token's position (0, 1, 2, ...); $i$ numbers the dimension pairs (0 to 255 for $d_{\text{model}} = 512$). Even columns get a sine, odd columns the matching cosine."),
             p("**One row, worked.** Position 3 at $d_{\\text{model}} = 8$ has 4 pairs. Each pair has its own frequency; multiply it by the position to get an angle, then take the sine and cosine of that angle:"),

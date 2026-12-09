@@ -43,6 +43,14 @@
 - [x] cargo fmt + clippy clean; 90/90 Rust tests; 105/105 Python checks; 27 pages render with zero warnings and pass link, em-dash, navy, asterisk, flag scans; visual checks of ch00-02, 07-08, 12-13, 16-19, 21 at 1400px and ch08 + index at a true 380px phone width (iframe test; the 420px window clip was a headless minimum-width artifact); pushed 05aabc1
 - [x] Review fixes pushed 1417bf4; index.html opened for the owner; final summary given
 
+## Follow-up #16: newcomer framing of paper facts + full-width text (2026-12-09)
+Rule: assume the reader has NOT read the paper. First mention of a paper setting/result in a section → say it is the authors' choice/measurement, what it controls, why that value (or a shrug), where the course explains it; keep jokes. Tool: scratchpad scripts/paper_refs.py <course> chNN (lists trigger terms; * = first in chapter). Edit scripts via Write tool + raw strings.
+- [x] Layout: kit merge (2026-12-04) capped prose at 1180px and notes at 880px; course.css now sets max-width none for main section > p, bullets, .section-intro
+- [x] ch02 (512 as the authors' dial, 'How this course talks about the paper' callout: base/big, §, Table/Figure; 64/d_k, heads, layers, P100 introduced in place)
+- [x] ch03 to ch18: first mentions framed (65M/steps/GPUs, FFN eq 2, hyperparameter names, 37,000 logits, d_k temperature, PPL/Table 3, embedding table dims, GNMT, d_k/d_v/heads/N, equation 1 + Figure 2 + footnote, 8 heads = 512/8, Table 3 (A)/(B)/(D), d_ff, P_drop, Figure 1, §3.5 formula, 65M check, §4 + Table 1, §5 data/hardware/eq 3, §6 settings, Table 2/4, appendix figures)
+- [x] ch19 to ch21 (Figure 1 encoder half, big model, Table 1, then-and-now intro); ch22 kept as the read-along (assumes the paper open) but regrouped to 11 sections (kit max 12) with h3.reading-sub sub-headings; index 'how' steps 9 -> 8 (kit max 8)
+- [x] Full rebuild 27 pages 0 problems; screenshots at 2000px (ch02, ch09, ch22); ch09 Figure 2 labels moved inside boxes; pushed; summary
+
 ## Follow-up #15: what does 512 mean (2026-12-09)
 - [x] ch02 vectors: '512 = dimensions, not points' paragraph, 2/3/512 table, strip figure of one token's 512 numbers (illustrative), sentence = n points x 512 coordinates; reworded 'leap of faith'; fixed clipped labels in the arrow figure (svg 520 -> 700 wide); built 0 problems; screenshot checked; pushed
 

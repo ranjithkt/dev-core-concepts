@@ -143,7 +143,7 @@ def build(N) -> dict:
         ),
         section(
             "penalty", "📏 The length penalty", "Stopping beam search from loving short answers",
-            p("Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT (reference [38]): divide the log-probability by a length penalty."),
+            p("Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT translator (the RNN system of Chapter 06, the paper's reference [38]): divide the log-probability by a length penalty."),
             eq(r"\text{score}(Y) = \frac{\log P(Y \mid X)}{lp(Y)}, \qquad lp(Y) = \frac{(5 + |Y|)^{\alpha}}{(5 + 1)^{\alpha}}", None,
                r"$\alpha = 0$: no penalty. Larger $\alpha$: long outputs are forgiven more. The paper uses $\alpha = 0.6$."),
             table(
@@ -165,6 +165,7 @@ def build(N) -> dict:
         ),
         section(
             "paper", "📄 The paper's inference settings", "§6.1 and §6.3",
+            p("So which knobs did the authors actually turn? Section 6.1 of the paper gives the settings for translation, and section 6.3 those for parsing, a second task they tried to show the model is not a one-trick translator (Chapter 17). They say they chose these values by trying a few on the development sentences:"),
             table(
                 ["Setting", "Translation", "Parsing (§6.3)"],
                 [

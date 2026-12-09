@@ -15,8 +15,8 @@ def figure2_right() -> str:
         s.arrow(x + 40, 410, x + 40, 372, "orange")
         for layer in range(3):
             s.rect(x - 20 + layer * 8, 320 - layer * 8, 120, 50, "white", "purple", 8, 1.6)
-        s.text(x + 56, 304, "Linear", 14, "purple", weight=800)
-        s.text(x + 56, 322, f"× h (W_i^{name})", 11, "muted")
+        s.text(x + 56, 324, "Linear", 14, "purple", weight=800)
+        s.text(x + 56, 341, f"× h (W_i^{name})", 11, "muted")
     s.text(840, 300, "h = 8 different", 13, "purple", anchor="start", weight=800)
     s.text(840, 318, "projections per input", 13, "purple", anchor="start", weight=800)
     for i in range(3):
@@ -120,6 +120,7 @@ def build(N) -> dict:
         ),
         section(
             "equations", "📐 The equations", "Project, attend in parallel, concatenate, project again",
+            p("Where do the paper's 8 heads and 64 numbers come from? Two more of the authors' dials. They chose $h = 8$ heads and split each token's 512 numbers evenly between them: 512 ÷ 8 = 64 numbers per head, which is the $d_k = d_v = 64$ you met in Chapter 07. Why 8? They tried 1, 4, 16 and 32 as well and kept the one that did best (the last section of this chapter). Here are the two equations the paper writes for it (section 3.2.2):"),
             eq(r"\text{MultiHead}(Q, K, V) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\, W^{O}"),
             eq(r"\text{head}_i = \text{Attention}(Q W_i^{Q},\; K W_i^{K},\; V W_i^{V})"),
             table(
@@ -192,6 +193,7 @@ def build(N) -> dict:
         ),
         section(
             "table3a", "📊 How many heads?", "Table 3 rows (A)",
+            p("Did the authors just pick 8 and hope? No: their Table 3, a list of experiments that each change one setting of the base model (Chapter 17 walks through all of it), has a group of rows labelled (A) that tries other head counts. Every row splits the same 512 numbers, so the cost stays the same and only the split changes:"),
             table(
                 ["Heads h", "d_k = d_v", "Dev perplexity", "Dev BLEU"],
                 [[str(r[1].get("h", 8)), str(r[1].get("d_k", 64)), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in sorted([base] + rows_a, key=lambda r: r[1].get("h", 8))],

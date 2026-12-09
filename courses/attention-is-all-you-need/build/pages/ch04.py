@@ -120,7 +120,7 @@ def build(N) -> dict:
         section(
             "scores", "🎲 From scores to probabilities", "The model outputs scores; we want a probability distribution",
             p(
-                "At the end of the Transformer, the decoder produces one raw score per vocabulary entry, 37,000 numbers called **logits**. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a **probability distribution**: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟",
+                "At the very end of the Transformer, the half that writes the translation (the **decoder**) produces one raw score for every entry in its vocabulary. The paper's English-German vocabulary has about 37,000 pieces (Chapter 01's byte-pair encoding chose them), so that is 37,000 numbers every time it picks a word. They are called **logits**. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a **probability distribution**: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟",
                 "Why not just divide each score by the total? Because scores can be negative, and a negative “probability” is nonsense; and because the total of (1, −1) is 0, and nobody wants to divide by that. The fix is to make every score positive first, in a way that keeps the order.",
             ),
             eq(r"\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}", None,
@@ -141,7 +141,7 @@ def build(N) -> dict:
                     ["Order preserved", "The largest logit always gets the largest probability."],
                     ["Adding a constant to all logits changes nothing", "$e^{z_i + c} / \\sum e^{z_j + c}$: the $e^c$ cancels. This is the stability trick below."],
                     ["A logit of $-\\infty$ gets probability exactly 0", "$e^{-\\infty} = 0$. This is how attention **masks** work (Chapter 10)."],
-                    ["Exaggerates gaps", "Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides by $\\sqrt{d_k}$)."],
+                    ["Exaggerates gaps", "Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides its attention scores by a fixed number, $\\sqrt{d_k}$)."],
                 ],
             ),
             p(f"**At the paper's scale** the output softmax runs over {vocab:,} logits for every position the decoder writes: {vocab:,} exponentials, one sum, {vocab:,} divisions. The arithmetic is the same as for our three."),
@@ -162,7 +162,7 @@ def build(N) -> dict:
         ),
         section(
             "temperature", "🌡️ Temperature", "Dividing the logits to sharpen or flatten",
-            p(r"Divide the logits by a **temperature** $T$ before softmax. $T < 1$ sharpens (the favourite gets even more), $T > 1$ flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and Chapter 08's $\sqrt{d_k}$ is secretly a temperature."),
+            p(r"Divide the logits by a **temperature** $T$ before softmax. $T < 1$ sharpens (the favourite gets even more), $T > 1$ flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and the paper does use one in disguise: inside attention it divides every score by a fixed number, $\sqrt{d_k}$, which is a temperature by another name (Chapter 08)."),
             p("Why it works: dividing by $T$ stretches or squeezes the **gaps** between logits, and the previous section showed that gaps become probability ratios. Our three logits at four temperatures:"),
             table(
                 ["T", "Logits ÷ T", "Probabilities (cat, dog, car)", "How many times likelier cat is than dog"],
@@ -171,7 +171,7 @@ def build(N) -> dict:
             ),
             figures(*[(bar_chart([(lab, v, col) for lab, v, col in zip(LABELS, row["p"], ["#b83d50", "#006f69", "#6340a7"])],
                                  f"Softmax at temperature {row['t']}", w=300, h=230, y_label="probability", digits=2), f"T = {row['t']:g}") for row in temps]),
-            p("Chapter 08 divides the attention scores by $\\sqrt{d_k} = \\sqrt{64} = 8$ for exactly this reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from."),
+            p("The paper uses exactly this trick inside attention (Chapter 08). Its attention compares vectors of 64 numbers each (a size the authors call $d_k$) and divides every score by $\\sqrt{d_k} = \\sqrt{64} = 8$ before the softmax. Reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from. A temperature of 8, chosen by the shape of the model, not by a mood. 🌡️"),
         ),
         section(
             "cross-entropy", "🎯 Cross-entropy", "How wrong is a probability distribution?",
@@ -199,6 +199,7 @@ def build(N) -> dict:
         ),
         section(
             "perplexity", "😵‍💫 Perplexity", "The number in Table 3's “PPL” column",
+            p("Cross-entropy is in nats, which nobody can picture. The paper reports a friendlier version of the same number for every model variant it tried: **perplexity**, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:"),
             eq(r"\text{PPL} = \exp\!\Big(\frac{1}{T}\sum_{t=1}^{T} -\log p(y_t)\Big)", None,
                r"The exponential of the average cross-entropy over $T$ tokens."),
             p(f"**Worked on a whole sentence.** The toy model from Chapter 01 wrote “{' '.join(words)}” with these per-token probabilities. Take the loss of each token, average, exponentiate:"),
@@ -209,7 +210,7 @@ def build(N) -> dict:
             ),
             p(
                 f"Perplexity reads as an **effective number of choices**: a model that spreads probability uniformly over 4 tokens has cross-entropy ln 4 = {c['uniform4_ce']:.3f} and perplexity exactly {c['uniform4_ppl']:.0f}. Lower is better; 1 would mean perfect certainty.",
-                f"The paper's base model reaches a development-set perplexity of **4.92** (Table 3): on average, as unsure as choosing among about 5 word-pieces, which is an average cross-entropy of ln 4.92 = {c['paper_base_ppl_nats']:.3f} nats per word-piece. The big model gets 4.33 ({c['paper_big_ppl_nats']:.3f} nats).",
+                f"So what did the paper measure? Its base model (the main one) reaches a perplexity of **4.92** on the development set, the held-out English-German sentences the authors used to compare their design choices (Table 3): on average, as unsure as choosing among about 5 word-pieces, which is an average cross-entropy of ln 4.92 = {c['paper_base_ppl_nats']:.3f} nats per word-piece. The big model gets 4.33 ({c['paper_big_ppl_nats']:.3f} nats).",
                 f"For scale: a model that knows nothing and guesses uniformly among all {vocab:,} pieces has perplexity {vocab:,} (cross-entropy ln {vocab:,} = {math.log(vocab):.2f} nats). The base model is about {vocab / 4.92:,.0f} times less perplexed than that. In bits (log base 2 instead of e), 4.92 is {math.log2(4.92):.2f} bits per word-piece: a bit over two yes-or-no questions per token.",
             ),
             quote("Table 3 caption", "Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities."),

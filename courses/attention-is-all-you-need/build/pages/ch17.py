@@ -124,6 +124,7 @@ def build(N) -> dict:
         ),
         section(
             "table2", "🥇 Table 2: the headline", "Better translations at a fraction of the cost",
+            p("Table 2 is the paper's headline result, the one that made people sit up. It puts the authors' two models (base and big) next to the best translation systems published before them, on the WMT 2014 test sentences for English-German and English-French, with two numbers each: quality (BLEU, the score just explained, higher is better) and how much computation the training took (FLOPs, lower is cheaper):"),
             table(
                 ["Model", "BLEU EN-DE", "BLEU EN-FR", "Training cost EN-DE (FLOPs)", "Training cost EN-FR (FLOPs)"],
                 [[f"**{m}**" if m.startswith("Transformer") else m, f"{de:g}" if de else "–", f"{fr:g}" if fr else "–", fmt_cost(cde), fmt_cost(cfr)] for m, de, fr, cde, cfr in t2],
@@ -158,7 +159,7 @@ def build(N) -> dict:
         ),
         section(
             "table4", "🌳 Table 4: parsing", "Does it work beyond translation?",
-            p("**Constituency parsing** turns a sentence into a tree of phrases, written as a bracketed sequence like `(S (NP The cat) (VP sat))`. The output is longer than the input and tightly structured, a different kind of challenge. The metric is **F1**: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found)."),
+            p("Could the Transformer only translate? To check, the authors tried a quite different task in section 6.3, with almost no changes to the model. **Constituency parsing** turns a sentence into a tree of phrases, written as a bracketed sequence like `(S (NP The cat) (VP sat))`. The output is longer than the input and tightly structured, a different kind of challenge. The metric is **F1**: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found)."),
             p("**F1 in miniature.** A parse is scored as a set of labelled spans: (phrase label, first word, last word). Suppose a 4-word sentence has the true spans below, and the parser gets one label wrong:"),
             table(
                 ["", "Labelled spans (label, start, end)"],
@@ -169,7 +170,7 @@ def build(N) -> dict:
                 ["Parser", "Training", "WSJ 23 F1"],
                 [[f"**{m}**" if m.startswith("Transformer") else m, t_, f"{f1:g}"] for m, t_, f1 in paper.TABLE4],
             ),
-            p("A 4-layer Transformer with $d_{\\text{model}} = 1024$ and almost no task-specific tuning does very well. Trained on the WSJ alone (40K sentences) it reaches 91.3, behind only Dyer et al.'s discriminative Recurrent Neural Network Grammar (91.7), and ahead of the BerkeleyParser, in a small-data setting where RNN seq2seq models had failed. With semi-supervised data it reaches 92.7, the best semi-supervised entry. Two entries trained differently score higher: Luong et al.'s multi-task model (93.0) and Dyer et al.'s generative RNNG (93.3)."),
+            p("The authors used a 4-layer Transformer (instead of 6) with $d_{\\text{model}} = 1024$ and almost no task-specific tuning does very well. Trained on the WSJ alone (40K sentences) it reaches 91.3, behind only Dyer et al.'s discriminative Recurrent Neural Network Grammar (91.7), and ahead of the BerkeleyParser, in a small-data setting where RNN seq2seq models had failed. With semi-supervised data it reaches 92.7, the best semi-supervised entry. Two entries trained differently score higher: Luong et al.'s multi-task model (93.0) and Dyer et al.'s generative RNNG (93.3)."),
             quote("§6.3 English Constituency Parsing", "Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8]."),
             callout("🐞 The sentence and the table disagree", "The sentence says only the RNNG did better, but the paper's own Table 4 also lists Luong et al.'s multi-task parser at 93.0, above the Transformer's 92.7. A different training setup (multi-task) may be why the authors set it aside, but the paper does not say so. Chapter 18 counts this among the slips."),
         ),

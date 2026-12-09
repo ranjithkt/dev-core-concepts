@@ -119,7 +119,7 @@ def build(N) -> dict:
             "tree", "🧬 What happened next", "One paper, three families",
             figure(family_tree(), "How to read it: top to bottom is time and lineage; each column is one family with famous members. Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves."),
             p(
-                "**Encoder-only** models (BERT, 2018) keep just the left half of Figure 1: bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.",
+                "**Encoder-only** models (BERT, 2018) keep just the left half of the paper's Figure 1, the encoder (Chapter 13): bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.",
                 "**Encoder-decoder** models keep the paper's full shape: T5 frames every task as text in, text out, and BART is trained as a denoiser that reconstructs corrupted text. Speech recognition (Whisper) is still encoder-decoder.",
                 "**Decoder-only** models (the GPT line, then LLaMA and practically every chat model) keep just the right half, without cross-attention. This is the branch that became the LLMs you use every day. 🤖",
             ),
@@ -217,6 +217,7 @@ def build(N) -> dict:
         ),
         section(
             "sizes", "📐 Then and now", "The paper's base model next to a 2024 open model",
+            p("How much changed in seven years? Here is the paper's base model, with the settings you met chapter by chapter, next to an openly documented 2024 model whose makers published its configuration, so we can compare real numbers instead of rumours:"),
             table(
                 ["", "Transformer base (2017)", "LLaMA 3 8B (2024, public config)"],
                 [

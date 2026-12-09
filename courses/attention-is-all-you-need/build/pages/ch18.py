@@ -44,6 +44,7 @@ def build(N) -> dict:
     sections = [
         section(
             "fig3", "🔬 Figure 3: a long-distance dependency", "Encoder self-attention, layer 5 of 6",
+            p("At the very end of the paper, after the references, the authors added three figures that show what some attention heads ended up doing once training was over. Each one draws the attention weights of Chapter 07 for one English sentence, taken from the fifth of the encoder's six layers. Nobody told the heads to do any of this, which is exactly why the pictures are fun. 🔬 First, Figure 3:"),
             figure(arcs(FIG3, mk, [([more, diff], 3.2), ([diff], 2.2), ([more, diff], 1.6), ([mk + 1, diff], 1.2)],
                         "Several heads attend from 'making' to the distant 'more difficult'",
                         ["#b83d50", "#006f69", "#6340a7", "#a34f12"], "From “making”: one colour per head (schematic redraw of the paper's Figure 3)"),
@@ -54,6 +55,7 @@ def build(N) -> dict:
         ),
         section(
             "fig4", "🎯 Figure 4: who is “its”?", "Two heads doing anaphora resolution",
+            p("Figure 4 zooms in on two heads of the same layer, and on a single word of a new sentence, the pronoun “its”:"),
             figure(arcs(FIG4, its, [([law], 4.5), ([law, app], 2.4)], "From 'its', one head attends sharply to 'Law'; another splits between 'Law' and 'application'",
                         ["#b83d50", "#006f69"], "From “its”: heads 5 and 6 of layer 5 (schematic)"),
                    "“its application” refers to the Law's application. In the paper's plot, head 5's attention from “its” lands almost entirely on “Law”, and head 6 splits between “Law” and “application”. Very sharp, concentrated attention."),
@@ -71,6 +73,7 @@ def build(N) -> dict:
         ),
         section(
             "fig5", "🌳 Figure 5: heads with different jobs", "Structure without supervision",
+            p("Figure 5 shows two more heads from that layer, side by side on the same sentence, attending in clearly different patterns. The authors' caption says it best:"),
             quote("Figure 5 caption", "Many of the attention heads exhibit behaviour that seems related to the structure of the sentence. We give two such examples above, from two different heads from the encoder self-attention at layer 5 of 6. The heads clearly learned to perform different tasks."),
             table(
                 ["Kind of head", "Where it puts its weight", "Example"],

@@ -179,9 +179,10 @@ def build(N) -> dict:
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
             p(
-                "Mathematicians will be upset by this definition, so let us say it quietly: for this course a **vector** is a `[f64; d]`, a fixed-size array of $d$ numbers. In the paper every token becomes a vector with $d_{\\text{model}} = 512$ numbers. You can picture it as an arrow from the origin to **one point**: easy to draw when the vector has 2 numbers, impossible to draw when it has 512, but the idea is the same. 🧘",
+                "Mathematicians will be upset by this definition, so let us say it quietly: for this course a **vector** is a `[f64; d]`, a fixed-size array of $d$ numbers. How many numbers should each token get? That is a design choice, and the paper's authors simply made one: in their main model every token becomes a vector of **512** numbers. They call this size $d_{\\text{model}}$, “the dimension of the model”, and because every layer hands these vectors to the next one, 512 turns up everywhere you look. Nothing magic about it: more numbers give a token more room for nuance but cost more memory and compute, so it is a dial, and the authors also built a bigger model set to 1,024 (Chapter 17 compares the two). 🎛️ You can picture a vector as an arrow from the origin to **one point**: easy to draw when the vector has 2 numbers, impossible to draw when it has 512, but the idea is the same. 🧘",
                 "Each number is a **feature**. In a toy example we might name them (“is it an animal?”, “is it small?”). In a trained model nobody names them; they are whatever helped the model reduce its loss. Similar things end up pointing in similar directions.",
             ),
+            callout("📄 How this course talks about the paper", "You do not need to have read the paper. When this course quotes one of its numbers, it is a setting the authors chose for their experiments, not a law of nature, and it is introduced here the first time it matters, with the reason behind it (or an honest shrug). 🤷 Three habits to know: the paper describes **two** models, a **base** model behind most of its experiments and a **big** model with wider settings for its best results; “§3.2” means section 3.2 of the paper; and “Table 3” or “Figure 1” are the paper's own tables and figures, which this course walks through."),
             p("**512 is the number of dimensions, not the number of points.** One token is one vector, and one vector is one point (one arrow). The vector's length in numbers says how many coordinates you need to say where that point is, and that count is the number of dimensions of the space:"),
             table(
                 ["Vector", "How many numbers", "Dimensions of the space", "What it pins down"],
@@ -220,8 +221,8 @@ def build(N) -> dict:
             ),
             p(f"**Length changes the dot product, not the cosine.** Double the cat arrow to ({g(2 * c['vectors'][0]['v'][0])}, {g(2 * c['vectors'][0]['v'][1])}): "
               f"its dot product with kitten doubles from {g(c['pairs'][0]['dot'])} to {g(2 * c['pairs'][0]['dot'])}, while the cosine stays {c['pairs'][0]['cosine']:.3f}. "
-              f"Attention uses the raw dot product, so a long vector shouts louder than a short one; Chapter 08 shows why the paper divides by $\\sqrt{{d_k}}$ to keep the shouting under control."),
-            p(f"**At the paper's scale** an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them per head, for each of 8 heads, in each of 6 encoder layers: {25 * 25 * 8 * 6:,} dot products before the decoder even starts."),
+              f"Attention uses the raw dot product, so a long vector shouts louder than a short one; Chapter 08 shows why the paper's authors divide every attention score by a fixed number (the square root of how many numbers each query has) to keep the shouting under control."),
+            p(f"**At the paper's scale** attention does not compare the full 512-number vectors. The authors first shrink each token to 64 numbers for the comparison (a size they call $d_k$; Chapter 09 explains why 64), so an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them for one round of comparisons, and the paper's model runs 8 rounds side by side (called “heads”, Chapter 09) in each of its 6 stacked encoder layers (Chapter 13): {25 * 25 * 8 * 6:,} dot products before the decoder, the half that writes the translation, even starts. Your laptop does not break a sweat. 😎"),
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
         ),
         section(
@@ -253,8 +254,8 @@ def build(N) -> dict:
             ),
             p(
                 "**Order matters.** A B is 2 × 2, but B A would be (3 × 2) @ (2 × 3) = 3 × 3: a different object entirely. Unlike ordinary numbers, A B and B A are usually not equal, and often only one of them type-checks.",
-                "That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️",
-                f"**At the paper's scale:** one 512 × 512 projection of a 25-token sentence is (25 × 512) @ (512 × 512): {25 * 512 * 512:,} multiply-adds. The paper's P100 GPUs each managed about 9.5 trillion floating-point operations per second (footnote 5), and a multiply-add counts as two, so that whole projection is about {2 * 25 * 512 * 512 / 9.5e12 * 1e6:.1f} microseconds of arithmetic.",
+                "That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1, the paper's section on attention). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️",
+                f"**At the paper's scale:** the authors' model multiplies every token's 512 numbers by 512 × 512 weight matrices again and again (the next section shows what such a multiplication does). One of them, for a 25-token sentence, is (25 × 512) @ (512 × 512): {25 * 512 * 512:,} multiply-adds. The authors trained on NVIDIA P100 graphics cards, a 2016 design, and the paper assumes each manages about 9.5 trillion floating-point operations per second (its footnote 5). A multiply-add counts as two, so that whole multiplication is about {2 * 25 * 512 * 512 / 9.5e12 * 1e6:.1f} microseconds of arithmetic.",
             ),
             code_pair("matrix.rs", "matmul", "basics.py", "matmul",
                       note="The Rust version is the triple loop in disguise: `n × p` outputs, each a sum over `m` products. Real libraries use the same math with cache-friendly blocking and thousands of GPU threads."),
@@ -279,7 +280,7 @@ def build(N) -> dict:
             ),
             p(
                 f"**One recipe for every token.** The same $W^Q$ is used for “the”, “cat” and “sat”, and for every token of every sentence of any length. That is why a projection has a fixed number of parameters (here 4 × 2 = {len(wq) * len(wq[0])}) no matter how long the sentence is.",
-                f"**At the paper's scale** each head's $W^Q$ is 512 × 64 = {512 * 64:,} learned numbers, and every attention block has a $W^Q$, $W^K$ and $W^V$ for each of its 8 heads. Chapter 13 adds them all up.",
+                f"**At the paper's scale** the input is a 512-number token and each query has 64 numbers (the authors' $d_k$ again; Chapter 09 explains the 64), so one $W^Q$ holds 512 × 64 = {512 * 64:,} learned numbers. The paper's model has its own $W^Q$, $W^K$ and $W^V$ for each of the 8 heads in every attention block. Chapter 13 adds them all up, and the total is less scary than it sounds.",
             ),
         ),
         section(
@@ -301,10 +302,10 @@ def build(N) -> dict:
             ),
             p(
                 "**Transposing is (almost) free.** No numbers need to move: a transpose only swaps which index walks along rows and which along columns. PyTorch's `k.T` returns a view of the same memory with its strides swapped, and BLAS libraries take a “transpose this operand” flag instead of copying.",
-                f"**At the paper's scale** a 25-token sentence gives a 25 × 25 score matrix per head: {25 * 25:,} dot products of 64 numbers each. Double the sentence and the matrix quadruples; Chapter 14 is all about that square.",
+                f"**At the paper's scale** a 25-token sentence gives a 25 × 25 score matrix for each head: {25 * 25:,} dot products of 64 numbers each. Double the sentence and the matrix quadruples; Chapter 14 is all about that square.",
             ),
             table(
-                ["Symbol in the paper", "Shape (base model, sentence of n tokens)", "What it is"],
+                ["Symbol in the paper", "Shape in the paper's base model (n tokens)", "What it is"],
                 [
                     ["$X$ (input to a layer)", "$n \\times 512$", "one 512-vector per token"],
                     ["$W_i^Q, W_i^K$", "$512 \\times 64$", "per-head query and key projections"],

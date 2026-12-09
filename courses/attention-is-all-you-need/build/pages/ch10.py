@@ -145,7 +145,7 @@ def build(N) -> dict:
         section(
             "padding", "📦 The padding mask", "Batches are rectangles; sentences are not",
             p(
-                "Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with `<pad>` tokens (you can see `<pad>` in the paper's appendix plots, Figures 3 to 5). For example, a batch of two sentences of lengths 3 and 4 becomes a 2 × 4 grid:",
+                "Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with `<pad>` tokens (the paper's appendix shows attention plots, its Figures 3 to 5, where `<pad>` sits at the end of the sentences; Chapter 18 reads them). For example, a batch of two sentences of lengths 3 and 4 becomes a 2 × 4 grid:",
             ),
             table(
                 ["Sentence", "Position 1", "Position 2", "Position 3", "Position 4", "Key mask"],
@@ -166,7 +166,7 @@ def build(N) -> dict:
                 (heatmap(c["weights_padding"], tok, tok, "Weights with padding mask", cell=56, digits=3, hi="teal"), "No weight ever lands on the padded column."),
                 (heatmap(c["weights_both"], tok, tok, "Causal and padding together", cell=56, digits=3, hi="coral"), "Decoder self-attention in a batch uses both: a key is allowed only if both masks allow it."),
             ),
-            p("The paper does not spell the padding mask out, but its implementation (tensor2tensor) uses one, and so does every library: PyTorch calls it `key_padding_mask`. Rows belonging to padded queries produce outputs that are simply ignored by the loss. To waste as little work as possible on padding, the paper batches sentences of similar length together (§5.1, Chapter 15)."),
+            p("The paper does not spell the padding mask out, but the authors' published code (a Google library called tensor2tensor) uses one, and so does every library: PyTorch calls it `key_padding_mask`. Rows belonging to padded queries produce outputs that are simply ignored by the loss. To waste as little work as possible on padding, the paper batches sentences of similar length together (§5.1, Chapter 15)."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Mask patterns and the models that use them",

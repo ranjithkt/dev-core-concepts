@@ -1,5 +1,7 @@
 """Chapter 22: capstone: read the paper section by section, with links back; final quiz; what next."""
 
+from html import escape
+
 from lib import course
 from lib.core import bullets, callout, cards, html, p, quiz, quote, rich, section, table
 
@@ -51,6 +53,15 @@ def reading(sid, kicker, title, quotes, plain, chapters):
     return section(sid, kicker, title, *blocks)
 
 
+def merged(sid, kicker, title, *readings):
+    """Several readings under one section, each keeping its own sub-heading (the kit allows at most 12 sections)."""
+    blocks = []
+    for r in readings:
+        blocks.append(html(f'<h3 class="reading-sub">{escape(r["kicker"])} · {escape(r["title"])}</h3>'))
+        blocks += r["blocks"]
+    return section(sid, kicker, title, *blocks)
+
+
 def build(N) -> dict:
     sections = [
         section(
@@ -59,6 +70,7 @@ def build(N) -> dict:
                 "Open the paper itself: the [arXiv abstract page](https://arxiv.org/abs/1706.03762), the [HTML version](https://arxiv.org/html/1706.03762v7) or your PDF. Read each section of the paper first, then the matching block below: a key sentence or two, what they mean in plain words, and the chapters where you learned the pieces. If any sentence still feels foggy, follow its link back. When you can read the paper without needing this page, you have finished the course. 🏁",
             ),
         ),
+        merged("paper-intro", "📄 Abstract, §1 and §2", "The pitch, and who else was trying",
         reading("abstract", "📄 Abstract and §1", "The pitch",
                 [("Abstract", "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely."),
                  ("§1 Introduction", "In this work we propose the Transformer, a model architecture eschewing recurrence and instead relying entirely on an attention mechanism to draw global dependencies between input and output.")],
@@ -68,11 +80,13 @@ def build(N) -> dict:
                 [("§2 Background", "Self-attention, sometimes called intra-attention is an attention mechanism relating different positions of a single sequence in order to compute a representation of the sequence.")],
                 ["Convolutional models (ByteNet, ConvS2S) already computed in parallel, but distant positions needed many layers to connect. Self-attention had been used before, almost always alongside an RNN. The novelty is a transduction model relying on it alone, with multi-head attention countering the “reduced effective resolution due to averaging”."],
                 [("Ch 06", "06-before-2017"), ("Ch 09", "09-multi-head"), ("Ch 14", "14-why-self-attention")]),
+        ),
         reading("arch", "📄 §3, §3.1, Figure 1", "The architecture",
                 [("§3.1", "The encoder is composed of a stack of N = 6 identical layers. Each layer has two sub-layers. The first is a multi-head self-attention mechanism, and the second is a simple, position-wise fully connected feed-forward network."),
                  ("§3.1", "That is, the output of each sub-layer is LayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer itself.")],
                 ["An encoder-decoder, both stacks six layers deep, every sub-layer wrapped in a residual connection plus LayerNorm, every vector 512 wide so the additions work. The decoder adds cross-attention to the encoder output and masks its self-attention so input position i sees positions up to i only. Because the outputs are shifted right by one, that means it sees only the target tokens before the one it must predict, which makes training parallel and honest."],
                 [("Ch 10", "10-masks-three-uses"), ("Ch 11", "11-ffn-residual-norm"), ("Ch 13", "13-full-architecture")]),
+        merged("paper-attention", "📄 §3.2", "Attention: the formula, the heads and the three uses",
         reading("attention", "📄 §3.2, §3.2.1, equation 1, footnote 4", "Scaled dot-product attention",
                 [("§3.2", "An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors."),
                  ("§3.2.1", "We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values.")],
@@ -86,6 +100,8 @@ def build(N) -> dict:
                 [("§3.2.3", "We need to prevent leftward information flow in the decoder to preserve the auto-regressive property. We implement this inside of scaled dot-product attention by masking out (setting to −∞) all values in the input of the softmax which correspond to illegal connections.")],
                 ["Encoder self-attention (everyone sees everyone), decoder self-attention (masked: each position sees itself and earlier positions) and encoder-decoder attention (decoder queries, encoder keys and values). The mask uses −∞ so softmax assigns exactly zero weight."],
                 [("Ch 10", "10-masks-three-uses")]),
+        ),
+        merged("paper-rest-of-3", "📄 §3.3 to §3.5", "Feed-forward networks, embeddings and positions",
         reading("ffn", "📄 §3.3, equation 2, §3.4", "Feed-forward networks, embeddings and softmax",
                 [("§3.3", "In addition to attention sub-layers, each of the layers in our encoder and decoder contains a fully connected feed-forward network, which is applied to each position separately and identically."),
                  ("§3.4", "In our model, we share the same weight matrix between the two embedding layers and the pre-softmax linear transformation, similar to [30]. In the embedding layers, we multiply those weights by √dmodel.")],
@@ -95,6 +111,7 @@ def build(N) -> dict:
                 [("§3.5", "We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions, since for any fixed offset k, PEpos+k can be represented as a linear function of PEpos.")],
                 ["Attention is blind to order, so sine and cosine waves of geometrically spaced wavelengths are added to the embeddings. Shifting by k positions is a rotation of each sin/cos pair, a fixed linear map. Learned position embeddings worked just as well (Table 3, row E); sinusoids were kept in the hope of extrapolating to longer sequences."],
                 [("Ch 12", "12-positional-encoding")]),
+        ),
         reading("why", "📄 §4, Table 1", "Why self-attention",
                 [("§4", "As noted in Table 1, a self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.")],
                 ["Three yardsticks: compute per layer (leading-order n²d versus nd²: cheaper when n < d, by these scaling terms), sequential steps (O(1) versus O(n)), and path length between any two positions (O(1) versus O(n) or O(log n)). Self-attention wins all three for sentence-length inputs; for very long inputs, attention could be restricted to a neighbourhood."],

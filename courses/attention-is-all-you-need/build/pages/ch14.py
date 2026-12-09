@@ -66,7 +66,7 @@ def build(N) -> dict:
     sections = [
         section(
             "desiderata", "📊 Three things to compare", "§4 sets up a fair fight",
-            p("Section 4 compares a self-attention layer with a recurrent layer and a convolutional layer, all mapping a sequence of $n$ vectors of width $d$ to another such sequence. Three yardsticks:"),
+            p("Why should anyone believe attention alone is enough? Section 4 of the paper, titled “Why Self-Attention”, is the authors' engineering argument, and it is refreshingly un-mystical: it compares a self-attention layer with a recurrent layer and a convolutional layer, all mapping a sequence of $n$ vectors of width $d$ to another such sequence. Three yardsticks:"),
             table(
                 ["Yardstick", "Question", "Why it matters"],
                 [
@@ -80,6 +80,7 @@ def build(N) -> dict:
         ),
         section(
             "table1", "🧾 Table 1, translated", "Big-O for each layer type",
+            p("The paper squeezes that argument into its Table 1: one row per kind of layer, one column per yardstick, written in Big-O notation (how a cost grows as the inputs grow, ignoring constant factors, the same notation you use for algorithms). Here it is with a plain-English column added:"),
             table(
                 ["Layer type", "Complexity per layer", "Sequential operations", "Maximum path length", "Plain English"],
                 [
@@ -101,7 +102,7 @@ def build(N) -> dict:
         ),
         section(
             "numbers", "🔢 Plug in real numbers", "Where self-attention wins, and where it loses",
-            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and $d = 512$ into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} ({n50['recurrent'] / n50['self_attention']:.0f}× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
+            p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and the paper's $d = 512$ (the numbers per token of its base model, Chapter 02) into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} ({n50['recurrent'] / n50['self_attention']:.0f}× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
             quote("§4", "In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence length n is smaller than the representation dimensionality d, which is most often the case with sentence representations used by state-of-the-art models in machine translations."),
             p(r"**Where the crossover sits.** Self-attention costs $n^2 d$ and recurrence $n d^2$. Divide both by $n d$: the comparison becomes $n$ against $d$. So self-attention is cheaper exactly when the sentence is shorter than the model is wide. With $d = 512$: at $n = 50$ the ratio $d/n$ is about 10, the factor above; at $n = 512$ the two tie; at $n = 4{,}096$ recurrence is 8 times cheaper, at least by these leading terms."),
             figure(line_chart([

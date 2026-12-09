@@ -99,5 +99,9 @@
 ## Owner confusion #15 (2026-12-09)
 - 'a vector with 512 numbers' read as 512 points. Say explicitly: one token = one vector = one point; the count of numbers = dimensions = coordinates = features. Show a 2 -> 3 -> 512 table and a strip picture.
 
+## Owner direction #16 (2026-12-09)
+- Write for a reader who has NOT read the paper: introduce every paper setting or result as the authors' choice or measurement (what it controls, why that value or a shrug, where explained) at its first mention; the ch02 callout 'How this course talks about the paper' explains base/big, § and Table/Figure.
+- Kit merge 2026-12-04 added prose caps (p 1180px, notes 880px) and limits (steps <= 8, sections <= 12). Course overrides the caps in course.css (owner wants full-width text); ch22 regrouped, index steps merged.
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

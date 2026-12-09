@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Ch 17 · Reading the results: BLEU, FLOPs, Tables 2 to 4</title>
 <meta name="description" content="Attention Is All You Need, explained. Chapter 17: Reading the results: BLEU, FLOPs, Tables 2 to 4. What 28.4 BLEU means and what every ablation row teaches.">
+<meta name="generator" content="work-summary-kit 2026-12-04.2">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -196,6 +197,22 @@ h1 {
   letter-spacing: -0.07em;
 }
 
+/* Emoji in the gradient line keep their own colors (render.py wraps them in .emo). */
+h1 .paint .emo {
+  color: #000;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: 0;
+}
+
+/* Long title + paint (render.py adds h1.long): smaller headline, so it does not stack into a tower. */
+h1.long {
+  max-width: 980px;
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
 h1 .paint {
   display: block;
   /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
@@ -345,15 +362,21 @@ h3 {
   font-size: 1.08rem;
 }
 
+/* Layout guard (2026-12-02): grids never stretch a card to the tallest card in its row,
+   columns stay wide enough for their text, and long stat values shrink instead of wrapping.
+   A tall-card or cramped-column defect seen in any page gets fixed here, not in one page. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
 .stat {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
@@ -365,6 +388,12 @@ h3 {
   color: var(--purple);
   font-size: 1.85rem;
   line-height: 1.05;
+}
+
+/* A row with any value over about 10 characters (render.py adds .stats.long): one line, same size across the row. */
+.stats.long .stat strong {
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .stat span {
@@ -382,12 +411,66 @@ h3 {
   font-size: 0.78rem;
 }
 
+/* Card grids (user rule 2026-12-02): at most 3 cards per row on any screen, so a card is wider than
+   it is tall; top-aligned (never stretched to the tallest card in the row). Track minimum =
+   max(floor, a third of the row), so a fourth track never fits; min(100%, ...) keeps phones safe.
+   render.py measures every card and sets the classes below, so a long card gets width, not height;
+   it also sets --grid-floor on each card and proof grid: the column width at which the grid's longest
+   regular card stays wider than tall (2026-12-02). Without it the fixed floors below apply. */
 .card-grid,
 .proof-grid,
 .decision-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 300px), calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
+}
+
+/* Unordered cards (impact, evidence): a later short card may fill a hole left by a wide one. */
+.card-grid,
+.proof-grid {
+  grid-auto-flow: row dense;
+}
+
+.proof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 380px), calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .roomy: the grid's median card is long (render.py), so every column gets wider. */
+.card-grid.roomy,
+.proof-grid.roomy {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 460px), 460px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .wide: one card far longer than its neighbours spans two columns (screens wide enough for two). */
+@media (min-width: 1000px) {
+  .card-grid > .wide,
+  .proof-grid > .wide {
+    grid-column: span 2;
+  }
+}
+
+/* Ordered cards (decisions, fix steps) keep row order. */
+.decision-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .stack: long steps (render.py) become full-width cards, one per row, facts flowing in up to 3 columns. */
+.decision-grid.stack {
+  grid-template-columns: 1fr;
+}
+
+.decision-grid.stack .facts {
+  columns: 300px 3;
+  column-gap: 34px;
+  column-rule: 1px solid rgba(163, 79, 18, 0.18);
+}
+
+.decision-grid.stack .decision-fact {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  break-inside: avoid;
 }
 
 .card,
@@ -458,6 +541,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .check {
@@ -647,6 +731,8 @@ footer strong {
   .check-grid,
   .card-grid,
   .proof-grid,
+  .card-grid.roomy,
+  .proof-grid.roomy,
   .decision-grid {
     grid-template-columns: 1fr;
   }
@@ -686,6 +772,15 @@ footer strong {
   }
 }
 
+/* A card grid right after a table needs air (layout guard 2026-12-02). */
+.table-wrap + .card-grid,
+.table-wrap + .proof-grid,
+.table-wrap + .decision-grid,
+.table-wrap + .check-grid,
+.table-wrap + .stats {
+  margin-top: 22px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: 14px;
@@ -707,8 +802,29 @@ table.grid td {
   padding: 11px 14px;
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a narrow column may wrap between words but never splits one (consu-mer, Optio-n);
+     the table scrolls inside .table-wrap instead. */
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line);
+}
+
+/* Lists, paragraphs and code inside cells follow the same rule (the global li/p/code rules say anywhere). */
+table.grid td li,
+table.grid td p,
+table.grid td code {
+  overflow-wrap: break-word;
+}
+
+/* A list in a cell starts on the row's first line, level with its label. */
+table.grid td > ul,
+table.grid td > ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+table.grid td > ul > li + li,
+table.grid td > ol > li + li {
+  margin-top: 4px;
 }
 
 table.grid thead th {
@@ -895,6 +1011,17 @@ details.more .det {
   background: #fbf9ff;
 }
 details.more .det p { margin: 6px 0; }
+/* fold: a collapsed group of whole blocks (tables, code, diagrams) */
+details.fold {
+  margin: 14px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+}
+details.fold > summary { font-size: 1.02rem; }
+details.fold[open] > summary { margin-bottom: 6px; }
+details.fold .fold-body > :first-child { margin-top: 8px; }
 
 .callout {
   margin: 18px 0;
@@ -916,8 +1043,9 @@ code {
   overflow-wrap: anywhere;
 }
 /* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
-   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
-   white; none is navy (the purple sits at hue 263). */
+   language's color; "theme": "dark" keeps the charcoal look. Token colors are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). The work kit's dark code panel was navy, so the merged kit
+   (2026-12-04) draws line numbers, diffs and marks on this card, with a dark variant for "theme": "dark". */
 .code-card { margin: 18px 0; min-width: 0; }
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
@@ -933,13 +1061,14 @@ pre.code {
   font-size: 0.86rem;
   line-height: 1.5;
 }
-pre.code code { padding: 0; color: inherit; background: none; }
+pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: normal; }
 .lang-rust { --edge: #e6a1ab; }
 .lang-python { --edge: #9fd9d1; }
 .lang-csharp { --edge: #cdbbf1; }
 .lang-javascript, .lang-typescript { --edge: #ecd27a; }
 .lang-bash, .lang-powershell { --edge: #a9dcbc; }
 .lang-json { --edge: #e6bb78; }
+.lang-diff { --edge: #b7a3e3; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
@@ -957,6 +1086,291 @@ pre.code code { padding: 0; color: inherit; background: none; }
 .code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
+
+ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+ol.bullets li { margin: 6px 0; padding-left: 4px; }
+ol.bullets li::marker { color: var(--purple); font-weight: 900; }
+/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
+main section > p { max-width: 1180px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Amber table cell (2026-12-04): hypothesis, in progress, needs a decision; pass and ok stay green, fail red, na gray. */
+table.grid td.warn {
+  color: #7b360d;
+  font-weight: 800;
+  background: var(--orange-soft);
+}
+
+/* Quick reference box (2026-12-03): ids and search terms in one compact frame at the top of a report. */
+.quickref {
+  margin: 6px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #cdbbf1;
+  border-left: 6px solid var(--purple);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.93rem;
+}
+.quickref .qr-title { margin: 0 0 6px; color: var(--purple); font-size: 0.78rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; }
+.quickref .qr-items { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.quickref .qr-item { margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
+.quickref .qr-item:last-child { border-right: 0; }
+.quickref .qr-item strong { color: var(--ink); }
+.secno { color: var(--purple); }
+
+/* Markers (2026-12-03): {{m:1}} badges tie summary text, diagrams and tables to the same numbered finding. */
+.mk {
+  display: inline-grid;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coral);
+  font-size: 0.8em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+.mk.warn { background: var(--orange); }
+.mk.good { background: var(--green); }
+.mk.info { background: var(--purple); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 18px; font-weight: 800; }
+/* a long label wraps under itself on a phone instead of widening the page; the badge never leaves its label */
+.legend > span { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+.legend > span > .mk { flex: none; }
+
+/* Diagrams (flow, sequence, class, chart; diagrams.py): inline SVG in the kit palette. Text is fitted by the
+   renderer, so it never clips; the frame scrolls sideways on a phone instead of shrinking text below ~10px. */
+figure.diagram { margin: 18px 0 26px; }
+.fig-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+.fig-frame svg { display: block; height: auto; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.fig-frame svg.narrow { display: none; }
+/* below ~980 px the wide flow would drop under 0.85x: its narrow layout takes over */
+@media (max-width: 980px) {
+  .fig-frame svg.wide { display: none; }
+  .fig-frame svg.narrow { display: block; }
+}
+@media (max-width: 700px) {
+  .fig-frame { padding: 10px; }
+}
+figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+.fig-frame text { fill: currentColor; }
+.fig-frame .muted { fill: var(--muted); }
+.fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.fig-frame .c-bad { fill: var(--coral); }
+.fig-frame .c-warn { fill: var(--orange); }
+.fig-frame .c-good { fill: var(--green); }
+.fig-frame .c-info { fill: var(--purple); }
+.fig-frame .box { fill: #fff; stroke: #cfc6b8; stroke-width: 1.3; }
+.fig-frame .box.actor { fill: var(--purple-soft); stroke: #cdbbf1; }
+.fig-frame .box.note { fill: #fbf9ff; stroke: #cdbbf1; }
+.fig-frame .box.bad { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 2; }
+.fig-frame .box.warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 2; }
+.fig-frame .box.good { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.8; }
+.fig-frame .box.info { fill: var(--purple-soft); stroke: var(--purple); stroke-width: 1.8; }
+.fig-frame .group { fill: none; stroke: #b9b0a3; stroke-width: 1.6; stroke-dasharray: 7 6; }
+.fig-frame .group.bad { stroke: var(--coral); }
+.fig-frame .group.warn { stroke: var(--orange); }
+.fig-frame .group.good { stroke: var(--green); }
+.fig-frame .group.info { stroke: var(--purple); }
+.fig-frame .pill { fill: #fff; stroke: var(--line); }
+.fig-frame .ln { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.fig-frame .ln.dash { stroke-dasharray: 6 5; }
+.fig-frame .ln.divider { stroke: var(--line); stroke-dasharray: 3 5; }
+.fig-frame .ln.bad { stroke: var(--coral); stroke-width: 2.2; }
+.fig-frame .ln.warn { stroke: var(--orange); stroke-width: 2.2; }
+.fig-frame .ln.good { stroke: var(--green); stroke-width: 2; }
+.fig-frame .ln.info { stroke: var(--purple); stroke-width: 2; }
+.fig-frame .life { stroke: #b9b0a3; stroke-width: 1.2; stroke-dasharray: 4 6; }
+.fig-frame .sep { stroke: var(--line); stroke-width: 1; }
+.fig-frame .dot { fill: var(--ink); }
+.fig-frame .dot.bad { fill: var(--coral); }
+.fig-frame .dot.warn { fill: var(--orange); }
+.fig-frame .dot.good { fill: var(--green); }
+.fig-frame .dot.info { fill: var(--purple); }
+.fig-frame .ah { fill: var(--ink); }
+.fig-frame .ah-bad { fill: var(--coral); }
+.fig-frame .ah-warn { fill: var(--orange); }
+.fig-frame .ah-good { fill: var(--green); }
+.fig-frame .ah-info { fill: var(--purple); }
+.fig-frame .badge circle { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.fig-frame .badge.warn circle { fill: var(--orange); }
+.fig-frame .badge.good circle { fill: var(--green); }
+.fig-frame .badge.info circle { fill: var(--purple); }
+.fig-frame .badge text { fill: #fff; }
+.fig-frame .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.fig-frame .axis { stroke: #9c9386; stroke-width: 1.2; }
+.fig-frame .bar { fill: #b7a3e3; }
+.fig-frame .bar.bad { fill: var(--coral); }
+.fig-frame .bar.warn { fill: #d9822b; }
+.fig-frame .bar.good { fill: var(--green); }
+.fig-frame .bar.info { fill: var(--purple); }
+.fig-frame .series { stroke: var(--purple); stroke-width: 2.2; fill: none; }
+.fig-frame .series.bad { stroke: var(--coral); }
+.fig-frame .series.warn { stroke: var(--orange); }
+.fig-frame .series.good { stroke: var(--green); }
+.fig-frame .series.info { stroke: var(--teal); }
+.fig-frame .pt { fill: var(--purple); }
+.fig-frame .pt.bad { fill: var(--coral); }
+.fig-frame .pt.warn { fill: var(--orange); }
+.fig-frame .pt.good { fill: var(--green); }
+.fig-frame .pt.info { fill: var(--teal); }
+.fig-frame .lead { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.fig-frame .lead.bad { stroke: var(--coral); }
+.fig-frame .lead.warn { stroke: var(--orange); }
+.fig-frame .lead.good { stroke: var(--green); }
+.fig-frame .lead.info { stroke: var(--purple); }
+.fig-frame .lnk { fill: #54328f; text-decoration: underline; }
+.fig-frame a:hover .lnk { fill: var(--coral); }
+.fig-frame .hit { fill: transparent; cursor: help; }
+.fig-frame .hit:hover { fill: rgba(99, 64, 167, 0.07); }
+
+/* ===== Wave 2 (2026-12-04): strip, fork, events, limits, horizontal bars, compare, decide, code marks, table modes ===== */
+
+/* diagrams: pending or skipped stages, label halos, chart events and limits, horizontal bar extras */
+.fig-frame .box.pending { fill: #fbfaf7; stroke-dasharray: 6 5; }
+.fig-frame .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.fig-frame .evline { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.fig-frame .evline.bad { stroke: var(--coral); }
+.fig-frame .evline.warn { stroke: var(--orange); }
+.fig-frame .evline.good { stroke: var(--green); }
+.fig-frame .evline.info { stroke: var(--purple); }
+.fig-frame .evband { fill: rgba(99, 64, 167, 0.08); }
+.fig-frame .evband.bad { fill: rgba(184, 61, 80, 0.1); }
+.fig-frame .evband.warn { fill: rgba(163, 79, 18, 0.1); }
+.fig-frame .evband.good { fill: rgba(22, 103, 68, 0.1); }
+.fig-frame .limit { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.fig-frame .limit.bad { stroke: var(--coral); }
+.fig-frame .limit.warn { stroke: var(--orange); }
+.fig-frame .limit.good { stroke: var(--green); }
+.fig-frame .limit.info { stroke: var(--purple); }
+.fig-frame .tick { stroke: var(--ink); stroke-width: 3; }
+.fig-frame .tick.bad { stroke: var(--coral); }
+.fig-frame .bar.alt { fill: #7fcfc5; }
+.fig-frame .bar.range { opacity: 0.92; }
+
+/* compare: before and after, change computed */
+table.grid.compare td:nth-child(2), table.grid.compare td:nth-child(3) { white-space: nowrap; }
+table.grid.compare .cmp-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+table.grid.compare td.cmp-change { font-weight: 800; white-space: nowrap; }
+table.grid.compare td.cmp-change.good { color: var(--green); background: var(--green-soft); }
+table.grid.compare td.cmp-change.bad { color: var(--coral); background: var(--coral-soft); }
+table.grid.compare td.cmp-change.warn { color: #7b360d; background: var(--orange-soft); }
+table.grid.compare .cmp-word { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+table.grid.compare td.cmp-viz { min-width: 140px; }
+.cmp-bars { display: grid; gap: 3px; }
+.cmp-bars span { display: block; height: 8px; min-width: 2px; border-radius: 4px; }
+.cmp-a, .cmp-key.a { background: #cbc3b6; }
+.cmp-b, .cmp-key.b { background: #b7a3e3; }
+.cmp-b.good { background: var(--green); }
+.cmp-b.bad { background: var(--coral); }
+.cmp-b.warn { background: #d9822b; }
+.cmp-key { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 8px; border-radius: 3px; vertical-align: 0.05em; }
+
+/* decide: questions the reader answers on the page */
+.decide { margin: 16px 0 22px; padding: 18px 20px; border: 2px solid #cdbbf1; border-radius: 20px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); }
+.decide-item { margin: 0 0 14px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.decide-item legend { padding: 0; font-weight: 900; font-size: 1.02rem; }
+.decide-item .dn { display: inline-grid; width: 1.6em; height: 1.6em; margin-right: 6px; place-items: center; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.8em; }
+.decide .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide .opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.decide .opt:has(input:checked) { border-color: var(--purple); background: var(--purple-soft); }
+.decide .opt.rec { border-style: dashed; border-color: var(--purple); }
+.decide .rec-tag { padding: 1px 7px; border-radius: 999px; color: #523588; background: var(--purple-soft); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; }
+.decide .why { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.decide-note { display: grid; gap: 4px; margin: 4px 0 12px; font-weight: 800; }
+.decide-note textarea, .decide-out { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.decide-out { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; min-height: 6em; }
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide-copy { padding: 9px 16px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--coral), var(--purple)); font: inherit; font-weight: 900; cursor: pointer; }
+.decide-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.decide-status { color: var(--green); font-weight: 800; }
+@media print { .decide-bar, .decide-out, .decide-note { display: none; } }
+
+/* code lines: location header, line numbers, diff colors, marked lines; light card by default, the work kit's
+   stronger tints on the dark card ("theme": "dark") */
+.code-loc { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: #f4f1ea; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.code-loc a { color: #54328f; }
+.code-loc + pre.code { margin-top: 0; border-radius: 0 0 18px 18px; }
+.code-card.dark .code-loc { color: #f4f1ea; background: #3b3541; border-color: #3b3541; }
+.code-card.dark .code-loc a { color: #c9b5ee; }
+pre.code.lines { padding-left: 10px; }
+pre.code.lines code { display: block; min-width: max-content; }
+pre.code .cl { display: block; padding: 0 8px; border-left: 3px solid transparent; white-space: pre; }
+pre.code .cn { display: inline-block; width: 3.4em; margin-right: 10px; color: #857e73; text-align: right; user-select: none; }
+pre.code .cl .mk { margin: 0 6px 0 -2px; font-size: 0.72em; }
+pre.code.diff .add { background: rgba(46, 160, 67, 0.14); }
+pre.code.diff .del { background: rgba(248, 81, 73, 0.13); }
+pre.code.diff .hunk { color: var(--purple); }
+pre.code .mk-bad { background: rgba(184, 61, 80, 0.13); border-left-color: var(--coral); }
+pre.code .mk-warn { background: rgba(217, 130, 43, 0.16); border-left-color: #d9822b; }
+pre.code .mk-good { background: rgba(22, 103, 68, 0.13); border-left-color: var(--green); }
+pre.code .mk-info { background: rgba(99, 64, 167, 0.12); border-left-color: var(--purple); }
+.code-card.dark pre.code .cn { color: #a39d93; }
+.code-card.dark pre.code.diff .add { background: rgba(46, 160, 67, 0.26); }
+.code-card.dark pre.code.diff .del { background: rgba(248, 81, 73, 0.24); }
+.code-card.dark pre.code.diff .hunk { color: #c9b5ee; }
+.code-card.dark pre.code .mk-bad { background: rgba(184, 61, 80, 0.34); border-left-color: #ff8a9b; }
+.code-card.dark pre.code .mk-warn { background: rgba(217, 130, 43, 0.3); border-left-color: #f0b46b; }
+.code-card.dark pre.code .mk-good { background: rgba(22, 103, 68, 0.38); border-left-color: #7ad7a4; }
+.code-card.dark pre.code .mk-info { background: rgba(99, 64, 167, 0.4); border-left-color: #c9b5ee; }
+ul.code-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* tables: picked row or column, timeline rail and gaps, status tally, heat shading */
+/* a picked row tints only plain cells: result fills (pass, fail, na, ok, warn) and heat shades keep their color */
+table.grid tr.pick td:not(.pass):not(.fail):not(.na):not(.ok):not(.warn):not(.heat-1):not(.heat-2):not(.heat-3):not(.heat-4):not(.heat-5) { background: #f5efff; }
+table.grid tr.pick td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+/* a picked column keeps its cells' result colors; only its edges and header mark the pick */
+table.grid td.pick { box-shadow: inset 3px 0 0 var(--purple), inset -3px 0 0 var(--purple); }
+table.grid th.pick { background: #f5efff; }
+table.grid th.pick { box-shadow: inset 0 -3px 0 var(--purple); }
+.pick-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+table.grid.timeline td:first-child { position: relative; padding-left: 30px; }
+table.grid.timeline td:first-child::before { position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: #d9cdf3; content: ""; }
+table.grid.timeline td:first-child::after { position: absolute; left: 8px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--purple); border-radius: 999px; background: #fff; content: ""; }
+.tl-delta { display: block; margin-top: 2px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
+table.grid tr.tl-gap td { padding: 6px 14px 6px 30px; color: #7b360d; font-style: italic; font-weight: 800; text-align: left; background: repeating-linear-gradient(135deg, var(--orange-soft) 0 10px, #fff8ea 10px 20px); }
+.tally { margin: 14px 0 6px; }
+.tally-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #eee9e0; }
+.tally-bar .tseg + .tseg { border-left: 2px solid #fff; }
+.tseg.pass, .tseg.ok, .tl.pass, .tl.ok { background: var(--green); }
+.tseg.warn, .tl.warn { background: #d9822b; }
+.tseg.fail, .tl.fail { background: var(--coral); }
+.tseg.info, .tl.info { background: var(--purple); }
+.tseg.na, .tl.na { background: #b9b0a3; }
+.tseg.none, .tl.none { background: #d8d2c6; }
+.tally-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.88rem; }
+.tally-legend .tl { padding-left: 14px; background-size: 10px 10px; background-repeat: no-repeat; background-position: 0 50%; background-clip: content-box; }
+.tally-legend .tl { position: relative; background: none; }
+.tally-legend .tl::before { position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; content: ""; }
+.tally-legend .tl.pass::before, .tally-legend .tl.ok::before { background: var(--green); }
+.tally-legend .tl.warn::before { background: #d9822b; }
+.tally-legend .tl.fail::before { background: var(--coral); }
+.tally-legend .tl.info::before { background: var(--purple); }
+.tally-legend .tl.na::before { background: #b9b0a3; }
+.tally-legend .tl.none::before { background: #d8d2c6; }
+table.grid td.heat-1 { background: #f8f4ff; }
+table.grid td.heat-2 { background: #ece3fd; }
+table.grid td.heat-3 { background: #ddcdf8; }
+table.grid td.heat-4 { background: #c9b2f0; }
+table.grid td.heat-5 { background: #b293e6; font-weight: 800; }
+.heat-note { margin: 6px 0 0; color: var(--muted); font-size: 0.86rem; }
+table.grid.timeline tr.tl-gap td::after { display: none; }
+
+/* ===== Fact cards, timeline and visuals (2026-11-15/30), kept in the merge of 2026-12-04 ===== */
 
 /* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
@@ -980,7 +1394,8 @@ p math, li math, td math { font-size: 1.08em; }
 .figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
 .figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .figure-row .figure { margin: 0; }
-.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+/* link cards follow the layout guard: at most 3 per row */
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, calc((100% - 28px) / 3))), 1fr)); align-items: start; margin: 18px 0; }
 .link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
              box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .link-card:hover { border-color: #cdbbf1; }
@@ -988,17 +1403,13 @@ p math, li math, td math { font-size: 1.08em; }
 .link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
 .link-card span { color: var(--muted); font-size: 0.92rem; }
 
-ul.bullets { margin: 0 0 14px; padding-left: 22px; }
-ul.bullets li { margin: 4px 0; }
-.muted { color: var(--muted); }
-.small { font-size: 0.86rem; }
-
 /* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
-   and the hero note's progress ring. */
+   and the hero note's progress ring. Fact cards follow the layout guard (at most 3 per row, top-aligned). */
 .fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
 }
 .fact-card {
   padding: 24px;
@@ -1015,9 +1426,13 @@ ul.bullets li { margin: 4px 0; }
 .fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .fact-row strong { color: var(--ink); }
+.table-wrap + .fact-grid,
+.table-wrap + .link-grid { margin-top: 22px; }
 
-.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.timeline li {
+/* ol.timeline (the timeline control), not table.grid.timeline (a table's timeline mode): a bare .timeline rule
+   would turn that table into a grid. */
+ol.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+ol.timeline li {
   display: grid;
   grid-template-columns: minmax(170px, 0.28fr) 1fr;
   gap: 16px;
@@ -1027,9 +1442,9 @@ ul.bullets li { margin: 4px 0; }
   border-radius: 14px;
   background: #fff;
 }
-.timeline .when { color: var(--purple); font-weight: 900; }
-.timeline p { margin: 0; }
-.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+ol.timeline .when { color: var(--purple); font-weight: 900; }
+ol.timeline p { margin: 0; }
+ol.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
 
 .note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
 .ring { width: 78px; height: 78px; flex: none; }
@@ -1038,8 +1453,7 @@ ul.bullets li { margin: 4px 0; }
 .ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
 
 @media (max-width: 650px) {
-  .timeline li { grid-template-columns: 1fr; }
-  .fact-grid { grid-template-columns: 1fr; }
+  ol.timeline li { grid-template-columns: 1fr; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
@@ -1115,11 +1529,20 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to the report</a>
-<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🏆</span> Part III · Why it works, how it was trained, what it scored · Chapter 17</div><h1>Reading the results: BLEU, FLOPs, Tables 2 to 4 <span class=paint>BLEU, FLOPs and Tables 2 to 4</span></h1><p class="lede">What “28.4 BLEU” means, how the paper priced its training in FLOPs (and how to reproduce that number), what every row of the ablation table teaches, and whether the Transformer works beyond translation. Spoiler: yes. 🏆</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §6, Tables 2-4</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="78% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="205.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">78%</text></svg><span>Stop 18 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute BLEU by hand and explain clipping and the brevity penalty</p><p>• read Table 2 and reproduce its training-cost numbers</p><p>• read every row of Table 3 and Table 4</p><p><a href="16-decoding.html">⬅️ 16</a> · <a href="../index.html">🏠 Home</a> · <a href="18-what-heads-learned.html">18 ➡️</a></p></aside></div></header>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🏆</span> Part III · Why it works, how it was trained, what it scored · Chapter 17</div><h1 class="long">Reading the results: BLEU, FLOPs, Tables 2 to 4 <span class=paint>BLEU, FLOPs and Tables 2 to 4</span></h1><p class="lede">What “28.4 BLEU” means, how the paper priced its training in FLOPs (and how to reproduce that number), what every row of the ablation table teaches, and whether the Transformer works beyond translation. Spoiler: yes. 🏆</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §6, Tables 2-4</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="78% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="205.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">78%</text></svg><span>Stop 18 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute BLEU by hand and explain clipping and the brevity penalty</p><p>• read Table 2 and reproduce its training-cost numbers</p><p>• read every row of Table 3 and Table 4</p><p><a href="16-decoding.html">⬅️ 16</a> · <a href="../index.html">🏠 Home</a> · <a href="18-what-heads-learned.html">18 ➡️</a></p></aside></div></header>
 <nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#bleu">The score in Tables 2 and 3, explained</a><a href="#table2">Better translations at a fraction of the cost</a><a href="#table3">What each design choice is worth</a><a href="#table4">Does it work beyond translation?</a><a href="#menu">How translation quality is measured</a><a href="#quiz">Results</a><a href="#where-next">Next ➡️</a></div></nav>
 <main class="shell" id="main-content"><section id="bleu" aria-labelledby="bleu-h"><p class=section-kicker><span aria-hidden="true">🏆</span> BLEU</p><h2 id="bleu-h">The score in Tables 2 and 3, explained</h2><p><strong>BLEU</strong> (Papineni et al. 2002) compares a machine translation with a human reference by counting shared word sequences (n-grams). It is crude, fast and reproducible, which is why every translation paper of the era reports it. Four ingredients:</p><ul class="bullets"><li><strong>Modified n-gram precision</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mi>n</mi></msub></mrow></math> for <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x0003D;</mo><mn>1</mn><mo>&#x0002E;</mo><mi>.4</mi></mrow></math>: the fraction of the candidate's n-grams that also appear in the reference.</li><li><strong>Clipping</strong>: each candidate n-gram is credited at most as many times as it occurs in the reference, so “the the the the” cannot farm points.</li><li><strong>Geometric mean</strong> of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mn>1</mn></msub><mo>&#x0002E;</mo><mo>&#x0002E;</mo><msub><mi>p</mi><mn>4</mn></msub></mrow></math>: all four must be decent; one zero kills the score.</li><li><strong>Brevity penalty</strong>: precision alone would reward very short outputs, so outputs shorter than the reference are penalised.</li></ul><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>BLEU</mtext><mo>&#x0003D;</mo><mtext>BP</mtext><mo>&#x000B7;</mo><mi>exp</mi><mspace width="negativethinmathspace" /><mo minsize="1.623em" maxsize="1.623em">(</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mrow><mn>1</mn></mrow><mrow><mn>4</mn></mrow></mfrac></mstyle><munderover><mo>&#x02211;</mo><mrow><mi>n</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mn>4</mn></mrow></munderover><mi>log</mi><msub><mi>p</mi><mi>n</mi></msub><mo minsize="1.623em" maxsize="1.623em">)</mo><mo>&#x0002C;</mo><mspace width="2em" /><mtext>BP</mtext><mo>&#x0003D;</mo><mrow><mo stretchy="true" fence="true" form="prefix">&#x0007B;</mo><mtable><mtr><mtd columnalign="left"><mn>1</mn></mtd><mtd columnalign="left"><mi>c</mi><mo>&#x0003E;</mo><mi>r</mi></mtd></mtr><mtr><mtd columnalign="left"><msup><mi>e</mi><mrow><mspace width="0.167em" /><mn>1</mn><mo>&#x02212;</mo><mi>r</mi><mo>&#x0002F;</mo><mi>c</mi></mrow></msup></mtd><mtd columnalign="left"><mi>c</mi><mo>&#x02264;</mo><mi>r</mi></mtd></mtr></mtable></mrow></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>c</mi></mrow></math> = total candidate length, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math> = total reference length. Papers report BLEU × 100.</p><p>Clipping in action: the candidate “the the the the the the the” against the reference “the cat is on the mat” has 7 unigrams, all “the”, but only 2 are credited (the reference has two “the”s): <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mn>1</mn></msub><mo>&#x0003D;</mo><mn>2</mn><mo>&#x0002F;</mo><mn>7</mn></mrow></math>.</p><p><strong>Counting, step by step.</strong> For each n, list the candidate's n-grams and credit each one only as often as it appears in the reference. Sentence 1 has 6 words, so 6 unigrams, 5 bigrams, 4 trigrams and 3 four-grams:</p><div class="table-wrap"><table class="grid"><thead><tr><th>n</th><th>Sentence 1: matched / total</th><th>Sentence 1's n-grams with no match</th><th>Both sentences together</th></tr></thead><tbody><tr><td>1</td><td>5 / 6 = 0.833</td><td>“sat”</td><td>11 / 12 = <strong>0.917</strong></td></tr><tr><td>2</td><td>3 / 5 = 0.600</td><td>“cat sat”, “sat on”</td><td>8 / 10 = <strong>0.800</strong></td></tr><tr><td>3</td><td>1 / 4 = 0.250</td><td>“the cat sat”, “cat sat on”, “sat on the”</td><td>5 / 8 = <strong>0.625</strong></td></tr><tr><td>4</td><td>0 / 3 = 0.000</td><td>“the cat sat on”, “cat sat on the”, “sat on the mat”</td><td>3 / 6 = <strong>0.500</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: every unmatched n-gram contains “sat”, the one wrong word, so the damage grows with n: one wrong word spoils 1 of 6 unigrams but all 3 four-grams. For the corpus, matched and total counts are added across sentences first, then divided. Re-derived here and checked against the crate.</p><p><strong>Finishing the corpus score.</strong> Candidate and reference both have 12 words, so BP = 1. The geometric mean of the four precisions is exp(¼ · (ln 0.917 + ln 0.800 + ln 0.625 + ln 0.500)) = exp(¼ · -1.473) = 0.692, so BLEU = 69.2. The brevity penalty matters for short outputs: “the cat” against the 6-word reference gets BP = e^(1 − 6/2) = 0.135.</p><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Candidate</th><th>Reference</th></tr></thead><tbody><tr><td>sentence 1</td><td>the cat sat on the mat</td><td>the cat is on the mat</td></tr><tr><td>sentence 2</td><td>a dog is in the garden</td><td>a dog is in the garden</td></tr></tbody></table></div><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>p₁</th><th>p₂</th><th>p₃</th><th>p₄</th><th>BP</th><th>BLEU</th></tr></thead><tbody><tr><td>sentence 1 alone</td><td>0.833</td><td>0.600</td><td>0.250</td><td>0.000</td><td>1.000</td><td>0.0</td></tr><tr><td>both sentences (corpus)</td><td>0.917</td><td>0.800</td><td>0.625</td><td>0.500</td><td>1.000</td><td>69.2</td></tr></tbody></table></div><p class="section-intro">Sentence 1 alone scores 0: it has no 4-gram in common with its reference. That is why BLEU is computed over a whole test corpus (newstest2014 has about 3,000 sentences), never averaged per sentence.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/bleu.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Corpus-level BLEU-4 with one reference per sentence:</span>
 <span class="tk-com">/// `BLEU = BP * exp( (log p1 + log p2 + log p3 + log p4) / 4 )`,</span>
@@ -1170,7 +1593,7 @@ p math, li math, td math { font-size: 1.08em; }
     bp = <span class="tk-num">1.0</span> <span class="tk-kw">if</span> c &gt; r <span class="tk-kw">else</span> (math.exp(<span class="tk-num">1</span> - r / c) <span class="tk-kw">if</span> c <span class="tk-kw">else</span> <span class="tk-num">0.0</span>)
     <span class="tk-kw">if</span> min(precisions) == <span class="tk-num">0</span>:
         <span class="tk-kw">return</span> <span class="tk-num">0.0</span>, precisions, bp
-    <span class="tk-kw">return</span> bp * math.exp(sum(math.log(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> precisions) / <span class="tk-num">4</span>), precisions, bp</code></pre></figure></div><p class="section-intro">Real evaluations use the <code>sacrebleu</code> package, which also standardises tokenization: BLEU numbers computed with different tokenizers are not comparable, a well-known headache of this era.</p></section><section id="table2" aria-labelledby="table2-h"><p class=section-kicker><span aria-hidden="true">🥇</span> Table 2: the headline</p><h2 id="table2-h">Better translations at a fraction of the cost</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Model</th><th>BLEU EN-DE</th><th>BLEU EN-FR</th><th>Training cost EN-DE (FLOPs)</th><th>Training cost EN-FR (FLOPs)</th></tr></thead><tbody><tr><td>ByteNet [18]</td><td>23.75</td><td>–</td><td>–</td><td>–</td></tr><tr><td>Deep-Att + PosUnk [39]</td><td>–</td><td>39.2</td><td>–</td><td>1.0 · 10^20</td></tr><tr><td>GNMT + RL [38]</td><td>24.6</td><td>39.92</td><td>2.3 · 10^19</td><td>1.4 · 10^20</td></tr><tr><td>ConvS2S [9]</td><td>25.16</td><td>40.46</td><td>9.6 · 10^18</td><td>1.5 · 10^20</td></tr><tr><td>MoE [32]</td><td>26.03</td><td>40.56</td><td>2.0 · 10^19</td><td>1.2 · 10^20</td></tr><tr><td>Deep-Att + PosUnk Ensemble [39]</td><td>–</td><td>40.4</td><td>–</td><td>8.0 · 10^20</td></tr><tr><td>GNMT + RL Ensemble [38]</td><td>26.3</td><td>41.16</td><td>1.8 · 10^20</td><td>1.1 · 10^21</td></tr><tr><td>ConvS2S Ensemble [9]</td><td>26.36</td><td>41.29</td><td>7.7 · 10^19</td><td>1.2 · 10^21</td></tr><tr><td><strong>Transformer (base model)</strong></td><td>27.3</td><td>38.1</td><td>3.3 · 10^18</td><td>3.3 · 10^18</td></tr><tr><td><strong>Transformer (big)</strong></td><td>28.4</td><td>41.8</td><td>2.3 · 10^19</td><td>2.3 · 10^19</td></tr></tbody></table></div><p class="section-intro">newstest2014. For the Transformer rows the paper prints one cost for both language pairs. Ensembles combine several models, which costs more to train and to run.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-label="English-German BLEU versus training cost" style="max-width:760px"><title>English-German BLEU versus training cost</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="300.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="324.0" x2="736.0" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="327.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="264.0" x2="736.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="267.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="204.0" x2="736.0" y2="204.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="207.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="74.0" y1="144.0" x2="736.0" y2="144.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="147.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">27</text><line x1="74.0" y1="84.0" x2="736.0" y2="84.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="87.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">28</text><line x1="74.0" y1="24.0" x2="736.0" y2="24.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="27.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">29</text><line x1="290.2" y1="24.0" x2="290.2" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="290.2" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+19</text><line x1="552.6" y1="24.0" x2="552.6" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="552.6" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+20</text><path d="M385.1,288.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="288.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M285.5,254.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="285.5" cy="254.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M369.2,202.2" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="369.2" cy="202.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M619.6,186.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="619.6" cy="186.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M522.8,182.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="522.8" cy="182.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M163.9,126.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="163.9" cy="126.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><path d="M385.1,60.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="60.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="385.1" cy="288.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="282.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">GNMT + RL [38]</text><circle cx="285.5" cy="254.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="293.5" y="248.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S [9]</text><circle cx="369.2" cy="202.2" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="377.2" y="196.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">MoE [32]</text><circle cx="619.6" cy="186.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="611.6" y="180.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">GNMT + RL Ensemble [38]</text><circle cx="522.8" cy="182.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="530.8" y="176.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S Ensemble [9]</text><circle cx="163.9" cy="126.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="171.9" y="120.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (base model)</text><circle cx="385.1" cy="60.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="54.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (big)</text><text x="405.0" y="372.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">training FLOPs (log scale)</text><text x="16.0" y="178.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 174.0)">BLEU</text></svg><figcaption>Higher and further left is better. Both Transformers score above every earlier model, ensembles included. The base model cost less to train than every earlier model with a reported cost; the big model cost less than the two ensembles, the same as GNMT + RL, and more than ConvS2S and MoE.</figcaption></figure><blockquote class="paper-quote"><p>“On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4.”</p><span class="src">📄 The paper, §6.1</span></blockquote><p><strong>Where the FLOP numbers come from.</strong> Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 3,600 s × 8 GPUs × 9.5 × 10¹² = 3.28e+18 (Table 2: 3.3 · 10¹⁸); big 84 h × 3,600 × 8 × 9.5 × 10¹² = 2.30e+19 (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20), counting source and target tokens, gives 6 × 65M × 5.0e+09 = 1.95e+18 and 6 × 213M × 1.5e+10 = 1.92e+19: the same order of magnitude. Neither is a measurement: the paper multiplies hours by an assumed throughput, and 6ND is a decoder-only rule that here treats every parameter as active for every source and target token, which overcounts an encoder-decoder.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/scaling.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// The paper's method: training time x number of GPUs x sustained single-precision</span>
+    <span class="tk-kw">return</span> bp * math.exp(sum(math.log(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> precisions) / <span class="tk-num">4</span>), precisions, bp</code></pre></figure></div><p class="section-intro">Real evaluations use the <code>sacrebleu</code> package, which also standardises tokenization: BLEU numbers computed with different tokenizers are not comparable, a well-known headache of this era.</p></section><section id="table2" aria-labelledby="table2-h"><p class=section-kicker><span aria-hidden="true">🥇</span> Table 2: the headline</p><h2 id="table2-h">Better translations at a fraction of the cost</h2><p>Table 2 is the paper's headline result, the one that made people sit up. It puts the authors' two models (base and big) next to the best translation systems published before them, on the WMT 2014 test sentences for English-German and English-French, with two numbers each: quality (BLEU, the score just explained, higher is better) and how much computation the training took (FLOPs, lower is cheaper):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Model</th><th>BLEU EN-DE</th><th>BLEU EN-FR</th><th>Training cost EN-DE (FLOPs)</th><th>Training cost EN-FR (FLOPs)</th></tr></thead><tbody><tr><td>ByteNet [18]</td><td>23.75</td><td>–</td><td>–</td><td>–</td></tr><tr><td>Deep-Att + PosUnk [39]</td><td>–</td><td>39.2</td><td>–</td><td>1.0 · 10^20</td></tr><tr><td>GNMT + RL [38]</td><td>24.6</td><td>39.92</td><td>2.3 · 10^19</td><td>1.4 · 10^20</td></tr><tr><td>ConvS2S [9]</td><td>25.16</td><td>40.46</td><td>9.6 · 10^18</td><td>1.5 · 10^20</td></tr><tr><td>MoE [32]</td><td>26.03</td><td>40.56</td><td>2.0 · 10^19</td><td>1.2 · 10^20</td></tr><tr><td>Deep-Att + PosUnk Ensemble [39]</td><td>–</td><td>40.4</td><td>–</td><td>8.0 · 10^20</td></tr><tr><td>GNMT + RL Ensemble [38]</td><td>26.3</td><td>41.16</td><td>1.8 · 10^20</td><td>1.1 · 10^21</td></tr><tr><td>ConvS2S Ensemble [9]</td><td>26.36</td><td>41.29</td><td>7.7 · 10^19</td><td>1.2 · 10^21</td></tr><tr><td><strong>Transformer (base model)</strong></td><td>27.3</td><td>38.1</td><td>3.3 · 10^18</td><td>3.3 · 10^18</td></tr><tr><td><strong>Transformer (big)</strong></td><td>28.4</td><td>41.8</td><td>2.3 · 10^19</td><td>2.3 · 10^19</td></tr></tbody></table></div><p class="section-intro">newstest2014. For the Transformer rows the paper prints one cost for both language pairs. Ensembles combine several models, which costs more to train and to run.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" role="img" aria-label="English-German BLEU versus training cost" style="max-width:760px"><title>English-German BLEU versus training cost</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="300.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="324.0" x2="736.0" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="327.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="264.0" x2="736.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="267.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="204.0" x2="736.0" y2="204.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="207.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="74.0" y1="144.0" x2="736.0" y2="144.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="147.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">27</text><line x1="74.0" y1="84.0" x2="736.0" y2="84.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="87.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">28</text><line x1="74.0" y1="24.0" x2="736.0" y2="24.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="27.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">29</text><line x1="290.2" y1="24.0" x2="290.2" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="290.2" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+19</text><line x1="552.6" y1="24.0" x2="552.6" y2="324.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="552.6" y="343.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1e+20</text><path d="M385.1,288.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="288.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M285.5,254.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="285.5" cy="254.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M369.2,202.2" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="369.2" cy="202.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M619.6,186.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="619.6" cy="186.0" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M522.8,182.4" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="522.8" cy="182.4" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M163.9,126.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="163.9" cy="126.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><path d="M385.1,60.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385.1" cy="60.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="385.1" cy="288.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="282.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">GNMT + RL [38]</text><circle cx="285.5" cy="254.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="293.5" y="248.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S [9]</text><circle cx="369.2" cy="202.2" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="377.2" y="196.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">MoE [32]</text><circle cx="619.6" cy="186.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="611.6" y="180.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">GNMT + RL Ensemble [38]</text><circle cx="522.8" cy="182.4" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="530.8" y="176.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="start">ConvS2S Ensemble [9]</text><circle cx="163.9" cy="126.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="171.9" y="120.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (base model)</text><circle cx="385.1" cy="60.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="393.1" y="54.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">Transformer (big)</text><text x="405.0" y="372.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">training FLOPs (log scale)</text><text x="16.0" y="178.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 174.0)">BLEU</text></svg><figcaption>Higher and further left is better. Both Transformers score above every earlier model, ensembles included. The base model cost less to train than every earlier model with a reported cost; the big model cost less than the two ensembles, the same as GNMT + RL, and more than ConvS2S and MoE.</figcaption></figure><blockquote class="paper-quote"><p>“On the WMT 2014 English-to-German translation task, the big transformer model (Transformer (big) in Table 2) outperforms the best previously reported models (including ensembles) by more than 2.0 BLEU, establishing a new state-of-the-art BLEU score of 28.4.”</p><span class="src">📄 The paper, §6.1</span></blockquote><p><strong>Where the FLOP numbers come from.</strong> Footnote 5: training time × number of GPUs × an assumed sustained 9.5 TFLOPS per P100. Reproduced by the crate: base 12 h × 3,600 s × 8 GPUs × 9.5 × 10¹² = 3.28e+18 (Table 2: 3.3 · 10¹⁸); big 84 h × 3,600 × 8 × 9.5 × 10¹² = 2.30e+19 (2.3 · 10¹⁹). The modern “6 × parameters × tokens” estimate (Chapter 20), counting source and target tokens, gives 6 × 65M × 5.0e+09 = 1.95e+18 and 6 × 213M × 1.5e+10 = 1.92e+19: the same order of magnitude. Neither is a measurement: the paper multiplies hours by an assumed throughput, and 6ND is a decoder-only rule that here treats every parameter as active for every source and target token, which overcounts an encoder-decoder.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/scaling.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// The paper's method: training time x number of GPUs x sustained single-precision</span>
 <span class="tk-com">/// FLOPS per GPU (footnote 5: 9.5 TFLOPS assumed for a P100).</span>
 <span class="tk-kw">pub</span> <span class="tk-kw">fn</span> <span class="tk-fn">paper_training_flops</span>(hours: f64, gpus: f64, tflops_per_gpu: f64) -&gt; f64 {
     hours * <span class="tk-num">3600.0</span> * gpus * tflops_per_gpu * <span class="tk-num">1e12</span>
@@ -1181,7 +1604,7 @@ p math, li math, td math { font-size: 1.08em; }
 
 <span class="tk-kw">def</span> <span class="tk-fn">six_n_d</span>(params, tokens):
     <span class="tk-str">"""Modern rule of thumb: about 6 FLOPs per parameter per training token."""</span>
-    <span class="tk-kw">return</span> <span class="tk-num">6</span> * params * tokens</code></pre></figure></div><div class="callout"><strong>🐞 41.0 or 41.8?</strong> The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper. It matters for one comparison: 41.8 beats the earlier English-French ensembles (41.16 and 41.29) while 41.0 would not; either value beats every earlier single model (best: 40.56). Chapter 18 lists it with two other slips.</div></section><section id="table3" aria-labelledby="table3-h"><p class=section-kicker><span aria-hidden="true">🧪</span> Table 3: the ablations</p><h2 id="table3-h">What each design choice is worth</h2><p><strong>How to read one row</strong>: the row (C) with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> widens the model; since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi></mrow></math> stays 8, it also sets <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>&#x0003D;</mo><msub><mi>d</mi><mi>v</mi></msub><mo>&#x0003D;</mo><mn>128</mn></mrow></math>. Everything else is the base model. Its perplexity falls from 4.92 to 4.66 and its BLEU rises from 25.8 to 26.0, at 168 million parameters instead of 65: wider helps, at a price. Every row below reads the same way, against the base row.</p><p>Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Group</th><th>Change from base</th><th>PPL (dev)</th><th>BLEU (dev)</th><th>Params (M)</th><th>Lesson</th></tr></thead><tbody><tr><td>base</td><td>(base settings)</td><td>4.92</td><td>25.8</td><td>65</td><td>the reference point</td></tr><tr><td>(A)</td><td>h = 1, d_k = 512, d_v = 512</td><td>5.29</td><td>24.9</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 4, d_k = 128, d_v = 128</td><td>5.00</td><td>25.5</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 16, d_k = 32, d_v = 32</td><td>4.91</td><td>25.8</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 32, d_k = 16, d_v = 16</td><td>5.01</td><td>25.4</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(B)</td><td>d_k = 16</td><td>5.16</td><td>25.1</td><td>58</td><td>smaller d_k hurts, at fewer parameters (Ch 08)</td></tr><tr><td>(B)</td><td>d_k = 32</td><td>5.01</td><td>25.4</td><td>60</td><td>smaller d_k hurts, at fewer parameters (Ch 08)</td></tr><tr><td>(C)</td><td>N = 2</td><td>6.11</td><td>23.7</td><td>36</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 4</td><td>5.19</td><td>25.3</td><td>50</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 8</td><td>4.88</td><td>25.5</td><td>80</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 256, d_k = 32, d_v = 32</td><td>5.75</td><td>24.5</td><td>28</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 1024, d_k = 128, d_v = 128</td><td>4.66</td><td>26.0</td><td>168</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 1024</td><td>5.12</td><td>25.4</td><td>53</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 4096</td><td>4.75</td><td>26.2</td><td>90</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(D)</td><td>P_drop = 0.0</td><td>5.77</td><td>24.6</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>P_drop = 0.2</td><td>4.95</td><td>25.5</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.0</td><td>4.67</td><td>25.3</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.2</td><td>5.47</td><td>25.7</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(E)</td><td>positional = learned embedding instead of sinusoids</td><td>4.92</td><td>25.7</td><td>blank (≈ base + a position table)</td><td>learned positions tie with sinusoids (Ch 12)</td></tr><tr><td>big</td><td>d_model = 1024, d_ff = 4096, h = 16, P_drop = 0.3, steps = 300K</td><td>4.33</td><td>26.4</td><td>213</td><td>best on both metrics, but it is bigger, uses more dropout and trains 3× longer (Ch 13)</td></tr></tbody></table></div><p class="section-intro">Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps. “Blank” means the paper leaves the parameter cell empty; its caption says unlisted values equal the base model's, which is exact for rows (A) and (D), while learned positions (E) add a small position table the paper does not count separately.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-label="Every Table 3 row: perplexity versus BLEU" style="max-width:760px"><title>Every Table 3 row: perplexity versus BLEU</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="260.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="255.1" x2="736.0" y2="255.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="259.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="158.8" x2="736.0" y2="158.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="162.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="62.5" x2="736.0" y2="62.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="66.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="137.2" y1="24.0" x2="137.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="137.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">4.5</text><line x1="323.2" y1="24.0" x2="323.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="323.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5</text><line x1="509.1" y1="24.0" x2="509.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="509.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5.5</text><line x1="695.1" y1="24.0" x2="695.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="695.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">6</text><path d="M293.4,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M431.0,168.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="431.0" cy="168.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M323.2,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="323.2" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M289.7,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="289.7" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M382.7,149.2" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382.7" cy="149.2" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M736.0,284.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="736.0" cy="284.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M393.8,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="393.8" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M278.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="278.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M602.1,207.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="602.1" cy="207.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M196.7,62.5" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196.7" cy="62.5" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M367.8,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="367.8" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M230.2,43.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="230.2" cy="43.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M609.6,197.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="609.6" cy="197.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M304.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="304.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M200.4,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200.4" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M498.0,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="498.0" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M293.4,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M74.0,24.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="24.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="74.0" cy="24.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="82.0" y="18.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">big</text><circle cx="736.0" cy="284.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="728.0" y="278.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">N = 2</text><circle cx="200.4" cy="129.9" r="4.5" fill="#a34f12" stroke="#ffffff" stroke-width="1.5"/><text x="208.4" y="124.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#a34f12" text-anchor="start">ε_ls = 0</text><circle cx="293.4" cy="81.8" r="4.5" fill="#6340a7" stroke="#ffffff" stroke-width="1.5"/><text x="301.4" y="76.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#6340a7" text-anchor="start">base</text><text x="405.0" y="332.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">perplexity (dev, lower is better)</text><text x="16.0" y="158.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 154.0)">BLEU (dev)</text></svg><figcaption>Mostly, lower perplexity goes with higher BLEU. The outlier is ε_ls = 0: better perplexity, worse BLEU, the label-smoothing story of Chapter 15.</figcaption></figure><blockquote class="paper-quote"><p>“In Table 3 rows (B), we observe that reducing the attention key size dk hurts model quality. This suggests that determining compatibility is not easy and that a more sophisticated compatibility function than dot product may be beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very helpful in avoiding over-fitting.”</p><span class="src">📄 The paper, §6.2 Model Variations</span></blockquote></section><section id="table4" aria-labelledby="table4-h"><p class=section-kicker><span aria-hidden="true">🌳</span> Table 4: parsing</p><h2 id="table4-h">Does it work beyond translation?</h2><p><strong>Constituency parsing</strong> turns a sentence into a tree of phrases, written as a bracketed sequence like <code>(S (NP The cat) (VP sat))</code>. The output is longer than the input and tightly structured, a different kind of challenge. The metric is <strong>F1</strong>: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found).</p><p><strong>F1 in miniature.</strong> A parse is scored as a set of labelled spans: (phrase label, first word, last word). Suppose a 4-word sentence has the true spans below, and the parser gets one label wrong:</p><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Labelled spans (label, start, end)</th></tr></thead><tbody><tr><td>Gold tree</td><td>NP 0-2, PP 3-4, S 0-4, VP 2-4</td></tr><tr><td>Predicted tree</td><td>NP 0-2, NP 3-4, S 0-4, VP 2-4</td></tr></tbody></table></div><p class="section-intro">How to read it: 3 of the 4 predicted spans are in the gold tree, so precision = 3/4 = 0.75; 3 of the 4 gold spans were found, so recall = 0.75. F1 = 2 × precision × recall ÷ (precision + recall) = 0.75, or 75 in Table 4's units. (An illustration, not from the paper.)</p><div class="table-wrap"><table class="grid"><thead><tr><th>Parser</th><th>Training</th><th>WSJ 23 F1</th></tr></thead><tbody><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>WSJ only, discriminative</td><td>88.3</td></tr><tr><td>Petrov et al. (2006) [29]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>WSJ only, discriminative</td><td>91.7</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>WSJ only, discriminative</td><td>91.3</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>Huang &amp; Harper (2009) [14]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>McClosky et al. (2006) [26]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>semi-supervised</td><td>92.7</td></tr><tr><td>Luong et al. (2015) [23]</td><td>multi-task</td><td>93</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>generative</td><td>93.3</td></tr></tbody></table></div><p>A 4-layer Transformer with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> and almost no task-specific tuning does very well. Trained on the WSJ alone (40K sentences) it reaches 91.3, behind only Dyer et al.'s discriminative Recurrent Neural Network Grammar (91.7), and ahead of the BerkeleyParser, in a small-data setting where RNN seq2seq models had failed. With semi-supervised data it reaches 92.7, the best semi-supervised entry. Two entries trained differently score higher: Luong et al.'s multi-task model (93.0) and Dyer et al.'s generative RNNG (93.3).</p><blockquote class="paper-quote"><p>“Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8].”</p><span class="src">📄 The paper, §6.3 English Constituency Parsing</span></blockquote><div class="callout"><strong>🐞 The sentence and the table disagree</strong> The sentence says only the RNNG did better, but the paper's own Table 4 also lists Luong et al.'s multi-task parser at 93.0, above the Transformer's 92.7. A different training setup (multi-task) may be why the authors set it aside, but the paper does not say so. Chapter 18 counts this among the slips.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">How translation quality is measured</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>BLEU</strong></td><td>n-gram precision with clipping and a brevity penalty.</td><td>This paper; most MT papers until about 2020.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>chrF</strong></td><td>Character n-gram F-score; kinder to rich morphology.</td><td>WMT shared tasks.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>METEOR</strong></td><td>Matches stems and synonyms, weights recall.</td><td>Older MT and captioning work.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>TER</strong></td><td>Edits needed to turn the output into the reference.</td><td>Post-editing studies.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>COMET / BLEURT</strong></td><td>A neural model trained to predict human judgements.</td><td>Today's WMT evaluations.</td><td>came later</td></tr><tr><td><strong>Human evaluation</strong></td><td>People rate adequacy and fluency.</td><td>The gold standard, slow and costly.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="section-intro">Six yardsticks; the paper uses BLEU for translation and F1 for parsing, plus perplexity during development.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Results</h2><details class="more"><summary>❓ Why does BLEU clip n-gram counts?</summary><div class="det"><p>So a candidate cannot score by repeating a word that appears once in the reference: each n-gram is credited at most as often as the reference contains it.</p></div></details><details class="more"><summary>❓ A model scores BLEU 0 on one sentence. Is it a terrible model?</summary><div class="det"><p>Not necessarily: a single missing 4-gram level zeroes a sentence's geometric mean. BLEU is meant for whole test sets.</p></div></details><details class="more"><summary>❓ How did the paper estimate training FLOPs?</summary><div class="det"><p>Training time × number of GPUs × an assumed sustained single-precision throughput per GPU (9.5 TFLOPS for a P100, footnote 5).</p></div></details><details class="more"><summary>❓ Which Table 3 rows show that bigger models are better?</summary><div class="det"><p>Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the two wider settings also improve BLEU (N = 8 does not). The big model is best on both metrics, though it also differs in dropout and training length.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="16-decoding.html"><small>⬅️ Previous · Chapter 16</small><strong>🔦 Inference: greedy, beam search, length penalty</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="18-what-heads-learned.html"><small>Next · Chapter 18 ➡️</small><strong>🔬 What the heads learned, and spot the bug</strong></a></nav></section></main>
+    <span class="tk-kw">return</span> <span class="tk-num">6</span> * params * tokens</code></pre></figure></div><div class="callout"><strong>🐞 41.0 or 41.8?</strong> The abstract and Table 2 give the big model 41.8 BLEU on English-French. The text of §6.1 says “our big model achieves a BLEU score of 41.0”. One of them is a typo that survived to version 7 of the paper. It matters for one comparison: 41.8 beats the earlier English-French ensembles (41.16 and 41.29) while 41.0 would not; either value beats every earlier single model (best: 40.56). Chapter 18 lists it with two other slips.</div></section><section id="table3" aria-labelledby="table3-h"><p class=section-kicker><span aria-hidden="true">🧪</span> Table 3: the ablations</p><h2 id="table3-h">What each design choice is worth</h2><p><strong>How to read one row</strong>: the row (C) with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> widens the model; since <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>h</mi></mrow></math> stays 8, it also sets <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>&#x0003D;</mo><msub><mi>d</mi><mi>v</mi></msub><mo>&#x0003D;</mo><mn>128</mn></mrow></math>. Everything else is the base model. Its perplexity falls from 4.92 to 4.66 and its BLEU rises from 25.8 to 26.0, at 168 million parameters instead of 65: wider helps, at a price. Every row below reads the same way, against the base row.</p><p>Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Group</th><th>Change from base</th><th>PPL (dev)</th><th>BLEU (dev)</th><th>Params (M)</th><th>Lesson</th></tr></thead><tbody><tr><td>base</td><td>(base settings)</td><td>4.92</td><td>25.8</td><td>65</td><td>the reference point</td></tr><tr><td>(A)</td><td>h = 1, d_k = 512, d_v = 512</td><td>5.29</td><td>24.9</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 4, d_k = 128, d_v = 128</td><td>5.00</td><td>25.5</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 16, d_k = 32, d_v = 32</td><td>4.91</td><td>25.8</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(A)</td><td>h = 32, d_k = 16, d_v = 16</td><td>5.01</td><td>25.4</td><td>blank (= base, 65)</td><td>heads (h changes together with d_k and d_v): 1 is clearly worse, too many also hurts (Ch 09)</td></tr><tr><td>(B)</td><td>d_k = 16</td><td>5.16</td><td>25.1</td><td>58</td><td>smaller d_k hurts, at fewer parameters (Ch 08)</td></tr><tr><td>(B)</td><td>d_k = 32</td><td>5.01</td><td>25.4</td><td>60</td><td>smaller d_k hurts, at fewer parameters (Ch 08)</td></tr><tr><td>(C)</td><td>N = 2</td><td>6.11</td><td>23.7</td><td>36</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 4</td><td>5.19</td><td>25.3</td><td>50</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>N = 8</td><td>4.88</td><td>25.5</td><td>80</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 256, d_k = 32, d_v = 32</td><td>5.75</td><td>24.5</td><td>28</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_model = 1024, d_k = 128, d_v = 128</td><td>4.66</td><td>26.0</td><td>168</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 1024</td><td>5.12</td><td>25.4</td><td>53</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(C)</td><td>d_ff = 4096</td><td>4.75</td><td>26.2</td><td>90</td><td>bigger mostly helps: wider d_model and d_ff improve both metrics; N = 8 improves perplexity but not BLEU (Ch 13, 20)</td></tr><tr><td>(D)</td><td>P_drop = 0.0</td><td>5.77</td><td>24.6</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>P_drop = 0.2</td><td>4.95</td><td>25.5</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.0</td><td>4.67</td><td>25.3</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(D)</td><td>eps_ls = 0.2</td><td>5.47</td><td>25.7</td><td>blank (= base, 65)</td><td>dropout matters; label smoothing trades perplexity for BLEU (Ch 11, 15)</td></tr><tr><td>(E)</td><td>positional = learned embedding instead of sinusoids</td><td>4.92</td><td>25.7</td><td>blank (≈ base + a position table)</td><td>learned positions tie with sinusoids (Ch 12)</td></tr><tr><td>big</td><td>d_model = 1024, d_ff = 4096, h = 16, P_drop = 0.3, steps = 300K</td><td>4.33</td><td>26.4</td><td>213</td><td>best on both metrics, but it is bigger, uses more dropout and trains 3× longer (Ch 13)</td></tr></tbody></table></div><p class="section-intro">Lower perplexity is better, higher BLEU is better. Base: N = 6, d_model = 512, d_ff = 2048, h = 8, d_k = d_v = 64, P_drop = 0.1, ε_ls = 0.1, 100K steps. “Blank” means the paper leaves the parameter cell empty; its caption says unlisted values equal the base model's, which is exact for rows (A) and (D), while learned positions (E) add a small position table the paper does not count separately.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-label="Every Table 3 row: perplexity versus BLEU" style="max-width:760px"><title>Every Table 3 row: perplexity versus BLEU</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="260.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="255.1" x2="736.0" y2="255.1" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="259.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">24</text><line x1="74.0" y1="158.8" x2="736.0" y2="158.8" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="162.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">25</text><line x1="74.0" y1="62.5" x2="736.0" y2="62.5" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="66.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">26</text><line x1="137.2" y1="24.0" x2="137.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="137.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">4.5</text><line x1="323.2" y1="24.0" x2="323.2" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="323.2" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5</text><line x1="509.1" y1="24.0" x2="509.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="509.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">5.5</text><line x1="695.1" y1="24.0" x2="695.1" y2="284.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="695.1" y="303.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">6</text><path d="M293.4,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M431.0,168.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="431.0" cy="168.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M323.2,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="323.2" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M289.7,81.8" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="289.7" cy="81.8" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M382.7,149.2" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382.7" cy="149.2" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M326.9,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="326.9" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M736.0,284.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="736.0" cy="284.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M393.8,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="393.8" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M278.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="278.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M602.1,207.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="602.1" cy="207.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M196.7,62.5" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196.7" cy="62.5" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M367.8,120.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="367.8" cy="120.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M230.2,43.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="230.2" cy="43.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M609.6,197.3" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="609.6" cy="197.3" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M304.6,110.7" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="304.6" cy="110.7" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M200.4,129.9" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200.4" cy="129.9" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M498.0,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="498.0" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M293.4,91.4" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="293.4" cy="91.4" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><path d="M74.0,24.0" stroke="#6340a7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="24.0" r="3.2" fill="#6340a7" stroke="#ffffff" stroke-width="1"/><circle cx="74.0" cy="24.0" r="4.5" fill="#006f69" stroke="#ffffff" stroke-width="1.5"/><text x="82.0" y="18.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#006f69" text-anchor="start">big</text><circle cx="736.0" cy="284.0" r="4.5" fill="#b83d50" stroke="#ffffff" stroke-width="1.5"/><text x="728.0" y="278.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#b83d50" text-anchor="end">N = 2</text><circle cx="200.4" cy="129.9" r="4.5" fill="#a34f12" stroke="#ffffff" stroke-width="1.5"/><text x="208.4" y="124.1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#a34f12" text-anchor="start">ε_ls = 0</text><circle cx="293.4" cy="81.8" r="4.5" fill="#6340a7" stroke="#ffffff" stroke-width="1.5"/><text x="301.4" y="76.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#6340a7" text-anchor="start">base</text><text x="405.0" y="332.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">perplexity (dev, lower is better)</text><text x="16.0" y="158.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 154.0)">BLEU (dev)</text></svg><figcaption>Mostly, lower perplexity goes with higher BLEU. The outlier is ε_ls = 0: better perplexity, worse BLEU, the label-smoothing story of Chapter 15.</figcaption></figure><blockquote class="paper-quote"><p>“In Table 3 rows (B), we observe that reducing the attention key size dk hurts model quality. This suggests that determining compatibility is not easy and that a more sophisticated compatibility function than dot product may be beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very helpful in avoiding over-fitting.”</p><span class="src">📄 The paper, §6.2 Model Variations</span></blockquote></section><section id="table4" aria-labelledby="table4-h"><p class=section-kicker><span aria-hidden="true">🌳</span> Table 4: parsing</p><h2 id="table4-h">Does it work beyond translation?</h2><p>Could the Transformer only translate? To check, the authors tried a quite different task in section 6.3, with almost no changes to the model. <strong>Constituency parsing</strong> turns a sentence into a tree of phrases, written as a bracketed sequence like <code>(S (NP The cat) (VP sat))</code>. The output is longer than the input and tightly structured, a different kind of challenge. The metric is <strong>F1</strong>: the harmonic mean of precision (how many predicted phrases are right) and recall (how many true phrases were found).</p><p><strong>F1 in miniature.</strong> A parse is scored as a set of labelled spans: (phrase label, first word, last word). Suppose a 4-word sentence has the true spans below, and the parser gets one label wrong:</p><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Labelled spans (label, start, end)</th></tr></thead><tbody><tr><td>Gold tree</td><td>NP 0-2, PP 3-4, S 0-4, VP 2-4</td></tr><tr><td>Predicted tree</td><td>NP 0-2, NP 3-4, S 0-4, VP 2-4</td></tr></tbody></table></div><p class="section-intro">How to read it: 3 of the 4 predicted spans are in the gold tree, so precision = 3/4 = 0.75; 3 of the 4 gold spans were found, so recall = 0.75. F1 = 2 × precision × recall ÷ (precision + recall) = 0.75, or 75 in Table 4's units. (An illustration, not from the paper.)</p><div class="table-wrap"><table class="grid"><thead><tr><th>Parser</th><th>Training</th><th>WSJ 23 F1</th></tr></thead><tbody><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>WSJ only, discriminative</td><td>88.3</td></tr><tr><td>Petrov et al. (2006) [29]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>WSJ only, discriminative</td><td>90.4</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>WSJ only, discriminative</td><td>91.7</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>WSJ only, discriminative</td><td>91.3</td></tr><tr><td>Zhu et al. (2013) [40]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>Huang &amp; Harper (2009) [14]</td><td>semi-supervised</td><td>91.3</td></tr><tr><td>McClosky et al. (2006) [26]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td>Vinyals &amp; Kaiser et al. (2014) [37]</td><td>semi-supervised</td><td>92.1</td></tr><tr><td><strong>Transformer (4 layers)</strong></td><td>semi-supervised</td><td>92.7</td></tr><tr><td>Luong et al. (2015) [23]</td><td>multi-task</td><td>93</td></tr><tr><td>Dyer et al. (2016) [8]</td><td>generative</td><td>93.3</td></tr></tbody></table></div><p>The authors used a 4-layer Transformer (instead of 6) with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mrow><mtext>model</mtext></mrow></msub><mo>&#x0003D;</mo><mn>1024</mn></mrow></math> and almost no task-specific tuning does very well. Trained on the WSJ alone (40K sentences) it reaches 91.3, behind only Dyer et al.'s discriminative Recurrent Neural Network Grammar (91.7), and ahead of the BerkeleyParser, in a small-data setting where RNN seq2seq models had failed. With semi-supervised data it reaches 92.7, the best semi-supervised entry. Two entries trained differently score higher: Luong et al.'s multi-task model (93.0) and Dyer et al.'s generative RNNG (93.3).</p><blockquote class="paper-quote"><p>“Our results in Table 4 show that despite the lack of task-specific tuning our model performs surprisingly well, yielding better results than all previously reported models with the exception of the Recurrent Neural Network Grammar [8].”</p><span class="src">📄 The paper, §6.3 English Constituency Parsing</span></blockquote><div class="callout"><strong>🐞 The sentence and the table disagree</strong> The sentence says only the RNNG did better, but the paper's own Table 4 also lists Luong et al.'s multi-task parser at 93.0, above the Transformer's 92.7. A different training setup (multi-task) may be why the authors set it aside, but the paper does not say so. Chapter 18 counts this among the slips.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">How translation quality is measured</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>BLEU</strong></td><td>n-gram precision with clipping and a brevity penalty.</td><td>This paper; most MT papers until about 2020.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>chrF</strong></td><td>Character n-gram F-score; kinder to rich morphology.</td><td>WMT shared tasks.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>METEOR</strong></td><td>Matches stems and synonyms, weights recall.</td><td>Older MT and captioning work.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>TER</strong></td><td>Edits needed to turn the output into the reference.</td><td>Post-editing studies.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>COMET / BLEURT</strong></td><td>A neural model trained to predict human judgements.</td><td>Today's WMT evaluations.</td><td>came later</td></tr><tr><td><strong>Human evaluation</strong></td><td>People rate adequacy and fluency.</td><td>The gold standard, slow and costly.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="section-intro">Six yardsticks; the paper uses BLEU for translation and F1 for parsing, plus perplexity during development.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Results</h2><details class="more"><summary>❓ Why does BLEU clip n-gram counts?</summary><div class="det"><p>So a candidate cannot score by repeating a word that appears once in the reference: each n-gram is credited at most as often as the reference contains it.</p></div></details><details class="more"><summary>❓ A model scores BLEU 0 on one sentence. Is it a terrible model?</summary><div class="det"><p>Not necessarily: a single missing 4-gram level zeroes a sentence's geometric mean. BLEU is meant for whole test sets.</p></div></details><details class="more"><summary>❓ How did the paper estimate training FLOPs?</summary><div class="det"><p>Training time × number of GPUs × an assumed sustained single-precision throughput per GPU (9.5 TFLOPS for a P100, footnote 5).</p></div></details><details class="more"><summary>❓ Which Table 3 rows show that bigger models are better?</summary><div class="det"><p>Rows (C): more layers (N = 8), wider d_model (1024) and wider d_ff (4096) all improve perplexity, and the two wider settings also improve BLEU (N = 8 does not). The big model is best on both metrics, though it also differs in dropout and training length.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="16-decoding.html"><small>⬅️ Previous · Chapter 16</small><strong>🔦 Inference: greedy, beam search, length penalty</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="18-what-heads-learned.html"><small>Next · Chapter 18 ➡️</small><strong>🔬 What the heads learned, and spot the bug</strong></a></nav></section></main>
 <footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · BLEU: the only score where 28.4 out of 100 gets you a standing ovation. 👏</div></footer>
 </body>
 </html>

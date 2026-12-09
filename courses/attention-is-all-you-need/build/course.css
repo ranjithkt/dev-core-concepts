@@ -71,3 +71,12 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }

@@ -104,7 +104,7 @@ def build(N) -> dict:
             "why", "🧲 Why embeddings", "A token id is a primary key, not a meaning",
             p(
                 "After tokenization, “cat” is token 3891 or some such. That number is like a database primary key: it identifies a row but says nothing about the thing. Token 3891 is not “close to” 3892 in any useful sense. Neural networks need numbers that **mean** something, where similar things are close together. 🧭",
-                "An **embedding** gives every token a learned vector. The embedding table is a matrix with one row per vocabulary entry: for the paper, 37,000 rows × 512 columns. Looking up a token is just reading its row.",
+                "An **embedding** gives every token a learned vector. The embedding table is a matrix with one row per vocabulary entry and one column per number in a token's vector. In the paper's model that means one row for each of its roughly 37,000 vocabulary pieces (Chapter 01) and one column for each of the 512 numbers the authors gave every token (Chapter 02): a 37,000 × 512 table. Looking up a token is just reading its row.",
             ),
             figure(lookup_figure(N), "Embedding lookup: the id picks a row; the row is the token's vector. How to read it: coral arrows go from an id to its row, teal arrows from the row to the vector the model receives. (Toy 4-feature table from this chapter.)"),
             p("**A whole sentence at once.** Look up every token and stack the rows, and the sentence becomes the matrix Chapter 02 called $X$, one row per token. With this chapter's toy table:"),
@@ -165,7 +165,7 @@ def build(N) -> dict:
         section(
             "tying", "🔗 Weight tying", "Using the embedding table backwards to score the next token",
             p(
-                r"At the top of the decoder sits a vector $h$ (512 numbers) that “describes” the next token. To score every vocabulary entry, the paper multiplies by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token with the largest dot product wins**: mostly the one pointing in $h$'s direction, though a longer embedding also scores higher. Input and output speak the same geometric language.",
+                r"At the very top of the decoder (the half of the model that writes the translation) sits a vector $h$ of 512 numbers: the model's final description of what the next token should be. To turn it into a score for every vocabulary entry, the paper's authors multiply it by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token with the largest dot product wins**: mostly the one pointing in $h$'s direction, though a longer embedding also scores higher. Input and output speak the same geometric language.",
             ),
             eq(r"\text{logits} = h\,E^{T} \in \mathbb{R}^{1 \times V} \qquad P(\text{next token}) = \text{softmax}(h\,E^{T})"),
             p(f"Worked on the toy table with a final decoder vector h = {vec(c['tied_h'][0])}: a lot of royalty, a lot of feminine. Every word's logit is the dot product of h with that word's row, then softmax (Chapter 04) turns the logits into probabilities:"),
@@ -178,7 +178,7 @@ def build(N) -> dict:
                              "Next-token probabilities from tied weights", w=760, h=300, y_label="probability", digits=2),
                    f"The same probabilities as a chart. “queen” wins."),
             p(
-                f"Why tie? Two reasons the paper inherits from Press and Wolf (2016, reference [30]). It saves parameters: without tying, the base model would need two more {vocab:,} × {d} tables, {(N['ch13']['untied_base_total'] - base['total']) / 1e6:.1f} million extra numbers, {(N['ch13']['untied_base_total'] - base['total']) / base['total']:.0%} of the model again. And it tends to improve quality, because the output layer benefits from everything the embeddings learned (and vice versa: every output prediction also trains the input table).",
+                f"Why tie? The paper did not invent the trick; it cites an earlier study, Press and Wolf (2016, the paper's reference [30]), and inherits its two reasons. It saves parameters: without tying, the base model would need two more {vocab:,} × {d} tables, {(N['ch13']['untied_base_total'] - base['total']) / 1e6:.1f} million extra numbers, {(N['ch13']['untied_base_total'] - base['total']) / base['total']:.0%} of the model again. And it tends to improve quality, because the output layer benefits from everything the embeddings learned (and vice versa: every output prediction also trains the input table).",
             ),
             code_pair("transformer.rs", "logits", "transformer.py", "forward_by_hand",
                       note="Left: the Rust model's output layer is literally `h @ Eᵀ`. Right: the last line of the PyTorch forward pass does the same (`y @ E.T`). The full forward pass is Chapter 13."),

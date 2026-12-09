@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Ch 19 · From encoder-decoder to decoder-only LLMs</title>
 <meta name="description" content="Attention Is All You Need, explained. Chapter 19: From encoder-decoder to decoder-only LLMs. GPT, BERT, T5; Pre-LN, RMSNorm, SwiGLU, RoPE, GQA.">
+<meta name="generator" content="work-summary-kit 2026-12-04.2">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -196,6 +197,22 @@ h1 {
   letter-spacing: -0.07em;
 }
 
+/* Emoji in the gradient line keep their own colors (render.py wraps them in .emo). */
+h1 .paint .emo {
+  color: #000;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: 0;
+}
+
+/* Long title + paint (render.py adds h1.long): smaller headline, so it does not stack into a tower. */
+h1.long {
+  max-width: 980px;
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
 h1 .paint {
   display: block;
   /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
@@ -345,15 +362,21 @@ h3 {
   font-size: 1.08rem;
 }
 
+/* Layout guard (2026-12-02): grids never stretch a card to the tallest card in its row,
+   columns stay wide enough for their text, and long stat values shrink instead of wrapping.
+   A tall-card or cramped-column defect seen in any page gets fixed here, not in one page. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
 .stat {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
@@ -365,6 +388,12 @@ h3 {
   color: var(--purple);
   font-size: 1.85rem;
   line-height: 1.05;
+}
+
+/* A row with any value over about 10 characters (render.py adds .stats.long): one line, same size across the row. */
+.stats.long .stat strong {
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .stat span {
@@ -382,12 +411,66 @@ h3 {
   font-size: 0.78rem;
 }
 
+/* Card grids (user rule 2026-12-02): at most 3 cards per row on any screen, so a card is wider than
+   it is tall; top-aligned (never stretched to the tallest card in the row). Track minimum =
+   max(floor, a third of the row), so a fourth track never fits; min(100%, ...) keeps phones safe.
+   render.py measures every card and sets the classes below, so a long card gets width, not height;
+   it also sets --grid-floor on each card and proof grid: the column width at which the grid's longest
+   regular card stays wider than tall (2026-12-02). Without it the fixed floors below apply. */
 .card-grid,
 .proof-grid,
 .decision-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 300px), calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
+}
+
+/* Unordered cards (impact, evidence): a later short card may fill a hole left by a wide one. */
+.card-grid,
+.proof-grid {
+  grid-auto-flow: row dense;
+}
+
+.proof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 380px), calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .roomy: the grid's median card is long (render.py), so every column gets wider. */
+.card-grid.roomy,
+.proof-grid.roomy {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 460px), 460px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .wide: one card far longer than its neighbours spans two columns (screens wide enough for two). */
+@media (min-width: 1000px) {
+  .card-grid > .wide,
+  .proof-grid > .wide {
+    grid-column: span 2;
+  }
+}
+
+/* Ordered cards (decisions, fix steps) keep row order. */
+.decision-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .stack: long steps (render.py) become full-width cards, one per row, facts flowing in up to 3 columns. */
+.decision-grid.stack {
+  grid-template-columns: 1fr;
+}
+
+.decision-grid.stack .facts {
+  columns: 300px 3;
+  column-gap: 34px;
+  column-rule: 1px solid rgba(163, 79, 18, 0.18);
+}
+
+.decision-grid.stack .decision-fact {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  break-inside: avoid;
 }
 
 .card,
@@ -458,6 +541,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .check {
@@ -647,6 +731,8 @@ footer strong {
   .check-grid,
   .card-grid,
   .proof-grid,
+  .card-grid.roomy,
+  .proof-grid.roomy,
   .decision-grid {
     grid-template-columns: 1fr;
   }
@@ -686,6 +772,15 @@ footer strong {
   }
 }
 
+/* A card grid right after a table needs air (layout guard 2026-12-02). */
+.table-wrap + .card-grid,
+.table-wrap + .proof-grid,
+.table-wrap + .decision-grid,
+.table-wrap + .check-grid,
+.table-wrap + .stats {
+  margin-top: 22px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: 14px;
@@ -707,8 +802,29 @@ table.grid td {
   padding: 11px 14px;
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a narrow column may wrap between words but never splits one (consu-mer, Optio-n);
+     the table scrolls inside .table-wrap instead. */
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line);
+}
+
+/* Lists, paragraphs and code inside cells follow the same rule (the global li/p/code rules say anywhere). */
+table.grid td li,
+table.grid td p,
+table.grid td code {
+  overflow-wrap: break-word;
+}
+
+/* A list in a cell starts on the row's first line, level with its label. */
+table.grid td > ul,
+table.grid td > ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+table.grid td > ul > li + li,
+table.grid td > ol > li + li {
+  margin-top: 4px;
 }
 
 table.grid thead th {
@@ -895,6 +1011,17 @@ details.more .det {
   background: #fbf9ff;
 }
 details.more .det p { margin: 6px 0; }
+/* fold: a collapsed group of whole blocks (tables, code, diagrams) */
+details.fold {
+  margin: 14px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+}
+details.fold > summary { font-size: 1.02rem; }
+details.fold[open] > summary { margin-bottom: 6px; }
+details.fold .fold-body > :first-child { margin-top: 8px; }
 
 .callout {
   margin: 18px 0;
@@ -916,8 +1043,9 @@ code {
   overflow-wrap: anywhere;
 }
 /* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
-   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
-   white; none is navy (the purple sits at hue 263). */
+   language's color; "theme": "dark" keeps the charcoal look. Token colors are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). The work kit's dark code panel was navy, so the merged kit
+   (2026-12-04) draws line numbers, diffs and marks on this card, with a dark variant for "theme": "dark". */
 .code-card { margin: 18px 0; min-width: 0; }
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
@@ -933,13 +1061,14 @@ pre.code {
   font-size: 0.86rem;
   line-height: 1.5;
 }
-pre.code code { padding: 0; color: inherit; background: none; }
+pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: normal; }
 .lang-rust { --edge: #e6a1ab; }
 .lang-python { --edge: #9fd9d1; }
 .lang-csharp { --edge: #cdbbf1; }
 .lang-javascript, .lang-typescript { --edge: #ecd27a; }
 .lang-bash, .lang-powershell { --edge: #a9dcbc; }
 .lang-json { --edge: #e6bb78; }
+.lang-diff { --edge: #b7a3e3; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
@@ -957,6 +1086,291 @@ pre.code code { padding: 0; color: inherit; background: none; }
 .code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
+
+ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+ol.bullets li { margin: 6px 0; padding-left: 4px; }
+ol.bullets li::marker { color: var(--purple); font-weight: 900; }
+/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
+main section > p { max-width: 1180px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Amber table cell (2026-12-04): hypothesis, in progress, needs a decision; pass and ok stay green, fail red, na gray. */
+table.grid td.warn {
+  color: #7b360d;
+  font-weight: 800;
+  background: var(--orange-soft);
+}
+
+/* Quick reference box (2026-12-03): ids and search terms in one compact frame at the top of a report. */
+.quickref {
+  margin: 6px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #cdbbf1;
+  border-left: 6px solid var(--purple);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.93rem;
+}
+.quickref .qr-title { margin: 0 0 6px; color: var(--purple); font-size: 0.78rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; }
+.quickref .qr-items { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.quickref .qr-item { margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
+.quickref .qr-item:last-child { border-right: 0; }
+.quickref .qr-item strong { color: var(--ink); }
+.secno { color: var(--purple); }
+
+/* Markers (2026-12-03): {{m:1}} badges tie summary text, diagrams and tables to the same numbered finding. */
+.mk {
+  display: inline-grid;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coral);
+  font-size: 0.8em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+.mk.warn { background: var(--orange); }
+.mk.good { background: var(--green); }
+.mk.info { background: var(--purple); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 18px; font-weight: 800; }
+/* a long label wraps under itself on a phone instead of widening the page; the badge never leaves its label */
+.legend > span { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+.legend > span > .mk { flex: none; }
+
+/* Diagrams (flow, sequence, class, chart; diagrams.py): inline SVG in the kit palette. Text is fitted by the
+   renderer, so it never clips; the frame scrolls sideways on a phone instead of shrinking text below ~10px. */
+figure.diagram { margin: 18px 0 26px; }
+.fig-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+.fig-frame svg { display: block; height: auto; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.fig-frame svg.narrow { display: none; }
+/* below ~980 px the wide flow would drop under 0.85x: its narrow layout takes over */
+@media (max-width: 980px) {
+  .fig-frame svg.wide { display: none; }
+  .fig-frame svg.narrow { display: block; }
+}
+@media (max-width: 700px) {
+  .fig-frame { padding: 10px; }
+}
+figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+.fig-frame text { fill: currentColor; }
+.fig-frame .muted { fill: var(--muted); }
+.fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.fig-frame .c-bad { fill: var(--coral); }
+.fig-frame .c-warn { fill: var(--orange); }
+.fig-frame .c-good { fill: var(--green); }
+.fig-frame .c-info { fill: var(--purple); }
+.fig-frame .box { fill: #fff; stroke: #cfc6b8; stroke-width: 1.3; }
+.fig-frame .box.actor { fill: var(--purple-soft); stroke: #cdbbf1; }
+.fig-frame .box.note { fill: #fbf9ff; stroke: #cdbbf1; }
+.fig-frame .box.bad { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 2; }
+.fig-frame .box.warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 2; }
+.fig-frame .box.good { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.8; }
+.fig-frame .box.info { fill: var(--purple-soft); stroke: var(--purple); stroke-width: 1.8; }
+.fig-frame .group { fill: none; stroke: #b9b0a3; stroke-width: 1.6; stroke-dasharray: 7 6; }
+.fig-frame .group.bad { stroke: var(--coral); }
+.fig-frame .group.warn { stroke: var(--orange); }
+.fig-frame .group.good { stroke: var(--green); }
+.fig-frame .group.info { stroke: var(--purple); }
+.fig-frame .pill { fill: #fff; stroke: var(--line); }
+.fig-frame .ln { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.fig-frame .ln.dash { stroke-dasharray: 6 5; }
+.fig-frame .ln.divider { stroke: var(--line); stroke-dasharray: 3 5; }
+.fig-frame .ln.bad { stroke: var(--coral); stroke-width: 2.2; }
+.fig-frame .ln.warn { stroke: var(--orange); stroke-width: 2.2; }
+.fig-frame .ln.good { stroke: var(--green); stroke-width: 2; }
+.fig-frame .ln.info { stroke: var(--purple); stroke-width: 2; }
+.fig-frame .life { stroke: #b9b0a3; stroke-width: 1.2; stroke-dasharray: 4 6; }
+.fig-frame .sep { stroke: var(--line); stroke-width: 1; }
+.fig-frame .dot { fill: var(--ink); }
+.fig-frame .dot.bad { fill: var(--coral); }
+.fig-frame .dot.warn { fill: var(--orange); }
+.fig-frame .dot.good { fill: var(--green); }
+.fig-frame .dot.info { fill: var(--purple); }
+.fig-frame .ah { fill: var(--ink); }
+.fig-frame .ah-bad { fill: var(--coral); }
+.fig-frame .ah-warn { fill: var(--orange); }
+.fig-frame .ah-good { fill: var(--green); }
+.fig-frame .ah-info { fill: var(--purple); }
+.fig-frame .badge circle { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.fig-frame .badge.warn circle { fill: var(--orange); }
+.fig-frame .badge.good circle { fill: var(--green); }
+.fig-frame .badge.info circle { fill: var(--purple); }
+.fig-frame .badge text { fill: #fff; }
+.fig-frame .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.fig-frame .axis { stroke: #9c9386; stroke-width: 1.2; }
+.fig-frame .bar { fill: #b7a3e3; }
+.fig-frame .bar.bad { fill: var(--coral); }
+.fig-frame .bar.warn { fill: #d9822b; }
+.fig-frame .bar.good { fill: var(--green); }
+.fig-frame .bar.info { fill: var(--purple); }
+.fig-frame .series { stroke: var(--purple); stroke-width: 2.2; fill: none; }
+.fig-frame .series.bad { stroke: var(--coral); }
+.fig-frame .series.warn { stroke: var(--orange); }
+.fig-frame .series.good { stroke: var(--green); }
+.fig-frame .series.info { stroke: var(--teal); }
+.fig-frame .pt { fill: var(--purple); }
+.fig-frame .pt.bad { fill: var(--coral); }
+.fig-frame .pt.warn { fill: var(--orange); }
+.fig-frame .pt.good { fill: var(--green); }
+.fig-frame .pt.info { fill: var(--teal); }
+.fig-frame .lead { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.fig-frame .lead.bad { stroke: var(--coral); }
+.fig-frame .lead.warn { stroke: var(--orange); }
+.fig-frame .lead.good { stroke: var(--green); }
+.fig-frame .lead.info { stroke: var(--purple); }
+.fig-frame .lnk { fill: #54328f; text-decoration: underline; }
+.fig-frame a:hover .lnk { fill: var(--coral); }
+.fig-frame .hit { fill: transparent; cursor: help; }
+.fig-frame .hit:hover { fill: rgba(99, 64, 167, 0.07); }
+
+/* ===== Wave 2 (2026-12-04): strip, fork, events, limits, horizontal bars, compare, decide, code marks, table modes ===== */
+
+/* diagrams: pending or skipped stages, label halos, chart events and limits, horizontal bar extras */
+.fig-frame .box.pending { fill: #fbfaf7; stroke-dasharray: 6 5; }
+.fig-frame .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.fig-frame .evline { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.fig-frame .evline.bad { stroke: var(--coral); }
+.fig-frame .evline.warn { stroke: var(--orange); }
+.fig-frame .evline.good { stroke: var(--green); }
+.fig-frame .evline.info { stroke: var(--purple); }
+.fig-frame .evband { fill: rgba(99, 64, 167, 0.08); }
+.fig-frame .evband.bad { fill: rgba(184, 61, 80, 0.1); }
+.fig-frame .evband.warn { fill: rgba(163, 79, 18, 0.1); }
+.fig-frame .evband.good { fill: rgba(22, 103, 68, 0.1); }
+.fig-frame .limit { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.fig-frame .limit.bad { stroke: var(--coral); }
+.fig-frame .limit.warn { stroke: var(--orange); }
+.fig-frame .limit.good { stroke: var(--green); }
+.fig-frame .limit.info { stroke: var(--purple); }
+.fig-frame .tick { stroke: var(--ink); stroke-width: 3; }
+.fig-frame .tick.bad { stroke: var(--coral); }
+.fig-frame .bar.alt { fill: #7fcfc5; }
+.fig-frame .bar.range { opacity: 0.92; }
+
+/* compare: before and after, change computed */
+table.grid.compare td:nth-child(2), table.grid.compare td:nth-child(3) { white-space: nowrap; }
+table.grid.compare .cmp-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+table.grid.compare td.cmp-change { font-weight: 800; white-space: nowrap; }
+table.grid.compare td.cmp-change.good { color: var(--green); background: var(--green-soft); }
+table.grid.compare td.cmp-change.bad { color: var(--coral); background: var(--coral-soft); }
+table.grid.compare td.cmp-change.warn { color: #7b360d; background: var(--orange-soft); }
+table.grid.compare .cmp-word { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+table.grid.compare td.cmp-viz { min-width: 140px; }
+.cmp-bars { display: grid; gap: 3px; }
+.cmp-bars span { display: block; height: 8px; min-width: 2px; border-radius: 4px; }
+.cmp-a, .cmp-key.a { background: #cbc3b6; }
+.cmp-b, .cmp-key.b { background: #b7a3e3; }
+.cmp-b.good { background: var(--green); }
+.cmp-b.bad { background: var(--coral); }
+.cmp-b.warn { background: #d9822b; }
+.cmp-key { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 8px; border-radius: 3px; vertical-align: 0.05em; }
+
+/* decide: questions the reader answers on the page */
+.decide { margin: 16px 0 22px; padding: 18px 20px; border: 2px solid #cdbbf1; border-radius: 20px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); }
+.decide-item { margin: 0 0 14px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.decide-item legend { padding: 0; font-weight: 900; font-size: 1.02rem; }
+.decide-item .dn { display: inline-grid; width: 1.6em; height: 1.6em; margin-right: 6px; place-items: center; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.8em; }
+.decide .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide .opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.decide .opt:has(input:checked) { border-color: var(--purple); background: var(--purple-soft); }
+.decide .opt.rec { border-style: dashed; border-color: var(--purple); }
+.decide .rec-tag { padding: 1px 7px; border-radius: 999px; color: #523588; background: var(--purple-soft); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; }
+.decide .why { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.decide-note { display: grid; gap: 4px; margin: 4px 0 12px; font-weight: 800; }
+.decide-note textarea, .decide-out { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.decide-out { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; min-height: 6em; }
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide-copy { padding: 9px 16px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--coral), var(--purple)); font: inherit; font-weight: 900; cursor: pointer; }
+.decide-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.decide-status { color: var(--green); font-weight: 800; }
+@media print { .decide-bar, .decide-out, .decide-note { display: none; } }
+
+/* code lines: location header, line numbers, diff colors, marked lines; light card by default, the work kit's
+   stronger tints on the dark card ("theme": "dark") */
+.code-loc { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: #f4f1ea; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.code-loc a { color: #54328f; }
+.code-loc + pre.code { margin-top: 0; border-radius: 0 0 18px 18px; }
+.code-card.dark .code-loc { color: #f4f1ea; background: #3b3541; border-color: #3b3541; }
+.code-card.dark .code-loc a { color: #c9b5ee; }
+pre.code.lines { padding-left: 10px; }
+pre.code.lines code { display: block; min-width: max-content; }
+pre.code .cl { display: block; padding: 0 8px; border-left: 3px solid transparent; white-space: pre; }
+pre.code .cn { display: inline-block; width: 3.4em; margin-right: 10px; color: #857e73; text-align: right; user-select: none; }
+pre.code .cl .mk { margin: 0 6px 0 -2px; font-size: 0.72em; }
+pre.code.diff .add { background: rgba(46, 160, 67, 0.14); }
+pre.code.diff .del { background: rgba(248, 81, 73, 0.13); }
+pre.code.diff .hunk { color: var(--purple); }
+pre.code .mk-bad { background: rgba(184, 61, 80, 0.13); border-left-color: var(--coral); }
+pre.code .mk-warn { background: rgba(217, 130, 43, 0.16); border-left-color: #d9822b; }
+pre.code .mk-good { background: rgba(22, 103, 68, 0.13); border-left-color: var(--green); }
+pre.code .mk-info { background: rgba(99, 64, 167, 0.12); border-left-color: var(--purple); }
+.code-card.dark pre.code .cn { color: #a39d93; }
+.code-card.dark pre.code.diff .add { background: rgba(46, 160, 67, 0.26); }
+.code-card.dark pre.code.diff .del { background: rgba(248, 81, 73, 0.24); }
+.code-card.dark pre.code.diff .hunk { color: #c9b5ee; }
+.code-card.dark pre.code .mk-bad { background: rgba(184, 61, 80, 0.34); border-left-color: #ff8a9b; }
+.code-card.dark pre.code .mk-warn { background: rgba(217, 130, 43, 0.3); border-left-color: #f0b46b; }
+.code-card.dark pre.code .mk-good { background: rgba(22, 103, 68, 0.38); border-left-color: #7ad7a4; }
+.code-card.dark pre.code .mk-info { background: rgba(99, 64, 167, 0.4); border-left-color: #c9b5ee; }
+ul.code-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* tables: picked row or column, timeline rail and gaps, status tally, heat shading */
+/* a picked row tints only plain cells: result fills (pass, fail, na, ok, warn) and heat shades keep their color */
+table.grid tr.pick td:not(.pass):not(.fail):not(.na):not(.ok):not(.warn):not(.heat-1):not(.heat-2):not(.heat-3):not(.heat-4):not(.heat-5) { background: #f5efff; }
+table.grid tr.pick td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+/* a picked column keeps its cells' result colors; only its edges and header mark the pick */
+table.grid td.pick { box-shadow: inset 3px 0 0 var(--purple), inset -3px 0 0 var(--purple); }
+table.grid th.pick { background: #f5efff; }
+table.grid th.pick { box-shadow: inset 0 -3px 0 var(--purple); }
+.pick-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+table.grid.timeline td:first-child { position: relative; padding-left: 30px; }
+table.grid.timeline td:first-child::before { position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: #d9cdf3; content: ""; }
+table.grid.timeline td:first-child::after { position: absolute; left: 8px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--purple); border-radius: 999px; background: #fff; content: ""; }
+.tl-delta { display: block; margin-top: 2px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
+table.grid tr.tl-gap td { padding: 6px 14px 6px 30px; color: #7b360d; font-style: italic; font-weight: 800; text-align: left; background: repeating-linear-gradient(135deg, var(--orange-soft) 0 10px, #fff8ea 10px 20px); }
+.tally { margin: 14px 0 6px; }
+.tally-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #eee9e0; }
+.tally-bar .tseg + .tseg { border-left: 2px solid #fff; }
+.tseg.pass, .tseg.ok, .tl.pass, .tl.ok { background: var(--green); }
+.tseg.warn, .tl.warn { background: #d9822b; }
+.tseg.fail, .tl.fail { background: var(--coral); }
+.tseg.info, .tl.info { background: var(--purple); }
+.tseg.na, .tl.na { background: #b9b0a3; }
+.tseg.none, .tl.none { background: #d8d2c6; }
+.tally-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.88rem; }
+.tally-legend .tl { padding-left: 14px; background-size: 10px 10px; background-repeat: no-repeat; background-position: 0 50%; background-clip: content-box; }
+.tally-legend .tl { position: relative; background: none; }
+.tally-legend .tl::before { position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; content: ""; }
+.tally-legend .tl.pass::before, .tally-legend .tl.ok::before { background: var(--green); }
+.tally-legend .tl.warn::before { background: #d9822b; }
+.tally-legend .tl.fail::before { background: var(--coral); }
+.tally-legend .tl.info::before { background: var(--purple); }
+.tally-legend .tl.na::before { background: #b9b0a3; }
+.tally-legend .tl.none::before { background: #d8d2c6; }
+table.grid td.heat-1 { background: #f8f4ff; }
+table.grid td.heat-2 { background: #ece3fd; }
+table.grid td.heat-3 { background: #ddcdf8; }
+table.grid td.heat-4 { background: #c9b2f0; }
+table.grid td.heat-5 { background: #b293e6; font-weight: 800; }
+.heat-note { margin: 6px 0 0; color: var(--muted); font-size: 0.86rem; }
+table.grid.timeline tr.tl-gap td::after { display: none; }
+
+/* ===== Fact cards, timeline and visuals (2026-11-15/30), kept in the merge of 2026-12-04 ===== */
 
 /* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
@@ -980,7 +1394,8 @@ p math, li math, td math { font-size: 1.08em; }
 .figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
 .figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .figure-row .figure { margin: 0; }
-.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+/* link cards follow the layout guard: at most 3 per row */
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, calc((100% - 28px) / 3))), 1fr)); align-items: start; margin: 18px 0; }
 .link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
              box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .link-card:hover { border-color: #cdbbf1; }
@@ -988,17 +1403,13 @@ p math, li math, td math { font-size: 1.08em; }
 .link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
 .link-card span { color: var(--muted); font-size: 0.92rem; }
 
-ul.bullets { margin: 0 0 14px; padding-left: 22px; }
-ul.bullets li { margin: 4px 0; }
-.muted { color: var(--muted); }
-.small { font-size: 0.86rem; }
-
 /* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
-   and the hero note's progress ring. */
+   and the hero note's progress ring. Fact cards follow the layout guard (at most 3 per row, top-aligned). */
 .fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
 }
 .fact-card {
   padding: 24px;
@@ -1015,9 +1426,13 @@ ul.bullets li { margin: 4px 0; }
 .fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .fact-row strong { color: var(--ink); }
+.table-wrap + .fact-grid,
+.table-wrap + .link-grid { margin-top: 22px; }
 
-.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.timeline li {
+/* ol.timeline (the timeline control), not table.grid.timeline (a table's timeline mode): a bare .timeline rule
+   would turn that table into a grid. */
+ol.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+ol.timeline li {
   display: grid;
   grid-template-columns: minmax(170px, 0.28fr) 1fr;
   gap: 16px;
@@ -1027,9 +1442,9 @@ ul.bullets li { margin: 4px 0; }
   border-radius: 14px;
   background: #fff;
 }
-.timeline .when { color: var(--purple); font-weight: 900; }
-.timeline p { margin: 0; }
-.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+ol.timeline .when { color: var(--purple); font-weight: 900; }
+ol.timeline p { margin: 0; }
+ol.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
 
 .note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
 .ring { width: 78px; height: 78px; flex: none; }
@@ -1038,8 +1453,7 @@ ul.bullets li { margin: 4px 0; }
 .ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
 
 @media (max-width: 650px) {
-  .timeline li { grid-template-columns: 1fr; }
-  .fact-grid { grid-template-columns: 1fr; }
+  ol.timeline li { grid-template-columns: 1fr; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
@@ -1115,13 +1529,22 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to the report</a>
-<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🧬</span> Part IV · From the paper to the LLMs you use · Chapter 19</div><h1>From encoder-decoder to decoder-only LLMs <span class=paint>decoder-only, and six swaps</span></h1><p class="lede">Beyond the paper, part 1: how the 2017 encoder-decoder became the decoder-only LLM behind every chatbot. Drop the encoder, keep the causal decoder, then swap six parts: Pre-LN, RMSNorm, SwiGLU, RoPE, grouped-query attention, fewer biases. All of it is built from things you already know. 🧬</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: beyond the paper</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="87% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="229.6 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">87%</text></svg><span>Stop 20 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain encoder-only, encoder-decoder and decoder-only models and what each is for</p><p>• list the six block-level changes since 2017 and the reason for each</p><p>• implement RMSNorm, SwiGLU and RoPE, and verify RoPE's relative-position property</p><p><a href="18-what-heads-learned.html">⬅️ 18</a> · <a href="../index.html">🏠 Home</a> · <a href="20-scaling.html">20 ➡️</a></p></aside></div></header>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🧬</span> Part IV · From the paper to the LLMs you use · Chapter 19</div><h1 class="long">From encoder-decoder to decoder-only LLMs <span class=paint>decoder-only, and six swaps</span></h1><p class="lede">Beyond the paper, part 1: how the 2017 encoder-decoder became the decoder-only LLM behind every chatbot. Drop the encoder, keep the causal decoder, then swap six parts: Pre-LN, RMSNorm, SwiGLU, RoPE, grouped-query attention, fewer biases. All of it is built from things you already know. 🧬</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: beyond the paper</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="87% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="229.6 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">87%</text></svg><span>Stop 20 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain encoder-only, encoder-decoder and decoder-only models and what each is for</p><p>• list the six block-level changes since 2017 and the reason for each</p><p>• implement RMSNorm, SwiGLU and RoPE, and verify RoPE's relative-position property</p><p><a href="18-what-heads-learned.html">⬅️ 18</a> · <a href="../index.html">🏠 Home</a> · <a href="20-scaling.html">20 ➡️</a></p></aside></div></header>
 <nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#tree">One paper, three families</a><a href="#decoder-only">Prompt and answer are one sequence</a><a href="#block">Six swaps since 2017</a><a href="#norms">LayerNorm minus the mean</a><a href="#activations">From ReLU to gates</a><a href="#rope">Rotary position embeddings: Chapter 12's rotation, moved inside attention</a><a href="#sizes">The paper's base model next to a 2024 open model</a><a href="#menu">Architectures and their training objectives</a><a href="#quiz">From the paper to today</a><a href="#where-next">Next ➡️</a></div></nav>
-<main class="shell" id="main-content"><section id="tree" aria-labelledby="tree-h"><p class=section-kicker><span aria-hidden="true">🧬</span> What happened next</p><h2 id="tree-h">One paper, three families</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-label="The Transformer family tree, 2017 onward" style="max-width:1000px"><title>The Transformer family tree, 2017 onward</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="ah-a34f12" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="as-a34f12" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker></defs><rect x="390.0" y="20.0" width="220.0" height="50.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="43.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">Transformer (2017)</text><text x="500.0" y="61.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">encoder-decoder, translation</text><path d="M500,70 C500,100 170,100 170,126" stroke="#a34f12" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-a34f12)"/><rect x="60.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Encoder-only</text><rect x="70.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">BERT (2018)</text><rect x="70.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">RoBERTa (2019)</text><rect x="70.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">embedding / search models</text><path d="M500,70 C500,100 500,100 500,126" stroke="#6340a7" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-6340a7)"/><rect x="390.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Encoder-decoder</text><rect x="400.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">T5 (2019)</text><rect x="400.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">BART (2019)</text><rect x="400.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">Whisper (2022, speech)</text><path d="M500,70 C500,100 830,100 830,126" stroke="#006f69" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><rect x="720.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Decoder-only</text><rect x="730.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">GPT (2018), GPT-2 (2019)</text><rect x="730.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">GPT-3 (2020), PaLM (2022)</text><rect x="730.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">LLaMA (2023), Mistral, ...</text><rect x="730.0" y="324.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="346.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">Claude, Gemini, GPT-4 (*)</text><text x="500.0" y="396.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">(*) commercial models: built on decoder-only Transformers, exact recipes not published</text></svg><figcaption>How to read it: top to bottom is time and lineage; each column is one family with famous members. Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves.</figcaption></figure><p><strong>Encoder-only</strong> models (BERT, 2018) keep just the left half of Figure 1: bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.</p><p><strong>Encoder-decoder</strong> models keep the paper's full shape: T5 frames every task as text in, text out, and BART is trained as a denoiser that reconstructs corrupted text. Speech recognition (Whisper) is still encoder-decoder.</p><p><strong>Decoder-only</strong> models (the GPT line, then LLaMA and practically every chat model) keep just the right half, without cross-attention. This is the branch that became the LLMs you use every day. 🤖</p></section><section id="decoder-only" aria-labelledby="decoder-only-h"><p class=section-kicker><span aria-hidden="true">➡️</span> Decoder-only</p><h2 id="decoder-only-h">Prompt and answer are one sequence</h2><p>Without an encoder there is nothing to cross-attend to, so the middle sub-layer of the decoder disappears. The prompt and the reply become <strong>one</strong> token sequence, processed with the causal mask of Chapter 10. The model's only job: predict the next token. Translation becomes “here is a German sentence: … English:” and the model continues the text.</p><p>Why did this branch win for chat models? One simple objective (next-token prediction) works on any text the internet has to offer, with no labelled pairs needed. Every task can be phrased as a continuation (GPT-3, 2020, showed that big enough models learn tasks from a few examples in the prompt). And one stack of layers is simpler to scale and to serve (Chapter 21).</p><p><strong>One sequence, worked.</strong> The translation task as a decoder-only model sees it (an illustrative prompt format):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Positions</th><th>Tokens</th><th>Role</th><th>May look at</th></tr></thead><tbody><tr><td>1 to 10</td><td>Translate to German : The cat sat . German :</td><td>prompt (given)</td><td>itself and everything before it</td></tr><tr><td>11 to 15</td><td>Die Katze saß . &lt;eos&gt;</td><td>answer (generated one at a time)</td><td>the whole prompt and the answer so far</td></tr></tbody></table></div><p class="section-intro">How to read it: one causal mask (Chapter 10) covers all 15 positions. The encoder's job, reading the English, is now done by the same layers that write the German: the prompt tokens are simply earlier positions. In training on such examples, the loss is often counted only on the answer tokens.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>t</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>t</mi><mi>T</mi></msub><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><munderover><mo>&#x0220F;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>t</mi><mi>i</mi></msub><mo>&#x02223;</mo><msub><mi>t</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>t</mi><mrow><mi>i</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow></math></div><p class="eq-note">The same autoregressive factorisation as Chapter 01, without a separate source x: the prompt is simply the first tokens of the sequence.</p><div class="callout"><strong>🔍 About Claude, GPT-4, Gemini</strong> Their developers describe them as Transformer-based language models, but the exact architectures (layer counts, attention variants, data, training recipes) are not published. Everything below about “modern blocks” comes from openly documented models such as LLaMA, Mistral and GPT-2/3.</div></section><section id="block" aria-labelledby="block-h"><p class=section-kicker><span aria-hidden="true">🔧</span> The modern block</p><h2 id="block-h">Six swaps since 2017</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The 2017 decoder layer next to a typical 2024 decoder-only block" style="max-width:1000px"><title>The 2017 decoder layer next to a typical 2024 decoder-only block</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><text x="250.0" y="29.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#6340a7" text-anchor="middle">2017 decoder layer (Post-LN)</text><text x="750.0" y="29.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">typical 2024 decoder-only block (Pre-LN)</text><rect x="100.0" y="50.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="76.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="114.0" x2="250.0" y2="96.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="114.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="140.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Feed-forward (ReLU)</text><line x1="250.0" y1="178.0" x2="250.0" y2="160.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="178.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="204.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="242.0" x2="250.0" y2="224.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="242.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="268.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Cross-attention</text><line x1="250.0" y1="306.0" x2="250.0" y2="288.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="306.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="332.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="370.0" x2="250.0" y2="352.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="370.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="396.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Masked MHA + sinusoids at input</text><line x1="250.0" y1="450.0" x2="250.0" y2="416.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="50.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="750.0" y="76.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">+ residual</text><line x1="750.0" y1="114.0" x2="750.0" y2="96.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="114.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="750.0" y="140.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">SwiGLU feed-forward</text><line x1="750.0" y1="178.0" x2="750.0" y2="160.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="178.0" width="300.0" height="44.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="750.0" y="204.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">RMSNorm</text><line x1="750.0" y1="242.0" x2="750.0" y2="224.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="242.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="750.0" y="268.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">+ residual</text><line x1="750.0" y1="306.0" x2="750.0" y2="288.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="306.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="750.0" y="332.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Causal GQA attention with RoPE</text><line x1="750.0" y1="370.0" x2="750.0" y2="352.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="370.0" width="300.0" height="44.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="750.0" y="396.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">RMSNorm</text><line x1="750.0" y1="450.0" x2="750.0" y2="416.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="250.0" y="466.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">no encoder? then no cross-attention</text><text x="750.0" y="466.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">norm first, residual path stays clean</text></svg><figcaption>How to read it: data flows from the bottom up in both stacks. Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Part</th><th>2017 paper</th><th>Typical 2024 open LLM</th><th>Why it changed</th></tr></thead><tbody><tr><td>Norm placement</td><td>Post-LN: LayerNorm(x + Sublayer(x))</td><td>Pre-LN: x + Sublayer(Norm(x))</td><td>trains deep stacks stably with little warmup (Xiong et al. 2020)</td></tr><tr><td>Norm type</td><td>LayerNorm</td><td>RMSNorm</td><td>cheaper, works as well</td></tr><tr><td>FFN activation</td><td>ReLU, d_ff = 4 d</td><td>SwiGLU, d_ff ≈ 8/3 d (often rounded up)</td><td>consistently better quality per parameter (Shazeer 2020)</td></tr><tr><td>Positions</td><td>sinusoids added at the input</td><td>RoPE rotations inside attention</td><td>relative positions, better long-context behaviour</td></tr><tr><td>Attention heads</td><td>multi-head (8)</td><td>grouped-query: e.g. 32 query heads sharing 8 KV heads</td><td>a much smaller KV cache at inference (Chapter 21)</td></tr><tr><td>Biases, dropout</td><td>FFN biases (eq. 2) and LayerNorm shifts; attention projections written without biases (implementations often add them); dropout 0.1</td><td>usually no biases at all; little or no dropout in pretraining</td><td>huge datasets rarely overfit; fewer parameters to tune</td></tr></tbody></table></div></section><section id="norms" aria-labelledby="norms-h"><p class=section-kicker><span aria-hidden="true">📏</span> RMSNorm</p><h2 id="norms-h">LayerNorm minus the mean</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>RMSNorm</mtext><mo stretchy="false">&#x00028;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>&#x003B3;</mi><mo>&#x02299;</mo><mfrac><mrow><mi>x</mi></mrow><mrow><msqrt><mrow><mfrac><mrow><mn>1</mn></mrow><mrow><mi>d</mi></mrow></mfrac><msub><mo>&#x02211;</mo><mi>i</mi></msub><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>&#x0002B;</mo><mi>&#x003F5;</mi></mrow></msqrt></mrow></mfrac></mrow></math></div><p class="eq-note">Divide by the root-mean-square, scale by γ. No mean subtraction, no β.</p><p><strong>Worked</strong>, on the row (2, 4, 6, 8) that Chapter 11 fed to LayerNorm: square every entry (4, 16, 36, 64), average them (30), take the square root (5.4772), divide: (0.365, 0.730, 1.095, 1.461). LayerNorm would first have subtracted the mean 5; RMSNorm skips that step, so the output keeps the row's sign pattern and is not centred on 0.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Input row</th><th>LayerNorm</th><th>RMSNorm</th></tr></thead><tbody><tr><td>2, 4, 6, 8</td><td>-1.342, -0.447, 0.447, 1.342</td><td>0.365, 0.730, 1.095, 1.461</td></tr></tbody></table></div><p class="section-intro">LayerNorm centres the row (mean 0); RMSNorm only rescales it (with a positive γ, all positive stays all positive). In practice models trained with either work about equally well, and RMSNorm is cheaper.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/modern.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// RMSNorm (Zhang and Sennrich 2019): LayerNorm without the mean subtraction and</span>
+<main class="shell" id="main-content"><section id="tree" aria-labelledby="tree-h"><p class=section-kicker><span aria-hidden="true">🧬</span> What happened next</p><h2 id="tree-h">One paper, three families</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-label="The Transformer family tree, 2017 onward" style="max-width:1000px"><title>The Transformer family tree, 2017 onward</title><defs><marker id="ah-006f69" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="as-006f69" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#006f69"/></marker><marker id="ah-6340a7" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="as-6340a7" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6340a7"/></marker><marker id="ah-a34f12" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker><marker id="as-a34f12" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a34f12"/></marker></defs><rect x="390.0" y="20.0" width="220.0" height="50.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="43.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#2e2a33" text-anchor="middle">Transformer (2017)</text><text x="500.0" y="61.4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.48" font-weight="500" fill="#59647c" text-anchor="middle">encoder-decoder, translation</text><path d="M500,70 C500,100 170,100 170,126" stroke="#a34f12" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-a34f12)"/><rect x="60.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Encoder-only</text><rect x="70.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">BERT (2018)</text><rect x="70.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">RoBERTa (2019)</text><rect x="70.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#a34f12" stroke-width="1.8"/><text x="170.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">embedding / search models</text><path d="M500,70 C500,100 500,100 500,126" stroke="#6340a7" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-6340a7)"/><rect x="390.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Encoder-decoder</text><rect x="400.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">T5 (2019)</text><rect x="400.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">BART (2019)</text><rect x="400.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="500.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">Whisper (2022, speech)</text><path d="M500,70 C500,100 830,100 830,126" stroke="#006f69" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ah-006f69)"/><rect x="720.0" y="128.0" width="220.0" height="40.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="153.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">Decoder-only</text><rect x="730.0" y="186.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="208.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">GPT (2018), GPT-2 (2019)</text><rect x="730.0" y="232.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">GPT-3 (2020), PaLM (2022)</text><rect x="730.0" y="278.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="300.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">LLaMA (2023), Mistral, ...</text><rect x="730.0" y="324.0" width="200.0" height="36.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="830.0" y="346.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#2e2a33" text-anchor="middle">Claude, Gemini, GPT-4 (*)</text><text x="500.0" y="396.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">(*) commercial models: built on decoder-only Transformers, exact recipes not published</text></svg><figcaption>How to read it: top to bottom is time and lineage; each column is one family with famous members. Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves.</figcaption></figure><p><strong>Encoder-only</strong> models (BERT, 2018) keep just the left half of the paper's Figure 1, the encoder (Chapter 13): bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.</p><p><strong>Encoder-decoder</strong> models keep the paper's full shape: T5 frames every task as text in, text out, and BART is trained as a denoiser that reconstructs corrupted text. Speech recognition (Whisper) is still encoder-decoder.</p><p><strong>Decoder-only</strong> models (the GPT line, then LLaMA and practically every chat model) keep just the right half, without cross-attention. This is the branch that became the LLMs you use every day. 🤖</p></section><section id="decoder-only" aria-labelledby="decoder-only-h"><p class=section-kicker><span aria-hidden="true">➡️</span> Decoder-only</p><h2 id="decoder-only-h">Prompt and answer are one sequence</h2><p>Without an encoder there is nothing to cross-attend to, so the middle sub-layer of the decoder disappears. The prompt and the reply become <strong>one</strong> token sequence, processed with the causal mask of Chapter 10. The model's only job: predict the next token. Translation becomes “here is a German sentence: … English:” and the model continues the text.</p><p>Why did this branch win for chat models? One simple objective (next-token prediction) works on any text the internet has to offer, with no labelled pairs needed. Every task can be phrased as a continuation (GPT-3, 2020, showed that big enough models learn tasks from a few examples in the prompt). And one stack of layers is simpler to scale and to serve (Chapter 21).</p><p><strong>One sequence, worked.</strong> The translation task as a decoder-only model sees it (an illustrative prompt format):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Positions</th><th>Tokens</th><th>Role</th><th>May look at</th></tr></thead><tbody><tr><td>1 to 10</td><td>Translate to German : The cat sat . German :</td><td>prompt (given)</td><td>itself and everything before it</td></tr><tr><td>11 to 15</td><td>Die Katze saß . &lt;eos&gt;</td><td>answer (generated one at a time)</td><td>the whole prompt and the answer so far</td></tr></tbody></table></div><p class="section-intro">How to read it: one causal mask (Chapter 10) covers all 15 positions. The encoder's job, reading the English, is now done by the same layers that write the German: the prompt tokens are simply earlier positions. In training on such examples, the loss is often counted only on the answer tokens.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>t</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>t</mi><mi>T</mi></msub><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><munderover><mo>&#x0220F;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>t</mi><mi>i</mi></msub><mo>&#x02223;</mo><msub><mi>t</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>t</mi><mrow><mi>i</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow></math></div><p class="eq-note">The same autoregressive factorisation as Chapter 01, without a separate source x: the prompt is simply the first tokens of the sequence.</p><div class="callout"><strong>🔍 About Claude, GPT-4, Gemini</strong> Their developers describe them as Transformer-based language models, but the exact architectures (layer counts, attention variants, data, training recipes) are not published. Everything below about “modern blocks” comes from openly documented models such as LLaMA, Mistral and GPT-2/3.</div></section><section id="block" aria-labelledby="block-h"><p class=section-kicker><span aria-hidden="true">🔧</span> The modern block</p><h2 id="block-h">Six swaps since 2017</h2><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The 2017 decoder layer next to a typical 2024 decoder-only block" style="max-width:1000px"><title>The 2017 decoder layer next to a typical 2024 decoder-only block</title><defs><marker id="ah-2e2a33" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker><marker id="as-2e2a33" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e2a33"/></marker></defs><text x="250.0" y="29.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#6340a7" text-anchor="middle">2017 decoder layer (Post-LN)</text><text x="750.0" y="29.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="middle">typical 2024 decoder-only block (Pre-LN)</text><rect x="100.0" y="50.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="76.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="114.0" x2="250.0" y2="96.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="114.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="140.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Feed-forward (ReLU)</text><line x1="250.0" y1="178.0" x2="250.0" y2="160.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="178.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="204.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="242.0" x2="250.0" y2="224.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="242.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="268.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Cross-attention</text><line x1="250.0" y1="306.0" x2="250.0" y2="288.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="306.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="250.0" y="332.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Add &amp; LayerNorm</text><line x1="250.0" y1="370.0" x2="250.0" y2="352.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="100.0" y="370.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#6340a7" stroke-width="1.8"/><text x="250.0" y="396.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Masked MHA + sinusoids at input</text><line x1="250.0" y1="450.0" x2="250.0" y2="416.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="50.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="750.0" y="76.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">+ residual</text><line x1="750.0" y1="114.0" x2="750.0" y2="96.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="114.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="750.0" y="140.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">SwiGLU feed-forward</text><line x1="750.0" y1="178.0" x2="750.0" y2="160.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="178.0" width="300.0" height="44.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="750.0" y="204.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">RMSNorm</text><line x1="750.0" y1="242.0" x2="750.0" y2="224.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="242.0" width="300.0" height="44.0" rx="12" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="750.0" y="268.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">+ residual</text><line x1="750.0" y1="306.0" x2="750.0" y2="288.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="306.0" width="300.0" height="44.0" rx="12" fill="#ffffff" stroke="#006f69" stroke-width="1.8"/><text x="750.0" y="332.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">Causal GQA attention with RoPE</text><line x1="750.0" y1="370.0" x2="750.0" y2="352.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><rect x="600.0" y="370.0" width="300.0" height="44.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="750.0" y="396.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="middle">RMSNorm</text><line x1="750.0" y1="450.0" x2="750.0" y2="416.0" stroke="#2e2a33" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ah-2e2a33)"/><text x="250.0" y="466.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">no encoder? then no cross-attention</text><text x="750.0" y="466.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">norm first, residual path stays clean</text></svg><figcaption>How to read it: data flows from the bottom up in both stacks. Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Part</th><th>2017 paper</th><th>Typical 2024 open LLM</th><th>Why it changed</th></tr></thead><tbody><tr><td>Norm placement</td><td>Post-LN: LayerNorm(x + Sublayer(x))</td><td>Pre-LN: x + Sublayer(Norm(x))</td><td>trains deep stacks stably with little warmup (Xiong et al. 2020)</td></tr><tr><td>Norm type</td><td>LayerNorm</td><td>RMSNorm</td><td>cheaper, works as well</td></tr><tr><td>FFN activation</td><td>ReLU, d_ff = 4 d</td><td>SwiGLU, d_ff ≈ 8/3 d (often rounded up)</td><td>consistently better quality per parameter (Shazeer 2020)</td></tr><tr><td>Positions</td><td>sinusoids added at the input</td><td>RoPE rotations inside attention</td><td>relative positions, better long-context behaviour</td></tr><tr><td>Attention heads</td><td>multi-head (8)</td><td>grouped-query: e.g. 32 query heads sharing 8 KV heads</td><td>a much smaller KV cache at inference (Chapter 21)</td></tr><tr><td>Biases, dropout</td><td>FFN biases (eq. 2) and LayerNorm shifts; attention projections written without biases (implementations often add them); dropout 0.1</td><td>usually no biases at all; little or no dropout in pretraining</td><td>huge datasets rarely overfit; fewer parameters to tune</td></tr></tbody></table></div></section><section id="norms" aria-labelledby="norms-h"><p class=section-kicker><span aria-hidden="true">📏</span> RMSNorm</p><h2 id="norms-h">LayerNorm minus the mean</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>RMSNorm</mtext><mo stretchy="false">&#x00028;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>&#x003B3;</mi><mo>&#x02299;</mo><mfrac><mrow><mi>x</mi></mrow><mrow><msqrt><mrow><mfrac><mrow><mn>1</mn></mrow><mrow><mi>d</mi></mrow></mfrac><msub><mo>&#x02211;</mo><mi>i</mi></msub><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>&#x0002B;</mo><mi>&#x003F5;</mi></mrow></msqrt></mrow></mfrac></mrow></math></div><p class="eq-note">Divide by the root-mean-square, scale by γ. No mean subtraction, no β.</p><p><strong>Worked</strong>, on the row (2, 4, 6, 8) that Chapter 11 fed to LayerNorm: square every entry (4, 16, 36, 64), average them (30), take the square root (5.4772), divide: (0.365, 0.730, 1.095, 1.461). LayerNorm would first have subtracted the mean 5; RMSNorm skips that step, so the output keeps the row's sign pattern and is not centred on 0.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Input row</th><th>LayerNorm</th><th>RMSNorm</th></tr></thead><tbody><tr><td>2, 4, 6, 8</td><td>-1.342, -0.447, 0.447, 1.342</td><td>0.365, 0.730, 1.095, 1.461</td></tr></tbody></table></div><p class="section-intro">LayerNorm centres the row (mean 0); RMSNorm only rescales it (with a positive γ, all positive stays all positive). In practice models trained with either work about equally well, and RMSNorm is cheaper.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/modern.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// RMSNorm (Zhang and Sennrich 2019): LayerNorm without the mean subtraction and</span>
 <span class="tk-com">/// without `beta`. Divide each row by its root-mean-square, then scale by `gamma`.</span>
 <span class="tk-com">/// Cheaper, and in practice just as good, so most recent LLMs use it.</span>
 <span class="tk-com">///</span>
@@ -1203,7 +1626,7 @@ p math, li math, td math { font-size: 1.08em; }
     out = torch.empty_like(x)
     out[..., <span class="tk-num">0</span>::<span class="tk-num">2</span>] = a * cos - b * sin
     out[..., <span class="tk-num">1</span>::<span class="tk-num">2</span>] = a * sin + b * cos
-    <span class="tk-kw">return</span> out</code></pre></figure></div><p class="section-intro">Interleaved pairing (2i, 2i+1), matching Chapter 12. Several libraries instead pair dimension i with i + d/2 (“rotate half”); it is the same idea with the coordinates arranged differently, so weights trained one way need converting.</p></section><section id="sizes" aria-labelledby="sizes-h"><p class=section-kicker><span aria-hidden="true">📐</span> Then and now</p><h2 id="sizes-h">The paper's base model next to a 2024 open model</h2><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Transformer base (2017)</th><th>LLaMA 3 8B (2024, public config)</th></tr></thead><tbody><tr><td>Architecture</td><td>encoder-decoder</td><td>decoder-only</td></tr><tr><td>Layers</td><td>6 + 6</td><td>32</td></tr><tr><td>d_model</td><td>512</td><td>4,096</td></tr><tr><td>Attention heads</td><td>8</td><td>32 query heads, 8 key-value heads (GQA)</td></tr><tr><td>FFN</td><td>ReLU, d_ff = 2,048</td><td>SwiGLU, hidden width 14,336</td></tr><tr><td>Vocabulary</td><td>~37,000 BPE (shared EN-DE)</td><td>128,256 (byte-level BPE)</td></tr><tr><td>Positions</td><td>sinusoidal</td><td>RoPE</td></tr><tr><td>Context length</td><td>no fixed limit stated; typical inputs were single sentences (tens of tokens)</td><td>configured limit of 8,192 tokens (128K in LLaMA 3.1)</td></tr><tr><td>Parameters</td><td>65 million</td><td>8 billion</td></tr><tr><td>Training tokens</td><td>~2.5 billion (target side)</td><td>over 15 trillion</td></tr></tbody></table></div><p class="section-intro">The skeleton is recognisably the same: embeddings, stacked attention + FFN blocks with residuals and norms, a softmax over the vocabulary. Everything else is scale and the six swaps above: 8× wider, about 123× more parameters and about 6,000× more training tokens.</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Architectures and their training objectives</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Encoder-decoder, translation pairs</strong></td><td>Supervised source → target.</td><td>This paper.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Encoder-only, masked language modelling</strong></td><td>Select 15% of tokens to predict (most replaced by [MASK], some by random tokens, some left as they are).</td><td>BERT, RoBERTa.</td><td>came later</td></tr><tr><td><strong>Encoder-decoder, span corruption</strong></td><td>Replace spans with sentinels, generate them.</td><td>T5.</td><td>came later</td></tr><tr><td><strong>Decoder-only, next-token prediction</strong></td><td>Predict every next token of raw text.</td><td>GPT line, LLaMA, most chat models.</td><td>came later</td></tr><tr><td><strong>Prefix LM</strong></td><td>Bidirectional prompt, causal continuation.</td><td>UniLM, some PaLM experiments.</td><td>came later</td></tr></tbody></table></div><p class="section-intro">One architecture, five ways to train it. The decoder-only, next-token recipe is what scaled into today's assistants (Chapter 20).</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">From the paper to today</h2><details class="more"><summary>❓ Which sub-layer of the paper's decoder disappears in a decoder-only model, and why?</summary><div class="det"><p>Encoder-decoder (cross) attention: with no encoder there is no memory to attend to. The prompt is part of the same sequence instead.</p></div></details><details class="more"><summary>❓ What does Pre-LN change compared with the paper's Post-LN?</summary><div class="det"><p>The norm is applied to the sub-layer's input, x + Sublayer(Norm(x)), so the residual path carries x unnormalised. Deep stacks train more stably and need less warmup.</p></div></details><details class="more"><summary>❓ Why is RoPE called relative, if each token is rotated by its absolute position?</summary><div class="det"><p>Because the dot product of a query rotated by m and a key rotated by n depends on the positions only through m − n: attention scores see relative distance (plus, of course, the content of the query and key).</p></div></details><details class="more"><summary>❓ SwiGLU uses three matrices instead of two. How do models keep the parameter count the same?</summary><div class="det"><p>They shrink the hidden width from 4d to about 8/3 d: 3 × d × 8/3 d = 8d², the same as 2 × d × 4d.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="18-what-heads-learned.html"><small>⬅️ Previous · Chapter 18</small><strong>🔬 What the heads learned, and spot the bug</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="20-scaling.html"><small>Next · Chapter 20 ➡️</small><strong>🚀 Scaling: from 65 million to hundreds of billions</strong></a></nav></section></main>
+    <span class="tk-kw">return</span> out</code></pre></figure></div><p class="section-intro">Interleaved pairing (2i, 2i+1), matching Chapter 12. Several libraries instead pair dimension i with i + d/2 (“rotate half”); it is the same idea with the coordinates arranged differently, so weights trained one way need converting.</p></section><section id="sizes" aria-labelledby="sizes-h"><p class=section-kicker><span aria-hidden="true">📐</span> Then and now</p><h2 id="sizes-h">The paper's base model next to a 2024 open model</h2><p>How much changed in seven years? Here is the paper's base model, with the settings you met chapter by chapter, next to an openly documented 2024 model whose makers published its configuration, so we can compare real numbers instead of rumours:</p><div class="table-wrap"><table class="grid"><thead><tr><th></th><th>Transformer base (2017)</th><th>LLaMA 3 8B (2024, public config)</th></tr></thead><tbody><tr><td>Architecture</td><td>encoder-decoder</td><td>decoder-only</td></tr><tr><td>Layers</td><td>6 + 6</td><td>32</td></tr><tr><td>d_model</td><td>512</td><td>4,096</td></tr><tr><td>Attention heads</td><td>8</td><td>32 query heads, 8 key-value heads (GQA)</td></tr><tr><td>FFN</td><td>ReLU, d_ff = 2,048</td><td>SwiGLU, hidden width 14,336</td></tr><tr><td>Vocabulary</td><td>~37,000 BPE (shared EN-DE)</td><td>128,256 (byte-level BPE)</td></tr><tr><td>Positions</td><td>sinusoidal</td><td>RoPE</td></tr><tr><td>Context length</td><td>no fixed limit stated; typical inputs were single sentences (tens of tokens)</td><td>configured limit of 8,192 tokens (128K in LLaMA 3.1)</td></tr><tr><td>Parameters</td><td>65 million</td><td>8 billion</td></tr><tr><td>Training tokens</td><td>~2.5 billion (target side)</td><td>over 15 trillion</td></tr></tbody></table></div><p class="section-intro">The skeleton is recognisably the same: embeddings, stacked attention + FFN blocks with residuals and norms, a softmax over the vocabulary. Everything else is scale and the six swaps above: 8× wider, about 123× more parameters and about 6,000× more training tokens.</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Architectures and their training objectives</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Encoder-decoder, translation pairs</strong></td><td>Supervised source → target.</td><td>This paper.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Encoder-only, masked language modelling</strong></td><td>Select 15% of tokens to predict (most replaced by [MASK], some by random tokens, some left as they are).</td><td>BERT, RoBERTa.</td><td>came later</td></tr><tr><td><strong>Encoder-decoder, span corruption</strong></td><td>Replace spans with sentinels, generate them.</td><td>T5.</td><td>came later</td></tr><tr><td><strong>Decoder-only, next-token prediction</strong></td><td>Predict every next token of raw text.</td><td>GPT line, LLaMA, most chat models.</td><td>came later</td></tr><tr><td><strong>Prefix LM</strong></td><td>Bidirectional prompt, causal continuation.</td><td>UniLM, some PaLM experiments.</td><td>came later</td></tr></tbody></table></div><p class="section-intro">One architecture, five ways to train it. The decoder-only, next-token recipe is what scaled into today's assistants (Chapter 20).</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">From the paper to today</h2><details class="more"><summary>❓ Which sub-layer of the paper's decoder disappears in a decoder-only model, and why?</summary><div class="det"><p>Encoder-decoder (cross) attention: with no encoder there is no memory to attend to. The prompt is part of the same sequence instead.</p></div></details><details class="more"><summary>❓ What does Pre-LN change compared with the paper's Post-LN?</summary><div class="det"><p>The norm is applied to the sub-layer's input, x + Sublayer(Norm(x)), so the residual path carries x unnormalised. Deep stacks train more stably and need less warmup.</p></div></details><details class="more"><summary>❓ Why is RoPE called relative, if each token is rotated by its absolute position?</summary><div class="det"><p>Because the dot product of a query rotated by m and a key rotated by n depends on the positions only through m − n: attention scores see relative distance (plus, of course, the content of the query and key).</p></div></details><details class="more"><summary>❓ SwiGLU uses three matrices instead of two. How do models keep the parameter count the same?</summary><div class="det"><p>They shrink the hidden width from 4d to about 8/3 d: 3 × d × 8/3 d = 8d², the same as 2 × d × 4d.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="18-what-heads-learned.html"><small>⬅️ Previous · Chapter 18</small><strong>🔬 What the heads learned, and spot the bug</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="20-scaling.html"><small>Next · Chapter 20 ➡️</small><strong>🚀 Scaling: from 65 million to hundreds of billions</strong></a></nav></section></main>
 <footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · The Transformer in 2017: 65M parameters. In 2024: “just a small 8B model”. Inflation is wild. 💸</div></footer>
 </body>
 </html>

@@ -117,9 +117,10 @@ def build(N) -> dict:
     sections = [
         section(
             "ffn", "🧱 The feed-forward network", "Equation 2: a little two-layer network for each token",
+            p("Attention is only half of each Transformer layer. The other half is a small, plain neural network (Chapter 03) that every token goes through separately. The paper calls it the **position-wise feed-forward network**, FFN for short, and writes it as its equation 2:"),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)"),
             p(
-                r"After attention has let tokens exchange information, every token goes through the same small neural network **on its own**. $W_1$ widens each 512-vector to $d_{ff} = 2048$ numbers, ReLU zeroes the negatives (Chapter 03), $W_2$ shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️",
+                r"After attention has let tokens exchange information, every token goes through the same small neural network **on its own**. $W_1$ widens each token's 512 numbers to 2,048 (another of the authors' dials, which they call $d_{ff}$; four times the token width is a common rule of thumb, and their Table 3 also tries 1,024 and 4,096), ReLU zeroes the negatives (Chapter 03), $W_2$ shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️",
                 "Why widen, then shrink? Think of the 2,048 middle numbers as 2,048 little **detectors**, each a weighted recipe over the token's 512 features (a column of $W_1$, Chapter 02). ReLU lets a detector speak only when its recipe comes out positive and silences it otherwise. $W_2$ then writes back a mix of whatever the detectors that fired have to say. More detectors means more patterns the layer can recognise.",
             ),
             figure(ffn_fig(), "Position-wise means per token: the three rows never mix inside the FFN. How to read it: each row is one token taking the same path left to right. Mixing across positions happens only in attention."),
@@ -166,7 +167,7 @@ def build(N) -> dict:
         ),
         section(
             "addnorm", "➕📏 Add & Norm", "The box that appears six times on each side of Figure 1",
-            p("Put the two together and you get the “Add & Norm” box of Figure 1. On the running example with a made-up sub-layer output, every step:"),
+            p("Put the two together and you get the box labelled “Add & Norm” in the paper's Figure 1, its one big diagram of the whole model (Chapter 13 assembles it). On the running example with a made-up sub-layer output, every step:"),
             table(
                 ["Token", "x", "Sublayer(x)", "Add: x + Sublayer(x)", "Norm: statistics of the sum", "LayerNorm(x + Sublayer(x))"],
                 addnorm_rows(c, tok),
@@ -184,14 +185,14 @@ def build(N) -> dict:
         section(
             "dropout", "🎲 Dropout", "Randomly switching off parts of the network while training",
             p(
-                "**Dropout** (Srivastava et al. 2014, reference [33]) zeroes each number with probability $P_{drop}$ during training and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off. Think of a team where any member may be off sick on any given day: everyone has to understand enough of the others' work to cover.",
+                "**Dropout** (an idea from Srivastava et al. 2014, which the paper cites as reference [33]) zeroes each number with a small probability during training. The paper calls that probability $P_{drop}$ and uses 0.1 for the base model: each number has a 1-in-10 chance of being switched off. It does this only during training, and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off. Think of a team where any member may be off sick on any given day: everyone has to understand enough of the others' work to cover.",
                 f"**Worked.** With $P_{{drop}} = 0.1$ on ten 1s, the crate's seeded run zeroes {d01.count(0.0)} of them and scales the other {len(d01) - d01.count(0.0)} to 1/0.9 ≈ {1 / 0.9:.3f}: {', '.join(f'{v:.3g}' for v in d01)}. Their total is {sum(d01):.4g}, the same as before. "
                 f"With $P_{{drop}} = 0.5$ the survivors are doubled: {', '.join(f'{v:.3g}' for v in d05)}, total {sum(d05):.4g}. On a tiny sample the total wobbles; over 100,000 entries at 0.1 the mean is {c['dropout_mean_100k']:.4f}.",
                 r"**Why scale by $1/(1 - P_{drop})$?** Each number survives with probability $1 - P_{drop}$ and is then multiplied by $1/(1 - P_{drop})$, so its expected value is $(1 - P_{drop}) \times \frac{1}{1 - P_{drop}} = 1$ times its original value. The next layer sees the same average signal during training as it will at inference time, when nothing is dropped.",
             ),
             code_pair("layers.rs", "dropout", "layers.py", "dropout"),
             quote("§5.4 Regularization", "Residual Dropout: We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized. In addition, we apply dropout to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model, we use a rate of Pdrop = 0.1."),
-            p(f"Counting those places in the base model: 6 encoder layers × 2 sub-layers + 6 decoder layers × 3 sub-layers + 2 embedding sums = {places} dropout layers, all at 0.1."),
+            p(f"Counting those places in the base model: 6 encoder layers × 2 sub-layers + 6 decoder layers × 3 sub-layers + 2 embedding sums = {places} dropout layers, all at 0.1. Did it matter? The authors checked: the rows labelled (D) in their Table 3 (experiments that change one setting at a time, Chapter 17) train the same model with other dropout rates:"),
             table(
                 ["Table 3 row", "P_drop", "PPL (dev)", "BLEU (dev)"],
                 [["base", "0.1", f"{base_row[2]:.2f}", f"{base_row[3]:.1f}"]] + [[r[0], str(r[1]["P_drop"]), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in rows_d if "P_drop" in r[1]],

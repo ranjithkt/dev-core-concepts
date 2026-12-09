@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Ch 04 · Softmax, cross-entropy and perplexity</title>
 <meta name="description" content="Attention Is All You Need, explained. Chapter 04: Softmax, cross-entropy and perplexity. Turning scores into probabilities and measuring how wrong they are.">
+<meta name="generator" content="work-summary-kit 2026-12-04.2">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -196,6 +197,22 @@ h1 {
   letter-spacing: -0.07em;
 }
 
+/* Emoji in the gradient line keep their own colors (render.py wraps them in .emo). */
+h1 .paint .emo {
+  color: #000;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: 0;
+}
+
+/* Long title + paint (render.py adds h1.long): smaller headline, so it does not stack into a tower. */
+h1.long {
+  max-width: 980px;
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
 h1 .paint {
   display: block;
   /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
@@ -345,15 +362,21 @@ h3 {
   font-size: 1.08rem;
 }
 
+/* Layout guard (2026-12-02): grids never stretch a card to the tallest card in its row,
+   columns stay wide enough for their text, and long stat values shrink instead of wrapping.
+   A tall-card or cramped-column defect seen in any page gets fixed here, not in one page. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
 .stat {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
@@ -365,6 +388,12 @@ h3 {
   color: var(--purple);
   font-size: 1.85rem;
   line-height: 1.05;
+}
+
+/* A row with any value over about 10 characters (render.py adds .stats.long): one line, same size across the row. */
+.stats.long .stat strong {
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .stat span {
@@ -382,12 +411,66 @@ h3 {
   font-size: 0.78rem;
 }
 
+/* Card grids (user rule 2026-12-02): at most 3 cards per row on any screen, so a card is wider than
+   it is tall; top-aligned (never stretched to the tallest card in the row). Track minimum =
+   max(floor, a third of the row), so a fourth track never fits; min(100%, ...) keeps phones safe.
+   render.py measures every card and sets the classes below, so a long card gets width, not height;
+   it also sets --grid-floor on each card and proof grid: the column width at which the grid's longest
+   regular card stays wider than tall (2026-12-02). Without it the fixed floors below apply. */
 .card-grid,
 .proof-grid,
 .decision-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 300px), calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
+}
+
+/* Unordered cards (impact, evidence): a later short card may fill a hole left by a wide one. */
+.card-grid,
+.proof-grid {
+  grid-auto-flow: row dense;
+}
+
+.proof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 380px), calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .roomy: the grid's median card is long (render.py), so every column gets wider. */
+.card-grid.roomy,
+.proof-grid.roomy {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 460px), 460px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .wide: one card far longer than its neighbours spans two columns (screens wide enough for two). */
+@media (min-width: 1000px) {
+  .card-grid > .wide,
+  .proof-grid > .wide {
+    grid-column: span 2;
+  }
+}
+
+/* Ordered cards (decisions, fix steps) keep row order. */
+.decision-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .stack: long steps (render.py) become full-width cards, one per row, facts flowing in up to 3 columns. */
+.decision-grid.stack {
+  grid-template-columns: 1fr;
+}
+
+.decision-grid.stack .facts {
+  columns: 300px 3;
+  column-gap: 34px;
+  column-rule: 1px solid rgba(163, 79, 18, 0.18);
+}
+
+.decision-grid.stack .decision-fact {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  break-inside: avoid;
 }
 
 .card,
@@ -458,6 +541,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .check {
@@ -647,6 +731,8 @@ footer strong {
   .check-grid,
   .card-grid,
   .proof-grid,
+  .card-grid.roomy,
+  .proof-grid.roomy,
   .decision-grid {
     grid-template-columns: 1fr;
   }
@@ -686,6 +772,15 @@ footer strong {
   }
 }
 
+/* A card grid right after a table needs air (layout guard 2026-12-02). */
+.table-wrap + .card-grid,
+.table-wrap + .proof-grid,
+.table-wrap + .decision-grid,
+.table-wrap + .check-grid,
+.table-wrap + .stats {
+  margin-top: 22px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: 14px;
@@ -707,8 +802,29 @@ table.grid td {
   padding: 11px 14px;
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a narrow column may wrap between words but never splits one (consu-mer, Optio-n);
+     the table scrolls inside .table-wrap instead. */
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line);
+}
+
+/* Lists, paragraphs and code inside cells follow the same rule (the global li/p/code rules say anywhere). */
+table.grid td li,
+table.grid td p,
+table.grid td code {
+  overflow-wrap: break-word;
+}
+
+/* A list in a cell starts on the row's first line, level with its label. */
+table.grid td > ul,
+table.grid td > ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+table.grid td > ul > li + li,
+table.grid td > ol > li + li {
+  margin-top: 4px;
 }
 
 table.grid thead th {
@@ -895,6 +1011,17 @@ details.more .det {
   background: #fbf9ff;
 }
 details.more .det p { margin: 6px 0; }
+/* fold: a collapsed group of whole blocks (tables, code, diagrams) */
+details.fold {
+  margin: 14px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+}
+details.fold > summary { font-size: 1.02rem; }
+details.fold[open] > summary { margin-bottom: 6px; }
+details.fold .fold-body > :first-child { margin-top: 8px; }
 
 .callout {
   margin: 18px 0;
@@ -916,8 +1043,9 @@ code {
   overflow-wrap: anywhere;
 }
 /* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
-   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
-   white; none is navy (the purple sits at hue 263). */
+   language's color; "theme": "dark" keeps the charcoal look. Token colors are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). The work kit's dark code panel was navy, so the merged kit
+   (2026-12-04) draws line numbers, diffs and marks on this card, with a dark variant for "theme": "dark". */
 .code-card { margin: 18px 0; min-width: 0; }
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
@@ -933,13 +1061,14 @@ pre.code {
   font-size: 0.86rem;
   line-height: 1.5;
 }
-pre.code code { padding: 0; color: inherit; background: none; }
+pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: normal; }
 .lang-rust { --edge: #e6a1ab; }
 .lang-python { --edge: #9fd9d1; }
 .lang-csharp { --edge: #cdbbf1; }
 .lang-javascript, .lang-typescript { --edge: #ecd27a; }
 .lang-bash, .lang-powershell { --edge: #a9dcbc; }
 .lang-json { --edge: #e6bb78; }
+.lang-diff { --edge: #b7a3e3; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
@@ -957,6 +1086,291 @@ pre.code code { padding: 0; color: inherit; background: none; }
 .code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
+
+ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+ol.bullets li { margin: 6px 0; padding-left: 4px; }
+ol.bullets li::marker { color: var(--purple); font-weight: 900; }
+/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
+main section > p { max-width: 1180px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Amber table cell (2026-12-04): hypothesis, in progress, needs a decision; pass and ok stay green, fail red, na gray. */
+table.grid td.warn {
+  color: #7b360d;
+  font-weight: 800;
+  background: var(--orange-soft);
+}
+
+/* Quick reference box (2026-12-03): ids and search terms in one compact frame at the top of a report. */
+.quickref {
+  margin: 6px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #cdbbf1;
+  border-left: 6px solid var(--purple);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.93rem;
+}
+.quickref .qr-title { margin: 0 0 6px; color: var(--purple); font-size: 0.78rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; }
+.quickref .qr-items { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.quickref .qr-item { margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
+.quickref .qr-item:last-child { border-right: 0; }
+.quickref .qr-item strong { color: var(--ink); }
+.secno { color: var(--purple); }
+
+/* Markers (2026-12-03): {{m:1}} badges tie summary text, diagrams and tables to the same numbered finding. */
+.mk {
+  display: inline-grid;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coral);
+  font-size: 0.8em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+.mk.warn { background: var(--orange); }
+.mk.good { background: var(--green); }
+.mk.info { background: var(--purple); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 18px; font-weight: 800; }
+/* a long label wraps under itself on a phone instead of widening the page; the badge never leaves its label */
+.legend > span { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+.legend > span > .mk { flex: none; }
+
+/* Diagrams (flow, sequence, class, chart; diagrams.py): inline SVG in the kit palette. Text is fitted by the
+   renderer, so it never clips; the frame scrolls sideways on a phone instead of shrinking text below ~10px. */
+figure.diagram { margin: 18px 0 26px; }
+.fig-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+.fig-frame svg { display: block; height: auto; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.fig-frame svg.narrow { display: none; }
+/* below ~980 px the wide flow would drop under 0.85x: its narrow layout takes over */
+@media (max-width: 980px) {
+  .fig-frame svg.wide { display: none; }
+  .fig-frame svg.narrow { display: block; }
+}
+@media (max-width: 700px) {
+  .fig-frame { padding: 10px; }
+}
+figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+.fig-frame text { fill: currentColor; }
+.fig-frame .muted { fill: var(--muted); }
+.fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.fig-frame .c-bad { fill: var(--coral); }
+.fig-frame .c-warn { fill: var(--orange); }
+.fig-frame .c-good { fill: var(--green); }
+.fig-frame .c-info { fill: var(--purple); }
+.fig-frame .box { fill: #fff; stroke: #cfc6b8; stroke-width: 1.3; }
+.fig-frame .box.actor { fill: var(--purple-soft); stroke: #cdbbf1; }
+.fig-frame .box.note { fill: #fbf9ff; stroke: #cdbbf1; }
+.fig-frame .box.bad { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 2; }
+.fig-frame .box.warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 2; }
+.fig-frame .box.good { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.8; }
+.fig-frame .box.info { fill: var(--purple-soft); stroke: var(--purple); stroke-width: 1.8; }
+.fig-frame .group { fill: none; stroke: #b9b0a3; stroke-width: 1.6; stroke-dasharray: 7 6; }
+.fig-frame .group.bad { stroke: var(--coral); }
+.fig-frame .group.warn { stroke: var(--orange); }
+.fig-frame .group.good { stroke: var(--green); }
+.fig-frame .group.info { stroke: var(--purple); }
+.fig-frame .pill { fill: #fff; stroke: var(--line); }
+.fig-frame .ln { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.fig-frame .ln.dash { stroke-dasharray: 6 5; }
+.fig-frame .ln.divider { stroke: var(--line); stroke-dasharray: 3 5; }
+.fig-frame .ln.bad { stroke: var(--coral); stroke-width: 2.2; }
+.fig-frame .ln.warn { stroke: var(--orange); stroke-width: 2.2; }
+.fig-frame .ln.good { stroke: var(--green); stroke-width: 2; }
+.fig-frame .ln.info { stroke: var(--purple); stroke-width: 2; }
+.fig-frame .life { stroke: #b9b0a3; stroke-width: 1.2; stroke-dasharray: 4 6; }
+.fig-frame .sep { stroke: var(--line); stroke-width: 1; }
+.fig-frame .dot { fill: var(--ink); }
+.fig-frame .dot.bad { fill: var(--coral); }
+.fig-frame .dot.warn { fill: var(--orange); }
+.fig-frame .dot.good { fill: var(--green); }
+.fig-frame .dot.info { fill: var(--purple); }
+.fig-frame .ah { fill: var(--ink); }
+.fig-frame .ah-bad { fill: var(--coral); }
+.fig-frame .ah-warn { fill: var(--orange); }
+.fig-frame .ah-good { fill: var(--green); }
+.fig-frame .ah-info { fill: var(--purple); }
+.fig-frame .badge circle { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.fig-frame .badge.warn circle { fill: var(--orange); }
+.fig-frame .badge.good circle { fill: var(--green); }
+.fig-frame .badge.info circle { fill: var(--purple); }
+.fig-frame .badge text { fill: #fff; }
+.fig-frame .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.fig-frame .axis { stroke: #9c9386; stroke-width: 1.2; }
+.fig-frame .bar { fill: #b7a3e3; }
+.fig-frame .bar.bad { fill: var(--coral); }
+.fig-frame .bar.warn { fill: #d9822b; }
+.fig-frame .bar.good { fill: var(--green); }
+.fig-frame .bar.info { fill: var(--purple); }
+.fig-frame .series { stroke: var(--purple); stroke-width: 2.2; fill: none; }
+.fig-frame .series.bad { stroke: var(--coral); }
+.fig-frame .series.warn { stroke: var(--orange); }
+.fig-frame .series.good { stroke: var(--green); }
+.fig-frame .series.info { stroke: var(--teal); }
+.fig-frame .pt { fill: var(--purple); }
+.fig-frame .pt.bad { fill: var(--coral); }
+.fig-frame .pt.warn { fill: var(--orange); }
+.fig-frame .pt.good { fill: var(--green); }
+.fig-frame .pt.info { fill: var(--teal); }
+.fig-frame .lead { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.fig-frame .lead.bad { stroke: var(--coral); }
+.fig-frame .lead.warn { stroke: var(--orange); }
+.fig-frame .lead.good { stroke: var(--green); }
+.fig-frame .lead.info { stroke: var(--purple); }
+.fig-frame .lnk { fill: #54328f; text-decoration: underline; }
+.fig-frame a:hover .lnk { fill: var(--coral); }
+.fig-frame .hit { fill: transparent; cursor: help; }
+.fig-frame .hit:hover { fill: rgba(99, 64, 167, 0.07); }
+
+/* ===== Wave 2 (2026-12-04): strip, fork, events, limits, horizontal bars, compare, decide, code marks, table modes ===== */
+
+/* diagrams: pending or skipped stages, label halos, chart events and limits, horizontal bar extras */
+.fig-frame .box.pending { fill: #fbfaf7; stroke-dasharray: 6 5; }
+.fig-frame .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.fig-frame .evline { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.fig-frame .evline.bad { stroke: var(--coral); }
+.fig-frame .evline.warn { stroke: var(--orange); }
+.fig-frame .evline.good { stroke: var(--green); }
+.fig-frame .evline.info { stroke: var(--purple); }
+.fig-frame .evband { fill: rgba(99, 64, 167, 0.08); }
+.fig-frame .evband.bad { fill: rgba(184, 61, 80, 0.1); }
+.fig-frame .evband.warn { fill: rgba(163, 79, 18, 0.1); }
+.fig-frame .evband.good { fill: rgba(22, 103, 68, 0.1); }
+.fig-frame .limit { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.fig-frame .limit.bad { stroke: var(--coral); }
+.fig-frame .limit.warn { stroke: var(--orange); }
+.fig-frame .limit.good { stroke: var(--green); }
+.fig-frame .limit.info { stroke: var(--purple); }
+.fig-frame .tick { stroke: var(--ink); stroke-width: 3; }
+.fig-frame .tick.bad { stroke: var(--coral); }
+.fig-frame .bar.alt { fill: #7fcfc5; }
+.fig-frame .bar.range { opacity: 0.92; }
+
+/* compare: before and after, change computed */
+table.grid.compare td:nth-child(2), table.grid.compare td:nth-child(3) { white-space: nowrap; }
+table.grid.compare .cmp-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+table.grid.compare td.cmp-change { font-weight: 800; white-space: nowrap; }
+table.grid.compare td.cmp-change.good { color: var(--green); background: var(--green-soft); }
+table.grid.compare td.cmp-change.bad { color: var(--coral); background: var(--coral-soft); }
+table.grid.compare td.cmp-change.warn { color: #7b360d; background: var(--orange-soft); }
+table.grid.compare .cmp-word { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+table.grid.compare td.cmp-viz { min-width: 140px; }
+.cmp-bars { display: grid; gap: 3px; }
+.cmp-bars span { display: block; height: 8px; min-width: 2px; border-radius: 4px; }
+.cmp-a, .cmp-key.a { background: #cbc3b6; }
+.cmp-b, .cmp-key.b { background: #b7a3e3; }
+.cmp-b.good { background: var(--green); }
+.cmp-b.bad { background: var(--coral); }
+.cmp-b.warn { background: #d9822b; }
+.cmp-key { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 8px; border-radius: 3px; vertical-align: 0.05em; }
+
+/* decide: questions the reader answers on the page */
+.decide { margin: 16px 0 22px; padding: 18px 20px; border: 2px solid #cdbbf1; border-radius: 20px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); }
+.decide-item { margin: 0 0 14px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.decide-item legend { padding: 0; font-weight: 900; font-size: 1.02rem; }
+.decide-item .dn { display: inline-grid; width: 1.6em; height: 1.6em; margin-right: 6px; place-items: center; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.8em; }
+.decide .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide .opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.decide .opt:has(input:checked) { border-color: var(--purple); background: var(--purple-soft); }
+.decide .opt.rec { border-style: dashed; border-color: var(--purple); }
+.decide .rec-tag { padding: 1px 7px; border-radius: 999px; color: #523588; background: var(--purple-soft); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; }
+.decide .why { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.decide-note { display: grid; gap: 4px; margin: 4px 0 12px; font-weight: 800; }
+.decide-note textarea, .decide-out { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.decide-out { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; min-height: 6em; }
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide-copy { padding: 9px 16px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--coral), var(--purple)); font: inherit; font-weight: 900; cursor: pointer; }
+.decide-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.decide-status { color: var(--green); font-weight: 800; }
+@media print { .decide-bar, .decide-out, .decide-note { display: none; } }
+
+/* code lines: location header, line numbers, diff colors, marked lines; light card by default, the work kit's
+   stronger tints on the dark card ("theme": "dark") */
+.code-loc { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: #f4f1ea; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.code-loc a { color: #54328f; }
+.code-loc + pre.code { margin-top: 0; border-radius: 0 0 18px 18px; }
+.code-card.dark .code-loc { color: #f4f1ea; background: #3b3541; border-color: #3b3541; }
+.code-card.dark .code-loc a { color: #c9b5ee; }
+pre.code.lines { padding-left: 10px; }
+pre.code.lines code { display: block; min-width: max-content; }
+pre.code .cl { display: block; padding: 0 8px; border-left: 3px solid transparent; white-space: pre; }
+pre.code .cn { display: inline-block; width: 3.4em; margin-right: 10px; color: #857e73; text-align: right; user-select: none; }
+pre.code .cl .mk { margin: 0 6px 0 -2px; font-size: 0.72em; }
+pre.code.diff .add { background: rgba(46, 160, 67, 0.14); }
+pre.code.diff .del { background: rgba(248, 81, 73, 0.13); }
+pre.code.diff .hunk { color: var(--purple); }
+pre.code .mk-bad { background: rgba(184, 61, 80, 0.13); border-left-color: var(--coral); }
+pre.code .mk-warn { background: rgba(217, 130, 43, 0.16); border-left-color: #d9822b; }
+pre.code .mk-good { background: rgba(22, 103, 68, 0.13); border-left-color: var(--green); }
+pre.code .mk-info { background: rgba(99, 64, 167, 0.12); border-left-color: var(--purple); }
+.code-card.dark pre.code .cn { color: #a39d93; }
+.code-card.dark pre.code.diff .add { background: rgba(46, 160, 67, 0.26); }
+.code-card.dark pre.code.diff .del { background: rgba(248, 81, 73, 0.24); }
+.code-card.dark pre.code.diff .hunk { color: #c9b5ee; }
+.code-card.dark pre.code .mk-bad { background: rgba(184, 61, 80, 0.34); border-left-color: #ff8a9b; }
+.code-card.dark pre.code .mk-warn { background: rgba(217, 130, 43, 0.3); border-left-color: #f0b46b; }
+.code-card.dark pre.code .mk-good { background: rgba(22, 103, 68, 0.38); border-left-color: #7ad7a4; }
+.code-card.dark pre.code .mk-info { background: rgba(99, 64, 167, 0.4); border-left-color: #c9b5ee; }
+ul.code-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* tables: picked row or column, timeline rail and gaps, status tally, heat shading */
+/* a picked row tints only plain cells: result fills (pass, fail, na, ok, warn) and heat shades keep their color */
+table.grid tr.pick td:not(.pass):not(.fail):not(.na):not(.ok):not(.warn):not(.heat-1):not(.heat-2):not(.heat-3):not(.heat-4):not(.heat-5) { background: #f5efff; }
+table.grid tr.pick td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+/* a picked column keeps its cells' result colors; only its edges and header mark the pick */
+table.grid td.pick { box-shadow: inset 3px 0 0 var(--purple), inset -3px 0 0 var(--purple); }
+table.grid th.pick { background: #f5efff; }
+table.grid th.pick { box-shadow: inset 0 -3px 0 var(--purple); }
+.pick-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+table.grid.timeline td:first-child { position: relative; padding-left: 30px; }
+table.grid.timeline td:first-child::before { position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: #d9cdf3; content: ""; }
+table.grid.timeline td:first-child::after { position: absolute; left: 8px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--purple); border-radius: 999px; background: #fff; content: ""; }
+.tl-delta { display: block; margin-top: 2px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
+table.grid tr.tl-gap td { padding: 6px 14px 6px 30px; color: #7b360d; font-style: italic; font-weight: 800; text-align: left; background: repeating-linear-gradient(135deg, var(--orange-soft) 0 10px, #fff8ea 10px 20px); }
+.tally { margin: 14px 0 6px; }
+.tally-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #eee9e0; }
+.tally-bar .tseg + .tseg { border-left: 2px solid #fff; }
+.tseg.pass, .tseg.ok, .tl.pass, .tl.ok { background: var(--green); }
+.tseg.warn, .tl.warn { background: #d9822b; }
+.tseg.fail, .tl.fail { background: var(--coral); }
+.tseg.info, .tl.info { background: var(--purple); }
+.tseg.na, .tl.na { background: #b9b0a3; }
+.tseg.none, .tl.none { background: #d8d2c6; }
+.tally-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.88rem; }
+.tally-legend .tl { padding-left: 14px; background-size: 10px 10px; background-repeat: no-repeat; background-position: 0 50%; background-clip: content-box; }
+.tally-legend .tl { position: relative; background: none; }
+.tally-legend .tl::before { position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; content: ""; }
+.tally-legend .tl.pass::before, .tally-legend .tl.ok::before { background: var(--green); }
+.tally-legend .tl.warn::before { background: #d9822b; }
+.tally-legend .tl.fail::before { background: var(--coral); }
+.tally-legend .tl.info::before { background: var(--purple); }
+.tally-legend .tl.na::before { background: #b9b0a3; }
+.tally-legend .tl.none::before { background: #d8d2c6; }
+table.grid td.heat-1 { background: #f8f4ff; }
+table.grid td.heat-2 { background: #ece3fd; }
+table.grid td.heat-3 { background: #ddcdf8; }
+table.grid td.heat-4 { background: #c9b2f0; }
+table.grid td.heat-5 { background: #b293e6; font-weight: 800; }
+.heat-note { margin: 6px 0 0; color: var(--muted); font-size: 0.86rem; }
+table.grid.timeline tr.tl-gap td::after { display: none; }
+
+/* ===== Fact cards, timeline and visuals (2026-11-15/30), kept in the merge of 2026-12-04 ===== */
 
 /* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
@@ -980,7 +1394,8 @@ p math, li math, td math { font-size: 1.08em; }
 .figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
 .figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .figure-row .figure { margin: 0; }
-.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+/* link cards follow the layout guard: at most 3 per row */
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, calc((100% - 28px) / 3))), 1fr)); align-items: start; margin: 18px 0; }
 .link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
              box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .link-card:hover { border-color: #cdbbf1; }
@@ -988,17 +1403,13 @@ p math, li math, td math { font-size: 1.08em; }
 .link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
 .link-card span { color: var(--muted); font-size: 0.92rem; }
 
-ul.bullets { margin: 0 0 14px; padding-left: 22px; }
-ul.bullets li { margin: 4px 0; }
-.muted { color: var(--muted); }
-.small { font-size: 0.86rem; }
-
 /* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
-   and the hero note's progress ring. */
+   and the hero note's progress ring. Fact cards follow the layout guard (at most 3 per row, top-aligned). */
 .fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
 }
 .fact-card {
   padding: 24px;
@@ -1015,9 +1426,13 @@ ul.bullets li { margin: 4px 0; }
 .fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .fact-row strong { color: var(--ink); }
+.table-wrap + .fact-grid,
+.table-wrap + .link-grid { margin-top: 22px; }
 
-.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.timeline li {
+/* ol.timeline (the timeline control), not table.grid.timeline (a table's timeline mode): a bare .timeline rule
+   would turn that table into a grid. */
+ol.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+ol.timeline li {
   display: grid;
   grid-template-columns: minmax(170px, 0.28fr) 1fr;
   gap: 16px;
@@ -1027,9 +1442,9 @@ ul.bullets li { margin: 4px 0; }
   border-radius: 14px;
   background: #fff;
 }
-.timeline .when { color: var(--purple); font-weight: 900; }
-.timeline p { margin: 0; }
-.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+ol.timeline .when { color: var(--purple); font-weight: 900; }
+ol.timeline p { margin: 0; }
+ol.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
 
 .note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
 .ring { width: 78px; height: 78px; flex: none; }
@@ -1038,8 +1453,7 @@ ul.bullets li { margin: 4px 0; }
 .ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
 
 @media (max-width: 650px) {
-  .timeline li { grid-template-columns: 1fr; }
-  .fact-grid { grid-template-columns: 1fr; }
+  ol.timeline li { grid-template-columns: 1fr; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
@@ -1115,13 +1529,22 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to the report</a>
-<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🎲</span> Part I · Foundations (zero ML assumed) · Chapter 04</div><h1>Softmax, cross-entropy and perplexity <span class=paint>probabilities and how wrong they are</span></h1><p class="lede">Softmax turns any scores into a probability distribution, cross-entropy measures how badly that distribution missed, and perplexity turns the miss into a friendly “number of choices”. Three tiny formulas you will meet in every chapter after this one. 🎲</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.2.1, §3.4, Table 3</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="22% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="58.1 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">22%</text></svg><span>Stop 5 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute softmax by hand and explain the max-subtraction trick</p><p>• say what cross-entropy and perplexity measure, with units</p><p>• read the PPL column of Table 3 correctly</p><p><a href="03-neural-nets.html">⬅️ 03</a> · <a href="../index.html">🏠 Home</a> · <a href="05-embeddings.html">05 ➡️</a></p></aside></div></header>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🎲</span> Part I · Foundations (zero ML assumed) · Chapter 04</div><h1 class="long">Softmax, cross-entropy and perplexity <span class=paint>probabilities and how wrong they are</span></h1><p class="lede">Softmax turns any scores into a probability distribution, cross-entropy measures how badly that distribution missed, and perplexity turns the miss into a friendly “number of choices”. Three tiny formulas you will meet in every chapter after this one. 🎲</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §3.2.1, §3.4, Table 3</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="22% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="58.1 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">22%</text></svg><span>Stop 5 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• compute softmax by hand and explain the max-subtraction trick</p><p>• say what cross-entropy and perplexity measure, with units</p><p>• read the PPL column of Table 3 correctly</p><p><a href="03-neural-nets.html">⬅️ 03</a> · <a href="../index.html">🏠 Home</a> · <a href="05-embeddings.html">05 ➡️</a></p></aside></div></header>
 <nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#scores">The model outputs scores; we want a probability distribution</a><a href="#stable">Why every library subtracts the maximum first</a><a href="#temperature">Dividing the logits to sharpen or flatten</a><a href="#cross-entropy">How wrong is a probability distribution?</a><a href="#perplexity">The number in Table 3's “PPL” column</a><a href="#paper">Two very different jobs</a><a href="#menu">Ways to turn scores into a distribution</a><a href="#quiz">Softmax and friends</a><a href="#where-next">Next ➡️</a></div></nav>
-<main class="shell" id="main-content"><section id="scores" aria-labelledby="scores-h"><p class=section-kicker><span aria-hidden="true">🎲</span> From scores to probabilities</p><h2 id="scores-h">The model outputs scores; we want a probability distribution</h2><p>At the end of the Transformer, the decoder produces one raw score per vocabulary entry, 37,000 numbers called <strong>logits</strong>. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a <strong>probability distribution</strong>: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟</p><p>Why not just divide each score by the total? Because scores can be negative, and a negative “probability” is nonsense; and because the total of (1, −1) is 0, and nobody wants to divide by that. The fix is to make every score positive first, in a way that keeps the order.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>softmax</mtext><mo stretchy="false">&#x00028;</mo><mi>z</mi><msub><mo stretchy="false">&#x00029;</mo><mi>i</mi></msub><mo>&#x0003D;</mo><mfrac><mrow><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub></mrow></msup></mrow><mrow><msub><mo>&#x02211;</mo><mrow><mi>j</mi></mrow></msub><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub></mrow></msup></mrow></mfrac></mrow></math></div><p class="eq-note">Exponentiate every score (making it positive and exaggerating differences), then divide by the total. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>e</mi><mo>&#x02248;</mo><mn>2.718</mn></mrow></math>; <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mi>z</mi></mrow></msup></mrow></math> is <code>z.exp()</code>.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="Softmax turns scores into probabilities: exponentiate, then divide by the total" style="max-width:1000px"><title>Softmax turns scores into probabilities: exponentiate, then divide by the total</title><defs><marker id="ah-59647c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker><marker id="as-59647c" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker></defs><text x="130.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">1️⃣ logits (any real number)</text><text x="470.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">2️⃣ exp(logit) (always positive)</text><text x="820.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">3️⃣ ÷ total = probability</text><text x="30.0" y="87.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#b83d50" text-anchor="start">cat</text><rect x="80.0" y="60.0" width="140.4" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="230.4" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">2</text><rect x="400.0" y="60.0" width="151.8" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="561.8" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">7.389</text><rect x="740.0" y="60.0" width="122.6" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="872.6" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.659</text><text x="30.0" y="161.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="start">dog</text><rect x="80.0" y="134.0" width="72.2" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="162.2" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">1</text><rect x="400.0" y="134.0" width="58.4" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="468.4" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">2.718</text><rect x="740.0" y="134.0" width="47.6" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="797.6" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.242</text><text x="30.0" y="235.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#6340a7" text-anchor="start">car</text><rect x="80.0" y="208.0" width="10.8" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="100.8" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">0.1</text><rect x="400.0" y="208.0" width="26.1" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="436.1" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">1.105</text><rect x="740.0" y="208.0" width="21.7" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="771.7" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.099</text><line x1="330.0" y1="140.0" x2="380.0" y2="140.0" stroke="#59647c" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-59647c)"/><line x1="675.0" y1="140.0" x2="725.0" y2="140.0" stroke="#59647c" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-59647c)"/><text x="500.0" y="294.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">total of the exps = 11.213; the probabilities add up to 1.000</text></svg><figcaption>Worked example: logits (2, 1, 0.1) become probabilities (0.659, 0.242, 0.099). How to read it: left to right are the three steps; bar lengths are to scale within each column. Bigger score, bigger share, and the biggest gets more than its linear share because of the exponential.</figcaption></figure><p>The same three steps as a table, with every intermediate number:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Token</th><th>Logit</th><th>Step 1: exponentiate</th><th>Step 2: divide by the total</th><th>Probability</th></tr></thead><tbody><tr><td>cat</td><td>2</td><td>e^2 = 7.389</td><td>7.389 ÷ 11.21</td><td><strong>0.659</strong></td></tr><tr><td>dog</td><td>1</td><td>e^1 = 2.718</td><td>2.718 ÷ 11.21</td><td><strong>0.242</strong></td></tr><tr><td>car</td><td>0.1</td><td>e^0.1 = 1.105</td><td>1.105 ÷ 11.21</td><td><strong>0.099</strong></td></tr><tr><td><strong>total</strong></td><td></td><td><strong>11.21</strong></td><td></td><td><strong>1.000</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: column 3 makes every score positive, column 4 shares out 1 in proportion. A useful rule falls out: every +1 on a logit multiplies that token's probability by e ≈ 2.718, because e^(z+1) = e × e^z. Cat's logit is 1 above dog's, so cat is 2.718 times as likely. Differences in logits become ratios of probabilities.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Property</th><th>Why you care</th></tr></thead><tbody><tr><td>All outputs in (0, 1), summing to 1</td><td>A proper probability distribution.</td></tr><tr><td>Order preserved</td><td>The largest logit always gets the largest probability.</td></tr><tr><td>Adding a constant to all logits changes nothing</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>&#x0002B;</mo><mi>c</mi></mrow></msup><mo>&#x0002F;</mo><mo>&#x02211;</mo><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mo>&#x0002B;</mo><mi>c</mi></mrow></msup></mrow></math>: the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mi>c</mi></msup></mrow></math> cancels. This is the stability trick below.</td></tr><tr><td>A logit of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></math> gets probability exactly 0</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></msup><mo>&#x0003D;</mo><mn>0</mn></mrow></math>. This is how attention <strong>masks</strong> work (Chapter 10).</td></tr><tr><td>Exaggerates gaps</td><td>Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math>).</td></tr></tbody></table></div><p><strong>At the paper's scale</strong> the output softmax runs over 37,000 logits for every position the decoder writes: 37,000 exponentials, one sum, 37,000 divisions. The arithmetic is the same as for our three.</p></section><section id="stable" aria-labelledby="stable-h"><p class=section-kicker><span aria-hidden="true">🧯</span> The overflow trap</p><h2 id="stable-h">Why every library subtracts the maximum first</h2><p>Feed softmax the logits (1000, 1001, 1002) and compute it straight from the formula: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mn>1000</mn></mrow></msup></mrow></math> overflows <code>f64</code> to infinity, and infinity divided by infinity is <code>NaN</code>. The naive result is (NaN, NaN, NaN). 💥</p><p>How big is too big? The largest <code>f64</code> is about 1.8 × 10^308, and e^x passes it at x = ln(1.8 × 10^308) ≈ 709.8. So e^709 is fine and e^710 is already infinity. Logits in the thousands are unusual, but a long run of training can produce them, and in <code>f16</code> (half precision) e^x overflows at just x ≈ 11.1.</p><p>The fix uses the property from the table above: subtracting the same number from every logit changes nothing. Subtract the largest one, and the biggest exponent becomes e^0 = 1 while all the others are below 1. Nothing can overflow any more:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Logit</th><th>Naive: exponentiate directly</th><th>Stable step 1: subtract the max</th><th>Step 2: exponentiate</th><th>Step 3: divide by the total</th></tr></thead><tbody><tr><td>1000</td><td>e^1000 = ∞</td><td>1000 − 1002 = -2</td><td>e^-2 = 0.1353</td><td>0.1353 ÷ 1.503 = <strong>0.0900</strong></td></tr><tr><td>1001</td><td>e^1001 = ∞</td><td>1001 − 1002 = -1</td><td>e^-1 = 0.3679</td><td>0.3679 ÷ 1.503 = <strong>0.2447</strong></td></tr><tr><td>1002</td><td>e^1002 = ∞</td><td>1002 − 1002 = 0</td><td>e^0 = 1</td><td>1 ÷ 1.503 = <strong>0.6652</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: the second column is what goes wrong; the last three are what every library does instead. The result equals softmax(0, 1, 2), because (1000, 1001, 1002) and (0, 1, 2) differ only by a constant. The same trick, written as log-sum-exp, keeps log-probabilities stable too.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/softmax.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Numerically stable softmax.</span>
+<main class="shell" id="main-content"><section id="scores" aria-labelledby="scores-h"><p class=section-kicker><span aria-hidden="true">🎲</span> From scores to probabilities</p><h2 id="scores-h">The model outputs scores; we want a probability distribution</h2><p>At the very end of the Transformer, the half that writes the translation (the <strong>decoder</strong>) produces one raw score for every entry in its vocabulary. The paper's English-German vocabulary has about 37,000 pieces (Chapter 01's byte-pair encoding chose them), so that is 37,000 numbers every time it picks a word. They are called <strong>logits</strong>. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a <strong>probability distribution</strong>: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟</p><p>Why not just divide each score by the total? Because scores can be negative, and a negative “probability” is nonsense; and because the total of (1, −1) is 0, and nobody wants to divide by that. The fix is to make every score positive first, in a way that keeps the order.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>softmax</mtext><mo stretchy="false">&#x00028;</mo><mi>z</mi><msub><mo stretchy="false">&#x00029;</mo><mi>i</mi></msub><mo>&#x0003D;</mo><mfrac><mrow><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub></mrow></msup></mrow><mrow><msub><mo>&#x02211;</mo><mrow><mi>j</mi></mrow></msub><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub></mrow></msup></mrow></mfrac></mrow></math></div><p class="eq-note">Exponentiate every score (making it positive and exaggerating differences), then divide by the total. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>e</mi><mo>&#x02248;</mo><mn>2.718</mn></mrow></math>; <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mi>z</mi></mrow></msup></mrow></math> is <code>z.exp()</code>.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="Softmax turns scores into probabilities: exponentiate, then divide by the total" style="max-width:1000px"><title>Softmax turns scores into probabilities: exponentiate, then divide by the total</title><defs><marker id="ah-59647c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker><marker id="as-59647c" viewBox="0 0 10 10" refX="1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59647c"/></marker></defs><text x="130.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">1️⃣ logits (any real number)</text><text x="470.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">2️⃣ exp(logit) (always positive)</text><text x="820.0" y="30.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="middle">3️⃣ ÷ total = probability</text><text x="30.0" y="87.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#b83d50" text-anchor="start">cat</text><rect x="80.0" y="60.0" width="140.4" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="230.4" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">2</text><rect x="400.0" y="60.0" width="151.8" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="561.8" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">7.389</text><rect x="740.0" y="60.0" width="122.6" height="44.0" rx="6" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.5"/><text x="872.6" y="86.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.659</text><text x="30.0" y="161.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="start">dog</text><rect x="80.0" y="134.0" width="72.2" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="162.2" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">1</text><rect x="400.0" y="134.0" width="58.4" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="468.4" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">2.718</text><rect x="740.0" y="134.0" width="47.6" height="44.0" rx="6" fill="#dff8f4" stroke="#006f69" stroke-width="1.5"/><text x="797.6" y="160.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.242</text><text x="30.0" y="235.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#6340a7" text-anchor="start">car</text><rect x="80.0" y="208.0" width="10.8" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="100.8" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">0.1</text><rect x="400.0" y="208.0" width="26.1" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="436.1" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="700" fill="#2e2a33" text-anchor="start">1.105</text><rect x="740.0" y="208.0" width="21.7" height="44.0" rx="6" fill="#eee6ff" stroke="#6340a7" stroke-width="1.5"/><text x="771.7" y="234.9" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="800" fill="#2e2a33" text-anchor="start">0.099</text><line x1="330.0" y1="140.0" x2="380.0" y2="140.0" stroke="#59647c" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-59647c)"/><line x1="675.0" y1="140.0" x2="725.0" y2="140.0" stroke="#59647c" stroke-width="2" stroke-linecap="round" marker-end="url(#ah-59647c)"/><text x="500.0" y="294.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#59647c" text-anchor="middle" font-style="italic">total of the exps = 11.213; the probabilities add up to 1.000</text></svg><figcaption>Worked example: logits (2, 1, 0.1) become probabilities (0.659, 0.242, 0.099). How to read it: left to right are the three steps; bar lengths are to scale within each column. Bigger score, bigger share, and the biggest gets more than its linear share because of the exponential.</figcaption></figure><p>The same three steps as a table, with every intermediate number:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Token</th><th>Logit</th><th>Step 1: exponentiate</th><th>Step 2: divide by the total</th><th>Probability</th></tr></thead><tbody><tr><td>cat</td><td>2</td><td>e^2 = 7.389</td><td>7.389 ÷ 11.21</td><td><strong>0.659</strong></td></tr><tr><td>dog</td><td>1</td><td>e^1 = 2.718</td><td>2.718 ÷ 11.21</td><td><strong>0.242</strong></td></tr><tr><td>car</td><td>0.1</td><td>e^0.1 = 1.105</td><td>1.105 ÷ 11.21</td><td><strong>0.099</strong></td></tr><tr><td><strong>total</strong></td><td></td><td><strong>11.21</strong></td><td></td><td><strong>1.000</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: column 3 makes every score positive, column 4 shares out 1 in proportion. A useful rule falls out: every +1 on a logit multiplies that token's probability by e ≈ 2.718, because e^(z+1) = e × e^z. Cat's logit is 1 above dog's, so cat is 2.718 times as likely. Differences in logits become ratios of probabilities.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Property</th><th>Why you care</th></tr></thead><tbody><tr><td>All outputs in (0, 1), summing to 1</td><td>A proper probability distribution.</td></tr><tr><td>Order preserved</td><td>The largest logit always gets the largest probability.</td></tr><tr><td>Adding a constant to all logits changes nothing</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>i</mi></msub><mo>&#x0002B;</mo><mi>c</mi></mrow></msup><mo>&#x0002F;</mo><mo>&#x02211;</mo><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>j</mi></msub><mo>&#x0002B;</mo><mi>c</mi></mrow></msup></mrow></math>: the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mi>c</mi></msup></mrow></math> cancels. This is the stability trick below.</td></tr><tr><td>A logit of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></math> gets probability exactly 0</td><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mo>&#x02212;</mo><mo>&#x0221E;</mo></mrow></msup><mo>&#x0003D;</mo><mn>0</mn></mrow></math>. This is how attention <strong>masks</strong> work (Chapter 10).</td></tr><tr><td>Exaggerates gaps</td><td>Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides its attention scores by a fixed number, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math>).</td></tr></tbody></table></div><p><strong>At the paper's scale</strong> the output softmax runs over 37,000 logits for every position the decoder writes: 37,000 exponentials, one sum, 37,000 divisions. The arithmetic is the same as for our three.</p></section><section id="stable" aria-labelledby="stable-h"><p class=section-kicker><span aria-hidden="true">🧯</span> The overflow trap</p><h2 id="stable-h">Why every library subtracts the maximum first</h2><p>Feed softmax the logits (1000, 1001, 1002) and compute it straight from the formula: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>e</mi><mrow><mn>1000</mn></mrow></msup></mrow></math> overflows <code>f64</code> to infinity, and infinity divided by infinity is <code>NaN</code>. The naive result is (NaN, NaN, NaN). 💥</p><p>How big is too big? The largest <code>f64</code> is about 1.8 × 10^308, and e^x passes it at x = ln(1.8 × 10^308) ≈ 709.8. So e^709 is fine and e^710 is already infinity. Logits in the thousands are unusual, but a long run of training can produce them, and in <code>f16</code> (half precision) e^x overflows at just x ≈ 11.1.</p><p>The fix uses the property from the table above: subtracting the same number from every logit changes nothing. Subtract the largest one, and the biggest exponent becomes e^0 = 1 while all the others are below 1. Nothing can overflow any more:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Logit</th><th>Naive: exponentiate directly</th><th>Stable step 1: subtract the max</th><th>Step 2: exponentiate</th><th>Step 3: divide by the total</th></tr></thead><tbody><tr><td>1000</td><td>e^1000 = ∞</td><td>1000 − 1002 = -2</td><td>e^-2 = 0.1353</td><td>0.1353 ÷ 1.503 = <strong>0.0900</strong></td></tr><tr><td>1001</td><td>e^1001 = ∞</td><td>1001 − 1002 = -1</td><td>e^-1 = 0.3679</td><td>0.3679 ÷ 1.503 = <strong>0.2447</strong></td></tr><tr><td>1002</td><td>e^1002 = ∞</td><td>1002 − 1002 = 0</td><td>e^0 = 1</td><td>1 ÷ 1.503 = <strong>0.6652</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: the second column is what goes wrong; the last three are what every library does instead. The result equals softmax(0, 1, 2), because (1000, 1001, 1002) and (0, 1, 2) differ only by a constant. The same trick, written as log-sum-exp, keeps log-probabilities stable too.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/softmax.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Numerically stable softmax.</span>
 <span class="tk-com">///</span>
 <span class="tk-com">/// Subtracting the largest score changes nothing mathematically (the factor</span>
 <span class="tk-com">/// `exp(-max)` cancels between top and bottom of the fraction), but now the biggest</span>
@@ -1138,7 +1561,7 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-str">"""Stable softmax over the last dimension; torch.softmax(x, dim=-1) does the same."""</span>
     shifted = x - x.max(dim=-<span class="tk-num">1</span>, keepdim=<span class="tk-kw">True</span>).values
     e = torch.exp(shifted)
-    <span class="tk-kw">return</span> e / e.sum(dim=-<span class="tk-num">1</span>, keepdim=<span class="tk-kw">True</span>)</code></pre></figure></div></section><section id="temperature" aria-labelledby="temperature-h"><p class=section-kicker><span aria-hidden="true">🌡️</span> Temperature</p><h2 id="temperature-h">Dividing the logits to sharpen or flatten</h2><p>Divide the logits by a <strong>temperature</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> before softmax. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi><mo>&#x0003C;</mo><mn>1</mn></mrow></math> sharpens (the favourite gets even more), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi><mo>&#x0003E;</mo><mn>1</mn></mrow></math> flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and Chapter 08's <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math> is secretly a temperature.</p><p>Why it works: dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> stretches or squeezes the <strong>gaps</strong> between logits, and the previous section showed that gaps become probability ratios. Our three logits at four temperatures:</p><div class="table-wrap"><table class="grid"><thead><tr><th>T</th><th>Logits ÷ T</th><th>Probabilities (cat, dog, car)</th><th>How many times likelier cat is than dog</th></tr></thead><tbody><tr><td>0.5</td><td>4, 2, 0.2</td><td>0.864, 0.117, 0.019</td><td>7.39×</td></tr><tr><td>1</td><td>2, 1, 0.1</td><td>0.659, 0.242, 0.099</td><td>2.72×</td></tr><tr><td>2</td><td>1, 0.5, 0.05</td><td>0.502, 0.304, 0.194</td><td>1.65×</td></tr><tr><td>10</td><td>0.2, 0.1, 0.01</td><td>0.366, 0.331, 0.303</td><td>1.11×</td></tr></tbody></table></div><p class="section-intro">How to read it: cat's logit is 1 above dog's, so after dividing by T the gap is 1/T, and cat is e^(1/T) times as likely. As T heads to 0 the favourite takes everything (that is greedy picking); as T grows, everything heads toward one third each.</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 0.5" style="max-width:300px"><title>Softmax at temperature 0.5</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.86</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="143.8" width="44.8" height="16.2" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="138.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.12</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="157.3" width="44.8" height="2.7" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="151.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.02</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 0.5</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 1.0" style="max-width:300px"><title>Softmax at temperature 1.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.66</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="116.0" width="44.8" height="44.0" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="110.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.24</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="142.1" width="44.8" height="17.9" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="136.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.10</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 1</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 2.0" style="max-width:300px"><title>Softmax at temperature 2.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.50</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="87.4" width="44.8" height="72.6" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="81.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.30</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="113.7" width="44.8" height="46.3" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="107.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.19</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 2</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 10.0" style="max-width:300px"><title>Softmax at temperature 10.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.37</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="51.7" width="44.8" height="108.3" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="45.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.33</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="61.1" width="44.8" height="98.9" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="55.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.30</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 10</figcaption></figure></div><p>Chapter 08 divides the attention scores by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt><mo>&#x0003D;</mo><msqrt><mrow><mn>64</mn></mrow></msqrt><mo>&#x0003D;</mo><mn>8</mn></mrow></math> for exactly this reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from.</p></section><section id="cross-entropy" aria-labelledby="cross-entropy-h"><p class=section-kicker><span aria-hidden="true">🎯</span> Cross-entropy</p><h2 id="cross-entropy-h">How wrong is a probability distribution?</h2><p>Training needs a loss (Chapter 03). For “predict the next token”, the standard is <strong>cross-entropy</strong>: the negative log of the probability the model gave to the correct token.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>L</mi><mo>&#x0003D;</mo><mo>&#x02212;</mo><mi>log</mi><msub><mi>p</mi><mrow><mtext>correct</mtext></mrow></msub></mrow></math></div><p class="eq-note">If the right answer got probability 1: loss 0. If it got 0.5: loss <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>ln</mi><mn>2</mn><mo>&#x02248;</mo><mn>0.693</mn></mrow></math>. If it got 0.01: loss 4.6. Confidently wrong is punished hard.</p><p>Why a log? Two reasons. First, the probability of a whole sentence is a product of per-token probabilities (Chapter 01), and the log turns that product into a sum, so the loss of a sentence is just the sum of its tokens' losses. Second, the curve below: it barely cares about the difference between 0.9 and 0.99, but goes through the roof as the probability of the right answer approaches 0.</p><p>Minimising this loss is the same as maximising the probability the model gives to the training data, which is the textbook definition of fitting a probability model (“maximum likelihood”).</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" role="img" aria-label="Cross-entropy as a function of the probability of the correct token" style="max-width:520px"><title>Cross-entropy as a function of the probability of the correct token</title><defs></defs><rect x="74.0" y="24.0" width="422.0" height="240.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="264.0" x2="496.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="267.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0</text><line x1="74.0" y1="214.0" x2="496.0" y2="214.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="217.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1</text><line x1="74.0" y1="164.0" x2="496.0" y2="164.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="167.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">2</text><line x1="74.0" y1="114.0" x2="496.0" y2="114.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="117.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">3</text><line x1="74.0" y1="64.0" x2="496.0" y2="64.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="67.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">4</text><line x1="155.0" y1="24.0" x2="155.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="155.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.2</text><line x1="240.2" y1="24.0" x2="240.2" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="240.2" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.4</text><line x1="325.5" y1="24.0" x2="325.5" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="325.5" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.6</text><line x1="410.7" y1="24.0" x2="410.7" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="410.7" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.8</text><line x1="496.0" y1="24.0" x2="496.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="496.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1</text><path d="M74.0,33.7 L78.3,68.4 L82.5,88.7 L86.8,103.1 L91.1,114.2 L95.3,123.3 L99.6,131.0 L103.8,137.7 L108.1,143.6 L112.4,148.9 L116.6,153.6 L120.9,158.0 L125.2,162.0 L129.4,165.7 L133.7,169.1 L137.9,172.4 L142.2,175.4 L146.5,178.3 L150.7,181.0 L155.0,183.5 L159.3,186.0 L163.5,188.3 L167.8,190.5 L172.0,192.6 L176.3,194.7 L180.6,196.6 L184.8,198.5 L189.1,200.4 L193.4,202.1 L197.6,203.8 L201.9,205.4 L206.1,207.0 L210.4,208.6 L214.7,210.1 L218.9,211.5 L223.2,212.9 L227.5,214.3 L231.7,215.6 L236.0,216.9 L240.2,218.2 L244.5,219.4 L248.8,220.6 L253.0,221.8 L257.3,223.0 L261.6,224.1 L265.8,225.2 L270.1,226.2 L274.3,227.3 L278.6,228.3 L282.9,229.3 L287.1,230.3 L291.4,231.3 L295.7,232.3 L299.9,233.2 L304.2,234.1 L308.4,235.0 L312.7,235.9 L317.0,236.8 L321.2,237.6 L325.5,238.5 L329.8,239.3 L334.0,240.1 L338.3,240.9 L342.5,241.7 L346.8,242.5 L351.1,243.2 L355.3,244.0 L359.6,244.7 L363.9,245.4 L368.1,246.2 L372.4,246.9 L376.6,247.6 L380.9,248.3 L385.2,248.9 L389.4,249.6 L393.7,250.3 L398.0,250.9 L402.2,251.6 L406.5,252.2 L410.7,252.8 L415.0,253.5 L419.3,254.1 L423.5,254.7 L427.8,255.3 L432.1,255.9 L436.3,256.5 L440.6,257.0 L444.8,257.6 L449.1,258.2 L453.4,258.7 L457.6,259.3 L461.9,259.8 L466.2,260.4 L470.4,260.9 L474.7,261.4 L478.9,262.0 L483.2,262.5 L487.5,263.0 L491.7,263.5 L496.0,264.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="415.0" y="26.0" width="73.0" height="24.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="462.0" y1="38.0" x2="480.0" y2="38.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="456.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">−ln p</text><text x="285.0" y="312.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">probability given to the correct token</text><text x="16.0" y="148.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 144.0)">loss</text></svg><figcaption>The loss curve: gentle near 1, a cliff near 0. How to read it: find the probability the model gave the right token on the horizontal axis; the height is the loss.</figcaption></figure></div><div class="table-wrap"><table class="grid"><thead><tr><th>Probability given to the right token</th><th>Loss = −ln p</th></tr></thead><tbody><tr><td>0.99</td><td>0.010</td></tr><tr><td>0.9</td><td>0.105</td></tr><tr><td>0.5</td><td>0.693</td></tr><tr><td>0.1</td><td>2.303</td></tr><tr><td>0.01</td><td>4.605</td></tr></tbody></table></div><p><strong>Worked on our three logits.</strong> The model's distribution is (0.659, 0.242, 0.099). The loss depends on which token was actually right:</p><div class="table-wrap"><table class="grid"><thead><tr><th>If the right token is</th><th>Its probability</th><th>Loss</th><th>Slope of the loss for each logit (cat, dog, car)</th></tr></thead><tbody><tr><td>cat</td><td>0.659</td><td>−ln 0.659 = <strong>0.417</strong></td><td>-0.341, +0.242, +0.099</td></tr><tr><td>dog</td><td>0.242</td><td>−ln 0.242 = <strong>1.417</strong></td><td>+0.659, -0.758, +0.099</td></tr><tr><td>car</td><td>0.099</td><td>−ln 0.099 = <strong>2.317</strong></td><td>+0.659, +0.242, -0.901</td></tr></tbody></table></div><p class="section-intro">How to read the last column: it is the gradient training uses, and it has a famously simple form: the softmax probabilities minus 1 at the right token. The right token's logit gets a negative slope (gradient descent pushes it up, by 1 − p); every other logit gets a positive slope equal to its probability (pushed down). It is the same p − y you met for the sigmoid in Chapter 03.</p><p>Averaged over every token of every sentence, this is the quantity behind perplexity (below). The paper's actual training loss is the same idea measured against label-smoothed targets (Chapter 15).</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/softmax.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Cross-entropy loss for one prediction: `-log p(correct token)`.</span>
+    <span class="tk-kw">return</span> e / e.sum(dim=-<span class="tk-num">1</span>, keepdim=<span class="tk-kw">True</span>)</code></pre></figure></div></section><section id="temperature" aria-labelledby="temperature-h"><p class=section-kicker><span aria-hidden="true">🌡️</span> Temperature</p><h2 id="temperature-h">Dividing the logits to sharpen or flatten</h2><p>Divide the logits by a <strong>temperature</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> before softmax. <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi><mo>&#x0003C;</mo><mn>1</mn></mrow></math> sharpens (the favourite gets even more), <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi><mo>&#x0003E;</mo><mn>1</mn></mrow></math> flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and the paper does use one in disguise: inside attention it divides every score by a fixed number, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></math>, which is a temperature by another name (Chapter 08).</p><p>Why it works: dividing by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> stretches or squeezes the <strong>gaps</strong> between logits, and the previous section showed that gaps become probability ratios. Our three logits at four temperatures:</p><div class="table-wrap"><table class="grid"><thead><tr><th>T</th><th>Logits ÷ T</th><th>Probabilities (cat, dog, car)</th><th>How many times likelier cat is than dog</th></tr></thead><tbody><tr><td>0.5</td><td>4, 2, 0.2</td><td>0.864, 0.117, 0.019</td><td>7.39×</td></tr><tr><td>1</td><td>2, 1, 0.1</td><td>0.659, 0.242, 0.099</td><td>2.72×</td></tr><tr><td>2</td><td>1, 0.5, 0.05</td><td>0.502, 0.304, 0.194</td><td>1.65×</td></tr><tr><td>10</td><td>0.2, 0.1, 0.01</td><td>0.366, 0.331, 0.303</td><td>1.11×</td></tr></tbody></table></div><p class="section-intro">How to read it: cat's logit is 1 above dog's, so after dividing by T the gap is 1/T, and cat is e^(1/T) times as likely. As T heads to 0 the favourite takes everything (that is greedy picking); as T grows, everything heads toward one third each.</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 0.5" style="max-width:300px"><title>Softmax at temperature 0.5</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.86</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="143.8" width="44.8" height="16.2" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="138.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.12</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="157.3" width="44.8" height="2.7" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="151.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.02</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 0.5</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 1.0" style="max-width:300px"><title>Softmax at temperature 1.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.66</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="116.0" width="44.8" height="44.0" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="110.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.24</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="142.1" width="44.8" height="17.9" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="136.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.10</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 1</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 2.0" style="max-width:300px"><title>Softmax at temperature 2.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.50</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="87.4" width="44.8" height="72.6" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="81.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.30</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="113.7" width="44.8" height="46.3" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="107.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.19</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 2</figcaption></figure><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" role="img" aria-label="Softmax at temperature 10.0" style="max-width:300px"><title>Softmax at temperature 10.0</title><defs></defs><line x1="70.0" y1="160.0" x2="280.0" y2="160.0" stroke="#59647c" stroke-width="1.2" stroke-linecap="round"/><rect x="82.6" y="40.4" width="44.8" height="119.6" rx="6" fill="#b83d50" stroke="#b83d50" stroke-width="1"/><text x="105.0" y="34.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.37</text><text x="105.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><rect x="152.6" y="51.7" width="44.8" height="108.3" rx="6" fill="#006f69" stroke="#006f69" stroke-width="1"/><text x="175.0" y="45.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.33</text><text x="175.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><rect x="222.6" y="61.1" width="44.8" height="98.9" rx="6" fill="#6340a7" stroke="#6340a7" stroke-width="1"/><text x="245.0" y="55.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#2e2a33" text-anchor="middle">0.30</text><text x="245.0" y="182.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">car</text><text x="16.0" y="97.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 93.0)">probability</text></svg><figcaption>T = 10</figcaption></figure></div><p>The paper uses exactly this trick inside attention (Chapter 08). Its attention compares vectors of 64 numbers each (a size the authors call <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></math>) and divides every score by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt><mo>&#x0003D;</mo><msqrt><mrow><mn>64</mn></mrow></msqrt><mo>&#x0003D;</mo><mn>8</mn></mrow></math> before the softmax. Reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from. A temperature of 8, chosen by the shape of the model, not by a mood. 🌡️</p></section><section id="cross-entropy" aria-labelledby="cross-entropy-h"><p class=section-kicker><span aria-hidden="true">🎯</span> Cross-entropy</p><h2 id="cross-entropy-h">How wrong is a probability distribution?</h2><p>Training needs a loss (Chapter 03). For “predict the next token”, the standard is <strong>cross-entropy</strong>: the negative log of the probability the model gave to the correct token.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>L</mi><mo>&#x0003D;</mo><mo>&#x02212;</mo><mi>log</mi><msub><mi>p</mi><mrow><mtext>correct</mtext></mrow></msub></mrow></math></div><p class="eq-note">If the right answer got probability 1: loss 0. If it got 0.5: loss <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>ln</mi><mn>2</mn><mo>&#x02248;</mo><mn>0.693</mn></mrow></math>. If it got 0.01: loss 4.6. Confidently wrong is punished hard.</p><p>Why a log? Two reasons. First, the probability of a whole sentence is a product of per-token probabilities (Chapter 01), and the log turns that product into a sum, so the loss of a sentence is just the sum of its tokens' losses. Second, the curve below: it barely cares about the difference between 0.9 and 0.99, but goes through the roof as the probability of the right answer approaches 0.</p><p>Minimising this loss is the same as maximising the probability the model gives to the training data, which is the textbook definition of fitting a probability model (“maximum likelihood”).</p><div class="figure-row"><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" role="img" aria-label="Cross-entropy as a function of the probability of the correct token" style="max-width:520px"><title>Cross-entropy as a function of the probability of the correct token</title><defs></defs><rect x="74.0" y="24.0" width="422.0" height="240.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="264.0" x2="496.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="267.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">0</text><line x1="74.0" y1="214.0" x2="496.0" y2="214.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="217.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">1</text><line x1="74.0" y1="164.0" x2="496.0" y2="164.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="167.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">2</text><line x1="74.0" y1="114.0" x2="496.0" y2="114.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="117.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">3</text><line x1="74.0" y1="64.0" x2="496.0" y2="64.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="67.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">4</text><line x1="155.0" y1="24.0" x2="155.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="155.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.2</text><line x1="240.2" y1="24.0" x2="240.2" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="240.2" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.4</text><line x1="325.5" y1="24.0" x2="325.5" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="325.5" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.6</text><line x1="410.7" y1="24.0" x2="410.7" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="410.7" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.8</text><line x1="496.0" y1="24.0" x2="496.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="496.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1</text><path d="M74.0,33.7 L78.3,68.4 L82.5,88.7 L86.8,103.1 L91.1,114.2 L95.3,123.3 L99.6,131.0 L103.8,137.7 L108.1,143.6 L112.4,148.9 L116.6,153.6 L120.9,158.0 L125.2,162.0 L129.4,165.7 L133.7,169.1 L137.9,172.4 L142.2,175.4 L146.5,178.3 L150.7,181.0 L155.0,183.5 L159.3,186.0 L163.5,188.3 L167.8,190.5 L172.0,192.6 L176.3,194.7 L180.6,196.6 L184.8,198.5 L189.1,200.4 L193.4,202.1 L197.6,203.8 L201.9,205.4 L206.1,207.0 L210.4,208.6 L214.7,210.1 L218.9,211.5 L223.2,212.9 L227.5,214.3 L231.7,215.6 L236.0,216.9 L240.2,218.2 L244.5,219.4 L248.8,220.6 L253.0,221.8 L257.3,223.0 L261.6,224.1 L265.8,225.2 L270.1,226.2 L274.3,227.3 L278.6,228.3 L282.9,229.3 L287.1,230.3 L291.4,231.3 L295.7,232.3 L299.9,233.2 L304.2,234.1 L308.4,235.0 L312.7,235.9 L317.0,236.8 L321.2,237.6 L325.5,238.5 L329.8,239.3 L334.0,240.1 L338.3,240.9 L342.5,241.7 L346.8,242.5 L351.1,243.2 L355.3,244.0 L359.6,244.7 L363.9,245.4 L368.1,246.2 L372.4,246.9 L376.6,247.6 L380.9,248.3 L385.2,248.9 L389.4,249.6 L393.7,250.3 L398.0,250.9 L402.2,251.6 L406.5,252.2 L410.7,252.8 L415.0,253.5 L419.3,254.1 L423.5,254.7 L427.8,255.3 L432.1,255.9 L436.3,256.5 L440.6,257.0 L444.8,257.6 L449.1,258.2 L453.4,258.7 L457.6,259.3 L461.9,259.8 L466.2,260.4 L470.4,260.9 L474.7,261.4 L478.9,262.0 L483.2,262.5 L487.5,263.0 L491.7,263.5 L496.0,264.0" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="415.0" y="26.0" width="73.0" height="24.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="462.0" y1="38.0" x2="480.0" y2="38.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="456.0" y="42.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="end">−ln p</text><text x="285.0" y="312.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">probability given to the correct token</text><text x="16.0" y="148.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 144.0)">loss</text></svg><figcaption>The loss curve: gentle near 1, a cliff near 0. How to read it: find the probability the model gave the right token on the horizontal axis; the height is the loss.</figcaption></figure></div><div class="table-wrap"><table class="grid"><thead><tr><th>Probability given to the right token</th><th>Loss = −ln p</th></tr></thead><tbody><tr><td>0.99</td><td>0.010</td></tr><tr><td>0.9</td><td>0.105</td></tr><tr><td>0.5</td><td>0.693</td></tr><tr><td>0.1</td><td>2.303</td></tr><tr><td>0.01</td><td>4.605</td></tr></tbody></table></div><p><strong>Worked on our three logits.</strong> The model's distribution is (0.659, 0.242, 0.099). The loss depends on which token was actually right:</p><div class="table-wrap"><table class="grid"><thead><tr><th>If the right token is</th><th>Its probability</th><th>Loss</th><th>Slope of the loss for each logit (cat, dog, car)</th></tr></thead><tbody><tr><td>cat</td><td>0.659</td><td>−ln 0.659 = <strong>0.417</strong></td><td>-0.341, +0.242, +0.099</td></tr><tr><td>dog</td><td>0.242</td><td>−ln 0.242 = <strong>1.417</strong></td><td>+0.659, -0.758, +0.099</td></tr><tr><td>car</td><td>0.099</td><td>−ln 0.099 = <strong>2.317</strong></td><td>+0.659, +0.242, -0.901</td></tr></tbody></table></div><p class="section-intro">How to read the last column: it is the gradient training uses, and it has a famously simple form: the softmax probabilities minus 1 at the right token. The right token's logit gets a negative slope (gradient descent pushes it up, by 1 − p); every other logit gets a positive slope equal to its probability (pushed down). It is the same p − y you met for the sigmoid in Chapter 03.</p><p>Averaged over every token of every sentence, this is the quantity behind perplexity (below). The paper's actual training loss is the same idea measured against label-smoothed targets (Chapter 15).</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/softmax.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Cross-entropy loss for one prediction: `-log p(correct token)`.</span>
 <span class="tk-com">///</span>
 <span class="tk-com">/// 0 when the model puts all probability on the right answer; grows without bound</span>
 <span class="tk-com">/// as that probability goes to 0. Training minimises its average.</span>
@@ -1155,7 +1578,7 @@ p math, li math, td math { font-size: 1.08em; }
     <span class="tk-ty">Ok</span>(-log_softmax(logits)[target])
 }</code></pre></figure><figure class="code-card lang-python"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/basics.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">cross_entropy</span>(logits: torch.<span class="tk-ty">Tensor</span>, target: int) -&gt; torch.<span class="tk-ty">Tensor</span>:
     <span class="tk-str">"""-log p(correct). Built-in: F.cross_entropy(logits[None], torch.tensor([target]))."""</span>
-    <span class="tk-kw">return</span> -torch.log_softmax(logits, dim=-<span class="tk-num">1</span>)[target]</code></pre></figure></div><p class="section-intro">In practice you never compute softmax and then log: <code>log_softmax</code> does both stably in one go, and PyTorch's <code>F.cross_entropy</code> takes raw logits for that reason.</p></section><section id="perplexity" aria-labelledby="perplexity-h"><p class=section-kicker><span aria-hidden="true">😵‍💫</span> Perplexity</p><h2 id="perplexity-h">The number in Table 3's “PPL” column</h2><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>PPL</mtext><mo>&#x0003D;</mo><mi>exp</mi><mspace width="negativethinmathspace" /><mo minsize="1.623em" maxsize="1.623em">(</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>T</mi></mrow></mfrac><munderover><mo>&#x02211;</mo><mrow><mi>t</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><mo>&#x02212;</mo><mi>log</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">&#x00029;</mo><mo minsize="1.623em" maxsize="1.623em">)</mo></mrow></math></div><p class="eq-note">The exponential of the average cross-entropy over <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> tokens.</p><p><strong>Worked on a whole sentence.</strong> The toy model from Chapter 01 wrote “the cat sat &lt;eos&gt;” with these per-token probabilities. Take the loss of each token, average, exponentiate:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Token</th><th>Probability the model gave it</th><th>Loss −ln p</th></tr></thead><tbody><tr><td><code>the</code></td><td>0.5</td><td>0.693</td></tr><tr><td><code>cat</code></td><td>0.4</td><td>0.916</td></tr><tr><td><code>sat</code></td><td>0.4</td><td>0.916</td></tr><tr><td><code>&lt;eos&gt;</code></td><td>1</td><td>0.000</td></tr><tr><td><strong>average</strong></td><td></td><td><strong>0.631</strong></td></tr></tbody></table></div><p class="section-intro">Perplexity = e^0.631 = <strong>1.88</strong>. How to read it: on average the toy model was as unsure as someone choosing between 1.88 equally likely options at every step. It also equals (1 ÷ 0.08) to the power 1/4, where 0.08 is the whole sentence's probability: perplexity is the per-token “one in how many”.</p><p>Perplexity reads as an <strong>effective number of choices</strong>: a model that spreads probability uniformly over 4 tokens has cross-entropy ln 4 = 1.386 and perplexity exactly 4. Lower is better; 1 would mean perfect certainty.</p><p>The paper's base model reaches a development-set perplexity of <strong>4.92</strong> (Table 3): on average, as unsure as choosing among about 5 word-pieces, which is an average cross-entropy of ln 4.92 = 1.593 nats per word-piece. The big model gets 4.33 (1.466 nats).</p><p>For scale: a model that knows nothing and guesses uniformly among all 37,000 pieces has perplexity 37,000 (cross-entropy ln 37,000 = 10.52 nats). The base model is about 7,520 times less perplexed than that. In bits (log base 2 instead of e), 4.92 is 2.30 bits per word-piece: a bit over two yes-or-no questions per token.</p><blockquote class="paper-quote"><p>“Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities.”</p><span class="src">📄 The paper, Table 3 caption</span></blockquote><div class="callout"><strong>⚠️ Apples and oranges</strong> Perplexity depends on the tokenizer: with smaller pieces there are more tokens per sentence and each is easier to guess. That is why the paper warns not to compare per-word-piece perplexity with per-word numbers from other papers.</div></section><section id="paper" aria-labelledby="paper-h"><p class=section-kicker><span aria-hidden="true">📄</span> Where softmax lives in the paper</p><h2 id="paper-h">Two very different jobs</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Where</th><th>Over what</th><th>Purpose</th></tr></thead><tbody><tr><td>Inside attention (§3.2.1, eq. 1)</td><td>the scores of one query against all keys</td><td>decide how much each position listens to each other position</td></tr><tr><td>At the very top (§3.4)</td><td>all ~37,000 vocabulary entries</td><td>turn the decoder output into next-token probabilities</td></tr></tbody></table></div><blockquote class="paper-quote"><p>“We also use the usual learned linear transformation and softmax function to convert the decoder output to predicted next-token probabilities.”</p><span class="src">📄 The paper, §3.4 Embeddings and Softmax</span></blockquote><p><strong>How many softmaxes for one sentence pair?</strong> Take a 25-token source and a 25-token target in the base model. Every attention head turns each query's row of scores into weights, so each of the three attention types runs 6 layers × 8 heads × 25 rows = 1,200 small softmaxes over 25 scores; that is 3,600 in all. The top of the decoder then runs 25 big ones over 37,000 logits each. Small and many inside, few and huge at the top.</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to turn scores into a distribution</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Softmax</strong></td><td>exp then normalise; dense (every option gets some probability).</td><td>Attention weights and the output layer of this paper; nearly everywhere.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Sigmoid per class</strong></td><td>Each score squashed independently; outputs need not sum to 1.</td><td>Multi-label classification.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Sparsemax / entmax</strong></td><td>Like softmax but can give exactly zero to weak options.</td><td>Research on sparse attention (2016 onward).</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Hierarchical softmax</strong></td><td>A tree over the vocabulary: the probability of one given token costs about log(V) (the full distribution still costs V).</td><td>word2vec; older language models with huge vocabularies.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Sampled softmax</strong></td><td>Normalise over a random subset of the vocabulary during training.</td><td>Pre-subword translation systems with 100K+ words.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="section-intro">Subword vocabularies (Chapter 01) kept V around 37,000, small enough for a plain softmax, so the paper did not need the cheaper approximations.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Softmax and friends</h2><details class="more"><summary>❓ What is softmax(5, 5, 5)?</summary><div class="det"><p>(1/3, 1/3, 1/3). Equal logits give equal probabilities, whatever their value.</p></div></details><details class="more"><summary>❓ Why subtract the maximum logit before exponentiating?</summary><div class="det"><p>To avoid overflow: the shift does not change the result (it cancels), but it makes the largest exponent e⁰ = 1.</p></div></details><details class="more"><summary>❓ A model gives the correct token probability 0.25 every time. What are its cross-entropy and perplexity?</summary><div class="det"><p>Cross-entropy −ln 0.25 = ln 4 ≈ 1.386 nats; perplexity e^1.386 = 4. As unsure as a uniform choice among 4 tokens.</p></div></details><details class="more"><summary>❓ How do attention masks use softmax?</summary><div class="det"><p>Forbidden positions get score −∞; e^(−∞) = 0, so they receive exactly zero probability and contribute nothing.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="03-neural-nets.html"><small>⬅️ Previous · Chapter 03</small><strong>🧠 Neural networks and learning in one chapter</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="05-embeddings.html"><small>Next · Chapter 05 ➡️</small><strong>🧲 Embeddings: tokens become vectors</strong></a></nav></section></main>
+    <span class="tk-kw">return</span> -torch.log_softmax(logits, dim=-<span class="tk-num">1</span>)[target]</code></pre></figure></div><p class="section-intro">In practice you never compute softmax and then log: <code>log_softmax</code> does both stably in one go, and PyTorch's <code>F.cross_entropy</code> takes raw logits for that reason.</p></section><section id="perplexity" aria-labelledby="perplexity-h"><p class=section-kicker><span aria-hidden="true">😵‍💫</span> Perplexity</p><h2 id="perplexity-h">The number in Table 3's “PPL” column</h2><p>Cross-entropy is in nats, which nobody can picture. The paper reports a friendlier version of the same number for every model variant it tried: <strong>perplexity</strong>, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>PPL</mtext><mo>&#x0003D;</mo><mi>exp</mi><mspace width="negativethinmathspace" /><mo minsize="1.623em" maxsize="1.623em">(</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>T</mi></mrow></mfrac><munderover><mo>&#x02211;</mo><mrow><mi>t</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><mo>&#x02212;</mo><mi>log</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">&#x00029;</mo><mo minsize="1.623em" maxsize="1.623em">)</mo></mrow></math></div><p class="eq-note">The exponential of the average cross-entropy over <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>T</mi></mrow></math> tokens.</p><p><strong>Worked on a whole sentence.</strong> The toy model from Chapter 01 wrote “the cat sat &lt;eos&gt;” with these per-token probabilities. Take the loss of each token, average, exponentiate:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Token</th><th>Probability the model gave it</th><th>Loss −ln p</th></tr></thead><tbody><tr><td><code>the</code></td><td>0.5</td><td>0.693</td></tr><tr><td><code>cat</code></td><td>0.4</td><td>0.916</td></tr><tr><td><code>sat</code></td><td>0.4</td><td>0.916</td></tr><tr><td><code>&lt;eos&gt;</code></td><td>1</td><td>0.000</td></tr><tr><td><strong>average</strong></td><td></td><td><strong>0.631</strong></td></tr></tbody></table></div><p class="section-intro">Perplexity = e^0.631 = <strong>1.88</strong>. How to read it: on average the toy model was as unsure as someone choosing between 1.88 equally likely options at every step. It also equals (1 ÷ 0.08) to the power 1/4, where 0.08 is the whole sentence's probability: perplexity is the per-token “one in how many”.</p><p>Perplexity reads as an <strong>effective number of choices</strong>: a model that spreads probability uniformly over 4 tokens has cross-entropy ln 4 = 1.386 and perplexity exactly 4. Lower is better; 1 would mean perfect certainty.</p><p>So what did the paper measure? Its base model (the main one) reaches a perplexity of <strong>4.92</strong> on the development set, the held-out English-German sentences the authors used to compare their design choices (Table 3): on average, as unsure as choosing among about 5 word-pieces, which is an average cross-entropy of ln 4.92 = 1.593 nats per word-piece. The big model gets 4.33 (1.466 nats).</p><p>For scale: a model that knows nothing and guesses uniformly among all 37,000 pieces has perplexity 37,000 (cross-entropy ln 37,000 = 10.52 nats). The base model is about 7,520 times less perplexed than that. In bits (log base 2 instead of e), 4.92 is 2.30 bits per word-piece: a bit over two yes-or-no questions per token.</p><blockquote class="paper-quote"><p>“Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities.”</p><span class="src">📄 The paper, Table 3 caption</span></blockquote><div class="callout"><strong>⚠️ Apples and oranges</strong> Perplexity depends on the tokenizer: with smaller pieces there are more tokens per sentence and each is easier to guess. That is why the paper warns not to compare per-word-piece perplexity with per-word numbers from other papers.</div></section><section id="paper" aria-labelledby="paper-h"><p class=section-kicker><span aria-hidden="true">📄</span> Where softmax lives in the paper</p><h2 id="paper-h">Two very different jobs</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Where</th><th>Over what</th><th>Purpose</th></tr></thead><tbody><tr><td>Inside attention (§3.2.1, eq. 1)</td><td>the scores of one query against all keys</td><td>decide how much each position listens to each other position</td></tr><tr><td>At the very top (§3.4)</td><td>all ~37,000 vocabulary entries</td><td>turn the decoder output into next-token probabilities</td></tr></tbody></table></div><blockquote class="paper-quote"><p>“We also use the usual learned linear transformation and softmax function to convert the decoder output to predicted next-token probabilities.”</p><span class="src">📄 The paper, §3.4 Embeddings and Softmax</span></blockquote><p><strong>How many softmaxes for one sentence pair?</strong> Take a 25-token source and a 25-token target in the base model. Every attention head turns each query's row of scores into weights, so each of the three attention types runs 6 layers × 8 heads × 25 rows = 1,200 small softmaxes over 25 scores; that is 3,600 in all. The top of the decoder then runs 25 big ones over 37,000 logits each. Small and many inside, few and huge at the top.</p></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to turn scores into a distribution</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Softmax</strong></td><td>exp then normalise; dense (every option gets some probability).</td><td>Attention weights and the output layer of this paper; nearly everywhere.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Sigmoid per class</strong></td><td>Each score squashed independently; outputs need not sum to 1.</td><td>Multi-label classification.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Sparsemax / entmax</strong></td><td>Like softmax but can give exactly zero to weak options.</td><td>Research on sparse attention (2016 onward).</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Hierarchical softmax</strong></td><td>A tree over the vocabulary: the probability of one given token costs about log(V) (the full distribution still costs V).</td><td>word2vec; older language models with huge vocabularies.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Sampled softmax</strong></td><td>Normalise over a random subset of the vocabulary during training.</td><td>Pre-subword translation systems with 100K+ words.</td><td><span class="chip gray">not used</span></td></tr></tbody></table></div><p class="section-intro">Subword vocabularies (Chapter 01) kept V around 37,000, small enough for a plain softmax, so the paper did not need the cheaper approximations.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Softmax and friends</h2><details class="more"><summary>❓ What is softmax(5, 5, 5)?</summary><div class="det"><p>(1/3, 1/3, 1/3). Equal logits give equal probabilities, whatever their value.</p></div></details><details class="more"><summary>❓ Why subtract the maximum logit before exponentiating?</summary><div class="det"><p>To avoid overflow: the shift does not change the result (it cancels), but it makes the largest exponent e⁰ = 1.</p></div></details><details class="more"><summary>❓ A model gives the correct token probability 0.25 every time. What are its cross-entropy and perplexity?</summary><div class="det"><p>Cross-entropy −ln 0.25 = ln 4 ≈ 1.386 nats; perplexity e^1.386 = 4. As unsure as a uniform choice among 4 tokens.</p></div></details><details class="more"><summary>❓ How do attention masks use softmax?</summary><div class="det"><p>Forbidden positions get score −∞; e^(−∞) = 0, so they receive exactly zero probability and contribute nothing.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="03-neural-nets.html"><small>⬅️ Previous · Chapter 03</small><strong>🧠 Neural networks and learning in one chapter</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="05-embeddings.html"><small>Next · Chapter 05 ➡️</small><strong>🧲 Embeddings: tokens become vectors</strong></a></nav></section></main>
 <footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Our perplexity reading this chapter started at 37,000 and is now about 4.92. Progress! 📉</div></footer>
 </body>
 </html>

@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Ch 16 · Inference: greedy, beam search, length penalty</title>
 <meta name="description" content="Attention Is All You Need, explained. Chapter 16: Inference: greedy, beam search, length penalty. How a probability machine writes a sentence.">
+<meta name="generator" content="work-summary-kit 2026-12-04.2">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -196,6 +197,22 @@ h1 {
   letter-spacing: -0.07em;
 }
 
+/* Emoji in the gradient line keep their own colors (render.py wraps them in .emo). */
+h1 .paint .emo {
+  color: #000;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: 0;
+}
+
+/* Long title + paint (render.py adds h1.long): smaller headline, so it does not stack into a tower. */
+h1.long {
+  max-width: 980px;
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
 h1 .paint {
   display: block;
   /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
@@ -345,15 +362,21 @@ h3 {
   font-size: 1.08rem;
 }
 
+/* Layout guard (2026-12-02): grids never stretch a card to the tallest card in its row,
+   columns stay wide enough for their text, and long stat values shrink instead of wrapping.
+   A tall-card or cramped-column defect seen in any page gets fixed here, not in one page. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
 .stat {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
@@ -365,6 +388,12 @@ h3 {
   color: var(--purple);
   font-size: 1.85rem;
   line-height: 1.05;
+}
+
+/* A row with any value over about 10 characters (render.py adds .stats.long): one line, same size across the row. */
+.stats.long .stat strong {
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .stat span {
@@ -382,12 +411,66 @@ h3 {
   font-size: 0.78rem;
 }
 
+/* Card grids (user rule 2026-12-02): at most 3 cards per row on any screen, so a card is wider than
+   it is tall; top-aligned (never stretched to the tallest card in the row). Track minimum =
+   max(floor, a third of the row), so a fourth track never fits; min(100%, ...) keeps phones safe.
+   render.py measures every card and sets the classes below, so a long card gets width, not height;
+   it also sets --grid-floor on each card and proof grid: the column width at which the grid's longest
+   regular card stays wider than tall (2026-12-02). Without it the fixed floors below apply. */
 .card-grid,
 .proof-grid,
 .decision-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 300px), calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
+}
+
+/* Unordered cards (impact, evidence): a later short card may fill a hole left by a wide one. */
+.card-grid,
+.proof-grid {
+  grid-auto-flow: row dense;
+}
+
+.proof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 380px), calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .roomy: the grid's median card is long (render.py), so every column gets wider. */
+.card-grid.roomy,
+.proof-grid.roomy {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 460px), 460px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .wide: one card far longer than its neighbours spans two columns (screens wide enough for two). */
+@media (min-width: 1000px) {
+  .card-grid > .wide,
+  .proof-grid > .wide {
+    grid-column: span 2;
+  }
+}
+
+/* Ordered cards (decisions, fix steps) keep row order. */
+.decision-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .stack: long steps (render.py) become full-width cards, one per row, facts flowing in up to 3 columns. */
+.decision-grid.stack {
+  grid-template-columns: 1fr;
+}
+
+.decision-grid.stack .facts {
+  columns: 300px 3;
+  column-gap: 34px;
+  column-rule: 1px solid rgba(163, 79, 18, 0.18);
+}
+
+.decision-grid.stack .decision-fact {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  break-inside: avoid;
 }
 
 .card,
@@ -458,6 +541,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .check {
@@ -647,6 +731,8 @@ footer strong {
   .check-grid,
   .card-grid,
   .proof-grid,
+  .card-grid.roomy,
+  .proof-grid.roomy,
   .decision-grid {
     grid-template-columns: 1fr;
   }
@@ -686,6 +772,15 @@ footer strong {
   }
 }
 
+/* A card grid right after a table needs air (layout guard 2026-12-02). */
+.table-wrap + .card-grid,
+.table-wrap + .proof-grid,
+.table-wrap + .decision-grid,
+.table-wrap + .check-grid,
+.table-wrap + .stats {
+  margin-top: 22px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: 14px;
@@ -707,8 +802,29 @@ table.grid td {
   padding: 11px 14px;
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a narrow column may wrap between words but never splits one (consu-mer, Optio-n);
+     the table scrolls inside .table-wrap instead. */
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line);
+}
+
+/* Lists, paragraphs and code inside cells follow the same rule (the global li/p/code rules say anywhere). */
+table.grid td li,
+table.grid td p,
+table.grid td code {
+  overflow-wrap: break-word;
+}
+
+/* A list in a cell starts on the row's first line, level with its label. */
+table.grid td > ul,
+table.grid td > ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+table.grid td > ul > li + li,
+table.grid td > ol > li + li {
+  margin-top: 4px;
 }
 
 table.grid thead th {
@@ -895,6 +1011,17 @@ details.more .det {
   background: #fbf9ff;
 }
 details.more .det p { margin: 6px 0; }
+/* fold: a collapsed group of whole blocks (tables, code, diagrams) */
+details.fold {
+  margin: 14px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+}
+details.fold > summary { font-size: 1.02rem; }
+details.fold[open] > summary { margin-bottom: 6px; }
+details.fold .fold-body > :first-child { margin-top: 8px; }
 
 .callout {
   margin: 18px 0;
@@ -916,8 +1043,9 @@ code {
   overflow-wrap: anywhere;
 }
 /* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
-   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
-   white; none is navy (the purple sits at hue 263). */
+   language's color; "theme": "dark" keeps the charcoal look. Token colors are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). The work kit's dark code panel was navy, so the merged kit
+   (2026-12-04) draws line numbers, diffs and marks on this card, with a dark variant for "theme": "dark". */
 .code-card { margin: 18px 0; min-width: 0; }
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
@@ -933,13 +1061,14 @@ pre.code {
   font-size: 0.86rem;
   line-height: 1.5;
 }
-pre.code code { padding: 0; color: inherit; background: none; }
+pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: normal; }
 .lang-rust { --edge: #e6a1ab; }
 .lang-python { --edge: #9fd9d1; }
 .lang-csharp { --edge: #cdbbf1; }
 .lang-javascript, .lang-typescript { --edge: #ecd27a; }
 .lang-bash, .lang-powershell { --edge: #a9dcbc; }
 .lang-json { --edge: #e6bb78; }
+.lang-diff { --edge: #b7a3e3; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
@@ -957,6 +1086,291 @@ pre.code code { padding: 0; color: inherit; background: none; }
 .code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
+
+ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+ol.bullets li { margin: 6px 0; padding-left: 4px; }
+ol.bullets li::marker { color: var(--purple); font-weight: 900; }
+/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
+main section > p { max-width: 1180px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Amber table cell (2026-12-04): hypothesis, in progress, needs a decision; pass and ok stay green, fail red, na gray. */
+table.grid td.warn {
+  color: #7b360d;
+  font-weight: 800;
+  background: var(--orange-soft);
+}
+
+/* Quick reference box (2026-12-03): ids and search terms in one compact frame at the top of a report. */
+.quickref {
+  margin: 6px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #cdbbf1;
+  border-left: 6px solid var(--purple);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.93rem;
+}
+.quickref .qr-title { margin: 0 0 6px; color: var(--purple); font-size: 0.78rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; }
+.quickref .qr-items { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.quickref .qr-item { margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
+.quickref .qr-item:last-child { border-right: 0; }
+.quickref .qr-item strong { color: var(--ink); }
+.secno { color: var(--purple); }
+
+/* Markers (2026-12-03): {{m:1}} badges tie summary text, diagrams and tables to the same numbered finding. */
+.mk {
+  display: inline-grid;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coral);
+  font-size: 0.8em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+.mk.warn { background: var(--orange); }
+.mk.good { background: var(--green); }
+.mk.info { background: var(--purple); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 18px; font-weight: 800; }
+/* a long label wraps under itself on a phone instead of widening the page; the badge never leaves its label */
+.legend > span { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+.legend > span > .mk { flex: none; }
+
+/* Diagrams (flow, sequence, class, chart; diagrams.py): inline SVG in the kit palette. Text is fitted by the
+   renderer, so it never clips; the frame scrolls sideways on a phone instead of shrinking text below ~10px. */
+figure.diagram { margin: 18px 0 26px; }
+.fig-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+.fig-frame svg { display: block; height: auto; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.fig-frame svg.narrow { display: none; }
+/* below ~980 px the wide flow would drop under 0.85x: its narrow layout takes over */
+@media (max-width: 980px) {
+  .fig-frame svg.wide { display: none; }
+  .fig-frame svg.narrow { display: block; }
+}
+@media (max-width: 700px) {
+  .fig-frame { padding: 10px; }
+}
+figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+.fig-frame text { fill: currentColor; }
+.fig-frame .muted { fill: var(--muted); }
+.fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.fig-frame .c-bad { fill: var(--coral); }
+.fig-frame .c-warn { fill: var(--orange); }
+.fig-frame .c-good { fill: var(--green); }
+.fig-frame .c-info { fill: var(--purple); }
+.fig-frame .box { fill: #fff; stroke: #cfc6b8; stroke-width: 1.3; }
+.fig-frame .box.actor { fill: var(--purple-soft); stroke: #cdbbf1; }
+.fig-frame .box.note { fill: #fbf9ff; stroke: #cdbbf1; }
+.fig-frame .box.bad { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 2; }
+.fig-frame .box.warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 2; }
+.fig-frame .box.good { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.8; }
+.fig-frame .box.info { fill: var(--purple-soft); stroke: var(--purple); stroke-width: 1.8; }
+.fig-frame .group { fill: none; stroke: #b9b0a3; stroke-width: 1.6; stroke-dasharray: 7 6; }
+.fig-frame .group.bad { stroke: var(--coral); }
+.fig-frame .group.warn { stroke: var(--orange); }
+.fig-frame .group.good { stroke: var(--green); }
+.fig-frame .group.info { stroke: var(--purple); }
+.fig-frame .pill { fill: #fff; stroke: var(--line); }
+.fig-frame .ln { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.fig-frame .ln.dash { stroke-dasharray: 6 5; }
+.fig-frame .ln.divider { stroke: var(--line); stroke-dasharray: 3 5; }
+.fig-frame .ln.bad { stroke: var(--coral); stroke-width: 2.2; }
+.fig-frame .ln.warn { stroke: var(--orange); stroke-width: 2.2; }
+.fig-frame .ln.good { stroke: var(--green); stroke-width: 2; }
+.fig-frame .ln.info { stroke: var(--purple); stroke-width: 2; }
+.fig-frame .life { stroke: #b9b0a3; stroke-width: 1.2; stroke-dasharray: 4 6; }
+.fig-frame .sep { stroke: var(--line); stroke-width: 1; }
+.fig-frame .dot { fill: var(--ink); }
+.fig-frame .dot.bad { fill: var(--coral); }
+.fig-frame .dot.warn { fill: var(--orange); }
+.fig-frame .dot.good { fill: var(--green); }
+.fig-frame .dot.info { fill: var(--purple); }
+.fig-frame .ah { fill: var(--ink); }
+.fig-frame .ah-bad { fill: var(--coral); }
+.fig-frame .ah-warn { fill: var(--orange); }
+.fig-frame .ah-good { fill: var(--green); }
+.fig-frame .ah-info { fill: var(--purple); }
+.fig-frame .badge circle { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.fig-frame .badge.warn circle { fill: var(--orange); }
+.fig-frame .badge.good circle { fill: var(--green); }
+.fig-frame .badge.info circle { fill: var(--purple); }
+.fig-frame .badge text { fill: #fff; }
+.fig-frame .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.fig-frame .axis { stroke: #9c9386; stroke-width: 1.2; }
+.fig-frame .bar { fill: #b7a3e3; }
+.fig-frame .bar.bad { fill: var(--coral); }
+.fig-frame .bar.warn { fill: #d9822b; }
+.fig-frame .bar.good { fill: var(--green); }
+.fig-frame .bar.info { fill: var(--purple); }
+.fig-frame .series { stroke: var(--purple); stroke-width: 2.2; fill: none; }
+.fig-frame .series.bad { stroke: var(--coral); }
+.fig-frame .series.warn { stroke: var(--orange); }
+.fig-frame .series.good { stroke: var(--green); }
+.fig-frame .series.info { stroke: var(--teal); }
+.fig-frame .pt { fill: var(--purple); }
+.fig-frame .pt.bad { fill: var(--coral); }
+.fig-frame .pt.warn { fill: var(--orange); }
+.fig-frame .pt.good { fill: var(--green); }
+.fig-frame .pt.info { fill: var(--teal); }
+.fig-frame .lead { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.fig-frame .lead.bad { stroke: var(--coral); }
+.fig-frame .lead.warn { stroke: var(--orange); }
+.fig-frame .lead.good { stroke: var(--green); }
+.fig-frame .lead.info { stroke: var(--purple); }
+.fig-frame .lnk { fill: #54328f; text-decoration: underline; }
+.fig-frame a:hover .lnk { fill: var(--coral); }
+.fig-frame .hit { fill: transparent; cursor: help; }
+.fig-frame .hit:hover { fill: rgba(99, 64, 167, 0.07); }
+
+/* ===== Wave 2 (2026-12-04): strip, fork, events, limits, horizontal bars, compare, decide, code marks, table modes ===== */
+
+/* diagrams: pending or skipped stages, label halos, chart events and limits, horizontal bar extras */
+.fig-frame .box.pending { fill: #fbfaf7; stroke-dasharray: 6 5; }
+.fig-frame .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.fig-frame .evline { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.fig-frame .evline.bad { stroke: var(--coral); }
+.fig-frame .evline.warn { stroke: var(--orange); }
+.fig-frame .evline.good { stroke: var(--green); }
+.fig-frame .evline.info { stroke: var(--purple); }
+.fig-frame .evband { fill: rgba(99, 64, 167, 0.08); }
+.fig-frame .evband.bad { fill: rgba(184, 61, 80, 0.1); }
+.fig-frame .evband.warn { fill: rgba(163, 79, 18, 0.1); }
+.fig-frame .evband.good { fill: rgba(22, 103, 68, 0.1); }
+.fig-frame .limit { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.fig-frame .limit.bad { stroke: var(--coral); }
+.fig-frame .limit.warn { stroke: var(--orange); }
+.fig-frame .limit.good { stroke: var(--green); }
+.fig-frame .limit.info { stroke: var(--purple); }
+.fig-frame .tick { stroke: var(--ink); stroke-width: 3; }
+.fig-frame .tick.bad { stroke: var(--coral); }
+.fig-frame .bar.alt { fill: #7fcfc5; }
+.fig-frame .bar.range { opacity: 0.92; }
+
+/* compare: before and after, change computed */
+table.grid.compare td:nth-child(2), table.grid.compare td:nth-child(3) { white-space: nowrap; }
+table.grid.compare .cmp-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+table.grid.compare td.cmp-change { font-weight: 800; white-space: nowrap; }
+table.grid.compare td.cmp-change.good { color: var(--green); background: var(--green-soft); }
+table.grid.compare td.cmp-change.bad { color: var(--coral); background: var(--coral-soft); }
+table.grid.compare td.cmp-change.warn { color: #7b360d; background: var(--orange-soft); }
+table.grid.compare .cmp-word { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+table.grid.compare td.cmp-viz { min-width: 140px; }
+.cmp-bars { display: grid; gap: 3px; }
+.cmp-bars span { display: block; height: 8px; min-width: 2px; border-radius: 4px; }
+.cmp-a, .cmp-key.a { background: #cbc3b6; }
+.cmp-b, .cmp-key.b { background: #b7a3e3; }
+.cmp-b.good { background: var(--green); }
+.cmp-b.bad { background: var(--coral); }
+.cmp-b.warn { background: #d9822b; }
+.cmp-key { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 8px; border-radius: 3px; vertical-align: 0.05em; }
+
+/* decide: questions the reader answers on the page */
+.decide { margin: 16px 0 22px; padding: 18px 20px; border: 2px solid #cdbbf1; border-radius: 20px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); }
+.decide-item { margin: 0 0 14px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.decide-item legend { padding: 0; font-weight: 900; font-size: 1.02rem; }
+.decide-item .dn { display: inline-grid; width: 1.6em; height: 1.6em; margin-right: 6px; place-items: center; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.8em; }
+.decide .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide .opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.decide .opt:has(input:checked) { border-color: var(--purple); background: var(--purple-soft); }
+.decide .opt.rec { border-style: dashed; border-color: var(--purple); }
+.decide .rec-tag { padding: 1px 7px; border-radius: 999px; color: #523588; background: var(--purple-soft); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; }
+.decide .why { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.decide-note { display: grid; gap: 4px; margin: 4px 0 12px; font-weight: 800; }
+.decide-note textarea, .decide-out { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.decide-out { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; min-height: 6em; }
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide-copy { padding: 9px 16px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--coral), var(--purple)); font: inherit; font-weight: 900; cursor: pointer; }
+.decide-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.decide-status { color: var(--green); font-weight: 800; }
+@media print { .decide-bar, .decide-out, .decide-note { display: none; } }
+
+/* code lines: location header, line numbers, diff colors, marked lines; light card by default, the work kit's
+   stronger tints on the dark card ("theme": "dark") */
+.code-loc { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: #f4f1ea; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.code-loc a { color: #54328f; }
+.code-loc + pre.code { margin-top: 0; border-radius: 0 0 18px 18px; }
+.code-card.dark .code-loc { color: #f4f1ea; background: #3b3541; border-color: #3b3541; }
+.code-card.dark .code-loc a { color: #c9b5ee; }
+pre.code.lines { padding-left: 10px; }
+pre.code.lines code { display: block; min-width: max-content; }
+pre.code .cl { display: block; padding: 0 8px; border-left: 3px solid transparent; white-space: pre; }
+pre.code .cn { display: inline-block; width: 3.4em; margin-right: 10px; color: #857e73; text-align: right; user-select: none; }
+pre.code .cl .mk { margin: 0 6px 0 -2px; font-size: 0.72em; }
+pre.code.diff .add { background: rgba(46, 160, 67, 0.14); }
+pre.code.diff .del { background: rgba(248, 81, 73, 0.13); }
+pre.code.diff .hunk { color: var(--purple); }
+pre.code .mk-bad { background: rgba(184, 61, 80, 0.13); border-left-color: var(--coral); }
+pre.code .mk-warn { background: rgba(217, 130, 43, 0.16); border-left-color: #d9822b; }
+pre.code .mk-good { background: rgba(22, 103, 68, 0.13); border-left-color: var(--green); }
+pre.code .mk-info { background: rgba(99, 64, 167, 0.12); border-left-color: var(--purple); }
+.code-card.dark pre.code .cn { color: #a39d93; }
+.code-card.dark pre.code.diff .add { background: rgba(46, 160, 67, 0.26); }
+.code-card.dark pre.code.diff .del { background: rgba(248, 81, 73, 0.24); }
+.code-card.dark pre.code.diff .hunk { color: #c9b5ee; }
+.code-card.dark pre.code .mk-bad { background: rgba(184, 61, 80, 0.34); border-left-color: #ff8a9b; }
+.code-card.dark pre.code .mk-warn { background: rgba(217, 130, 43, 0.3); border-left-color: #f0b46b; }
+.code-card.dark pre.code .mk-good { background: rgba(22, 103, 68, 0.38); border-left-color: #7ad7a4; }
+.code-card.dark pre.code .mk-info { background: rgba(99, 64, 167, 0.4); border-left-color: #c9b5ee; }
+ul.code-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* tables: picked row or column, timeline rail and gaps, status tally, heat shading */
+/* a picked row tints only plain cells: result fills (pass, fail, na, ok, warn) and heat shades keep their color */
+table.grid tr.pick td:not(.pass):not(.fail):not(.na):not(.ok):not(.warn):not(.heat-1):not(.heat-2):not(.heat-3):not(.heat-4):not(.heat-5) { background: #f5efff; }
+table.grid tr.pick td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+/* a picked column keeps its cells' result colors; only its edges and header mark the pick */
+table.grid td.pick { box-shadow: inset 3px 0 0 var(--purple), inset -3px 0 0 var(--purple); }
+table.grid th.pick { background: #f5efff; }
+table.grid th.pick { box-shadow: inset 0 -3px 0 var(--purple); }
+.pick-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+table.grid.timeline td:first-child { position: relative; padding-left: 30px; }
+table.grid.timeline td:first-child::before { position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: #d9cdf3; content: ""; }
+table.grid.timeline td:first-child::after { position: absolute; left: 8px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--purple); border-radius: 999px; background: #fff; content: ""; }
+.tl-delta { display: block; margin-top: 2px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
+table.grid tr.tl-gap td { padding: 6px 14px 6px 30px; color: #7b360d; font-style: italic; font-weight: 800; text-align: left; background: repeating-linear-gradient(135deg, var(--orange-soft) 0 10px, #fff8ea 10px 20px); }
+.tally { margin: 14px 0 6px; }
+.tally-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #eee9e0; }
+.tally-bar .tseg + .tseg { border-left: 2px solid #fff; }
+.tseg.pass, .tseg.ok, .tl.pass, .tl.ok { background: var(--green); }
+.tseg.warn, .tl.warn { background: #d9822b; }
+.tseg.fail, .tl.fail { background: var(--coral); }
+.tseg.info, .tl.info { background: var(--purple); }
+.tseg.na, .tl.na { background: #b9b0a3; }
+.tseg.none, .tl.none { background: #d8d2c6; }
+.tally-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.88rem; }
+.tally-legend .tl { padding-left: 14px; background-size: 10px 10px; background-repeat: no-repeat; background-position: 0 50%; background-clip: content-box; }
+.tally-legend .tl { position: relative; background: none; }
+.tally-legend .tl::before { position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; content: ""; }
+.tally-legend .tl.pass::before, .tally-legend .tl.ok::before { background: var(--green); }
+.tally-legend .tl.warn::before { background: #d9822b; }
+.tally-legend .tl.fail::before { background: var(--coral); }
+.tally-legend .tl.info::before { background: var(--purple); }
+.tally-legend .tl.na::before { background: #b9b0a3; }
+.tally-legend .tl.none::before { background: #d8d2c6; }
+table.grid td.heat-1 { background: #f8f4ff; }
+table.grid td.heat-2 { background: #ece3fd; }
+table.grid td.heat-3 { background: #ddcdf8; }
+table.grid td.heat-4 { background: #c9b2f0; }
+table.grid td.heat-5 { background: #b293e6; font-weight: 800; }
+.heat-note { margin: 6px 0 0; color: var(--muted); font-size: 0.86rem; }
+table.grid.timeline tr.tl-gap td::after { display: none; }
+
+/* ===== Fact cards, timeline and visuals (2026-11-15/30), kept in the merge of 2026-12-04 ===== */
 
 /* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
@@ -980,7 +1394,8 @@ p math, li math, td math { font-size: 1.08em; }
 .figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
 .figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .figure-row .figure { margin: 0; }
-.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+/* link cards follow the layout guard: at most 3 per row */
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, calc((100% - 28px) / 3))), 1fr)); align-items: start; margin: 18px 0; }
 .link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
              box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .link-card:hover { border-color: #cdbbf1; }
@@ -988,17 +1403,13 @@ p math, li math, td math { font-size: 1.08em; }
 .link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
 .link-card span { color: var(--muted); font-size: 0.92rem; }
 
-ul.bullets { margin: 0 0 14px; padding-left: 22px; }
-ul.bullets li { margin: 4px 0; }
-.muted { color: var(--muted); }
-.small { font-size: 0.86rem; }
-
 /* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
-   and the hero note's progress ring. */
+   and the hero note's progress ring. Fact cards follow the layout guard (at most 3 per row, top-aligned). */
 .fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
 }
 .fact-card {
   padding: 24px;
@@ -1015,9 +1426,13 @@ ul.bullets li { margin: 4px 0; }
 .fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .fact-row strong { color: var(--ink); }
+.table-wrap + .fact-grid,
+.table-wrap + .link-grid { margin-top: 22px; }
 
-.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.timeline li {
+/* ol.timeline (the timeline control), not table.grid.timeline (a table's timeline mode): a bare .timeline rule
+   would turn that table into a grid. */
+ol.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+ol.timeline li {
   display: grid;
   grid-template-columns: minmax(170px, 0.28fr) 1fr;
   gap: 16px;
@@ -1027,9 +1442,9 @@ ul.bullets li { margin: 4px 0; }
   border-radius: 14px;
   background: #fff;
 }
-.timeline .when { color: var(--purple); font-weight: 900; }
-.timeline p { margin: 0; }
-.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+ol.timeline .when { color: var(--purple); font-weight: 900; }
+ol.timeline p { margin: 0; }
+ol.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
 
 .note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
 .ring { width: 78px; height: 78px; flex: none; }
@@ -1038,8 +1453,7 @@ ul.bullets li { margin: 4px 0; }
 .ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
 
 @media (max-width: 650px) {
-  .timeline li { grid-template-columns: 1fr; }
-  .fact-grid { grid-template-columns: 1fr; }
+  ol.timeline li { grid-template-columns: 1fr; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
@@ -1115,11 +1529,20 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to the report</a>
-<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🔦</span> Part III · Why it works, how it was trained, what it scored · Chapter 16</div><h1>Inference: greedy, beam search, length penalty <span class=paint>greedy, beam and length penalty</span></h1><p class="lede">A trained model only gives next-token probabilities. Turning them into a sentence is a search problem, and the obvious greedy answer walks into traps. Meet beam search, the length penalty and the paper's checkpoint-averaging trick. 🔦</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §6.1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="74% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="195.3 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">74%</text></svg><span>Stop 17 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• run greedy and beam search by hand on a probability tree</p><p>• explain the length penalty and its α</p><p>• list the paper's inference settings and why checkpoint averaging helps</p><p><a href="15-training.html">⬅️ 15</a> · <a href="../index.html">🏠 Home</a> · <a href="17-results.html">17 ➡️</a></p></aside></div></header>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🔦</span> Part III · Why it works, how it was trained, what it scored · Chapter 16</div><h1 class="long">Inference: greedy, beam search, length penalty <span class=paint>greedy, beam and length penalty</span></h1><p class="lede">A trained model only gives next-token probabilities. Turning them into a sentence is a search problem, and the obvious greedy answer walks into traps. Meet beam search, the length penalty and the paper's checkpoint-averaging trick. 🔦</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §6.1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="74% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="195.3 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">74%</text></svg><span>Stop 17 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• run greedy and beam search by hand on a probability tree</p><p>• explain the length penalty and its α</p><p>• list the paper's inference settings and why checkpoint averaging helps</p><p><a href="15-training.html">⬅️ 15</a> · <a href="../index.html">🏠 Home</a> · <a href="17-results.html">17 ➡️</a></p></aside></div></header>
 <nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#problem">The decoder gives a distribution; we need words</a><a href="#greedy">Always take the best next token</a><a href="#beam">Keep the k best partial sentences</a><a href="#penalty">Stopping beam search from loving short answers</a><a href="#paper">§6.1 and §6.3</a><a href="#menu">Ways to turn a model into text</a><a href="#quiz">Decoding</a><a href="#where-next">Next ➡️</a></div></nav>
 <main class="shell" id="main-content"><section id="problem" aria-labelledby="problem-h"><p class=section-kicker><span aria-hidden="true">🔦</span> From probabilities to a sentence</p><h2 id="problem-h">The decoder gives a distribution; we need words</h2><p>At every step the decoder hands us a probability for each of 37,000 tokens (Chapter 04). We want the output sentence with the highest total probability <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mo>&#x0220F;</mo><mi>t</mi></msub><mi>P</mi><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo>&#x02223;</mo><msub><mi>y</mi><mrow><mo>&#x0003C;</mo><mi>t</mi></mrow></msub><mo>&#x0002C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow></math> (Chapter 01). Trying every sentence is hopeless: 37,000 choices per position, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mn>37000</mn><mrow><mn>20</mn></mrow></msup></mrow></math> sentences of length 20. We need a search strategy. 🔍</p><p>How hopeless? 37,000^20 is a number with 92 digits (about 10^91). There are roughly 10^80 atoms in the observable universe. Even checking a billion sentences per second would not get through a noticeable fraction before the Sun burns out.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 408" role="img" aria-label="The toy language model&#x27;s full tree of continuations, with greedy and beam paths highlighted" style="max-width:1000px"><title>The toy language model&#x27;s full tree of continuations, with greedy and beam paths highlighted</title><defs></defs><rect x="10.0" y="147.2" width="70.0" height="34.0" rx="12" fill="#f1efea" stroke="#ded8ce" stroke-width="1.8"/><text x="45.0" y="168.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">start</text><line x1="80.0" y1="164.2" x2="238.0" y2="30.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="240.0" y="12.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="290.0" y="28.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="290.0" y="43.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.10 · Π 0.100</text><line x1="80.0" y1="164.2" x2="238.0" y2="145.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><rect x="240.0" y="127.0" width="100.0" height="36.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="290.0" y="143.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">the</text><text x="290.0" y="158.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.50 · Π 0.500</text><line x1="340.0" y1="145.0" x2="438.0" y2="76.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="440.0" y="58.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="490.0" y="74.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="490.0" y="89.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.30 · Π 0.150</text><line x1="340.0" y1="145.0" x2="438.0" y2="145.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><rect x="440.0" y="127.0" width="100.0" height="36.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="490.0" y="143.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="490.0" y="158.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.40 · Π 0.200</text><line x1="540.0" y1="145.0" x2="638.0" y2="122.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><rect x="640.0" y="104.0" width="100.0" height="36.0" rx="12" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.8"/><text x="690.0" y="120.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="690.0" y="135.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.60 · Π 0.120</text><line x1="540.0" y1="145.0" x2="638.0" y2="168.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="640.0" y="150.0" width="100.0" height="36.0" rx="12" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="690.0" y="166.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="690.0" y="181.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.40 · Π 0.080</text><line x1="740.0" y1="168.0" x2="838.0" y2="168.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="840.0" y="150.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="890.0" y="166.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="890.0" y="181.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 1.00 · Π 0.080</text><line x1="340.0" y1="145.0" x2="438.0" y2="214.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="440.0" y="196.0" width="100.0" height="36.0" rx="12" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="490.0" y="212.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><text x="490.0" y="227.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.30 · Π 0.150</text><line x1="540.0" y1="214.0" x2="638.0" y2="214.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="640.0" y="196.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="690.0" y="212.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="690.0" y="227.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 1.00 · Π 0.150</text><line x1="80.0" y1="164.2" x2="238.0" y2="317.5" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><rect x="240.0" y="299.5" width="100.0" height="36.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="290.0" y="316.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><text x="290.0" y="330.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.40 · Π 0.400</text><line x1="340.0" y1="317.5" x2="438.0" y2="283.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><rect x="440.0" y="265.0" width="100.0" height="36.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="490.0" y="281.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cat</text><text x="490.0" y="296.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.90 · Π 0.360</text><line x1="540.0" y1="283.0" x2="638.0" y2="260.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><rect x="640.0" y="242.0" width="100.0" height="36.0" rx="12" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="690.0" y="258.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="690.0" y="273.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.55 · Π 0.198</text><line x1="540.0" y1="283.0" x2="638.0" y2="306.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="640.0" y="288.0" width="100.0" height="36.0" rx="12" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="690.0" y="304.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">sat</text><text x="690.0" y="319.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.45 · Π 0.162</text><line x1="740.0" y1="306.0" x2="838.0" y2="306.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="840.0" y="288.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="890.0" y="304.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="890.0" y="319.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 1.00 · Π 0.162</text><line x1="340.0" y1="317.5" x2="438.0" y2="352.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="440.0" y="334.0" width="100.0" height="36.0" rx="12" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="490.0" y="350.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">dog</text><text x="490.0" y="365.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 0.10 · Π 0.040</text><line x1="540.0" y1="352.0" x2="638.0" y2="352.0" stroke="#ded8ce" stroke-width="1.2" stroke-linecap="round"/><rect x="640.0" y="334.0" width="100.0" height="36.0" rx="12" fill="#fff6c9" stroke="#ded8ce" stroke-width="1.8"/><text x="690.0" y="350.7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;eos&gt;</text><text x="690.0" y="365.3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.14" font-weight="500" fill="#59647c" text-anchor="middle">p 1.00 · Π 0.040</text><text x="990.0" y="24.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#59647c" text-anchor="end">coral: greedy path · teal: beam (size 2) winner</text></svg><figcaption>A hand-made language model over a 6-word vocabulary (<code>decoding::toy_lm</code>). How to read it: each path from the left is a possible sentence; each box shows the word, its probability given the words before it (p), and the probability of the whole path so far (Π, the running product). Yellow boxes end the sentence. The same model generated Chapter 01's chain-rule example.</figcaption></figure></section><section id="greedy" aria-labelledby="greedy-h"><p class=section-kicker><span aria-hidden="true">🏃</span> Greedy search</p><h2 id="greedy-h">Always take the best next token</h2><p>Greedy search takes the single most likely token at each step and never looks back. Step by step on the tree (each candidate shows its whole-path probability):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Step</th><th>Candidates (extensions of what we kept)</th><th>Kept</th><th>Finished</th></tr></thead><tbody><tr><td>1</td><td><code>the</code> 0.500, <code>a</code> 0.400, <code>&lt;eos&gt;</code> 0.100</td><td><code>the</code> 0.500</td><td>(none yet)</td></tr><tr><td>2</td><td><code>the cat</code> 0.200, <code>the &lt;eos&gt;</code> 0.150, <code>the dog</code> 0.150</td><td><code>the cat</code> 0.200</td><td>(none yet)</td></tr><tr><td>3</td><td><code>the cat &lt;eos&gt;</code> 0.120, <code>the cat sat</code> 0.080</td><td><code>the cat &lt;eos&gt;</code> 0.120</td><td><code>the cat &lt;eos&gt;</code> 0.120</td></tr></tbody></table></div><p class="section-intro">How to read it: at each step only one sentence survives. Result: <strong>the cat &lt;eos&gt;</strong> with probability 0.120, re-derived here and checked against the crate.</p><p>But look at the tree: “a” was slightly less likely at step 1, yet “a cat” is very likely (0.9), and <strong>a cat &lt;eos&gt;</strong> has probability 0.198, much better. Greedy made a locally best choice that was globally worse. Every engineer has done this with a deadline. ⏰</p></section><section id="beam" aria-labelledby="beam-h"><p class=section-kicker><span aria-hidden="true">🔦</span> Beam search</p><h2 id="beam-h">Keep the k best partial sentences</h2><ul class="bullets"><li>Keep a <strong>beam</strong> of the k most probable partial sentences (k = beam size).</li><li>Extend each by every possible next token; score each extension by its total log-probability.</li><li>Keep the k best extensions overall. Those ending in <code>&lt;eos&gt;</code> are finished and set aside.</li><li>Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence. (If nothing has finished by the limit, our functions return nothing; real systems usually fall back to the best unfinished hypothesis.)</li></ul><p>The same tree with k = 2, every step:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Step</th><th>Candidates (all extensions of the beam)</th><th>Kept (the 2 best)</th><th>Finished so far</th></tr></thead><tbody><tr><td>1</td><td><code>the</code> 0.500, <code>a</code> 0.400, <code>&lt;eos&gt;</code> 0.100</td><td><code>the</code> 0.500, <code>a</code> 0.400</td><td>(none yet)</td></tr><tr><td>2</td><td><code>a cat</code> 0.360, <code>the cat</code> 0.200, <code>the &lt;eos&gt;</code> 0.150, <code>the dog</code> 0.150, <code>a dog</code> 0.040</td><td><code>a cat</code> 0.360, <code>the cat</code> 0.200</td><td>(none yet)</td></tr><tr><td>3</td><td><code>a cat &lt;eos&gt;</code> 0.198, <code>a cat sat</code> 0.162, <code>the cat &lt;eos&gt;</code> 0.120, <code>the cat sat</code> 0.080</td><td><code>a cat &lt;eos&gt;</code> 0.198, <code>a cat sat</code> 0.162</td><td><code>a cat &lt;eos&gt;</code> 0.198</td></tr><tr><td>4</td><td><code>a cat sat &lt;eos&gt;</code> 0.162</td><td><code>a cat sat &lt;eos&gt;</code> 0.162</td><td><code>a cat &lt;eos&gt;</code> 0.198, <code>a cat sat &lt;eos&gt;</code> 0.162</td></tr></tbody></table></div><p class="section-intro">How to read it: at step 2, “a cat” (0.36) overtakes “the cat”, the very path greedy threw away at step 1. A finished sentence takes up a beam slot, which is why step 4 has only one hypothesis left to extend. The best finished sentence is <strong>a cat &lt;eos&gt;</strong> (0.198); with k = 4 the search also finds a cat &lt;eos&gt;. Checked against the crate.</p><p>Greedy is just beam search with k = 1. The paper used k = 4: four times the work of greedy per step, in exchange for not being fooled by one tempting early word.</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/decoding.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Beam search: keep the `beam` best partial sentences at every step instead of one.</span>
 <span class="tk-com">///</span>
@@ -1190,7 +1613,7 @@ p math, li math, td math { font-size: 1.08em; }
             (finished <span class="tk-kw">if</span> tokens[-<span class="tk-num">1</span>] == <span class="tk-ty">EOS</span> <span class="tk-kw">else</span> live).append((tokens, lp))
         <span class="tk-kw">if</span> <span class="tk-kw">not</span> live:
             <span class="tk-kw">break</span>
-    <span class="tk-kw">return</span> max(finished, key=<span class="tk-kw">lambda</span> h: h[<span class="tk-num">1</span>] / length_penalty(len(h[<span class="tk-num">0</span>]), alpha), default=<span class="tk-kw">None</span>)</code></pre></figure></div><p class="section-intro">Log-probabilities are added instead of multiplying probabilities: same ranking, no underflow after 50 tokens of 0.1 × 0.1 × ...</p></section><section id="penalty" aria-labelledby="penalty-h"><p class=section-kicker><span aria-hidden="true">📏</span> The length penalty</p><h2 id="penalty-h">Stopping beam search from loving short answers</h2><p>Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT (reference [38]): divide the log-probability by a length penalty.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>score</mtext><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>log</mi><mi>P</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo>&#x02223;</mo><mi>X</mi><mo stretchy="false">&#x00029;</mo></mrow><mrow><mi>l</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo></mrow></mfrac><mo>&#x0002C;</mo><mspace width="2em" /><mi>l</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><mo stretchy="false">&#x00028;</mo><mn>5</mn><mo>&#x0002B;</mo><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">&#x0007C;</mo><msup><mo stretchy="false">&#x00029;</mo><mrow><mi>&#x003B1;</mi></mrow></msup></mrow><mrow><mo stretchy="false">&#x00028;</mo><mn>5</mn><mo>&#x0002B;</mo><mn>1</mn><msup><mo stretchy="false">&#x00029;</mo><mrow><mi>&#x003B1;</mi></mrow></msup></mrow></mfrac></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi><mo>&#x0003D;</mo><mn>0</mn></mrow></math>: no penalty. Larger <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi></mrow></math>: long outputs are forgiven more. The paper uses <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi><mo>&#x0003D;</mo><mn>0.6</mn></mrow></math>.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Length |Y|</th><th>lp, α = 0</th><th>lp, α = 0.6</th><th>lp, α = 1</th></tr></thead><tbody><tr><td>1</td><td>1.000</td><td>1.000</td><td>1.000</td></tr><tr><td>2</td><td>1.000</td><td>1.097</td><td>1.167</td></tr><tr><td>3</td><td>1.000</td><td>1.188</td><td>1.333</td></tr><tr><td>4</td><td>1.000</td><td>1.275</td><td>1.500</td></tr><tr><td>5</td><td>1.000</td><td>1.359</td><td>1.667</td></tr><tr><td>6</td><td>1.000</td><td>1.439</td><td>1.833</td></tr><tr><td>7</td><td>1.000</td><td>1.516</td><td>2.000</td></tr><tr><td>8</td><td>1.000</td><td>1.590</td><td>2.167</td></tr><tr><td>9</td><td>1.000</td><td>1.663</td><td>2.333</td></tr><tr><td>10</td><td>1.000</td><td>1.733</td><td>2.500</td></tr></tbody></table></div><p>Why the 5? It flattens the penalty for very short outputs, so the first few tokens are not over-rewarded (the constant comes from GNMT). Worked: a 2-token hypothesis with log-probability −2.0 versus a 6-token one with −2.6, for four values of α:</p><div class="table-wrap"><table class="grid"><thead><tr><th>α</th><th>lp(2)</th><th>Short: score</th><th>lp(6)</th><th>Long: score</th><th>Winner (higher score)</th></tr></thead><tbody><tr><td>0</td><td>1.000</td><td>−2.0 ÷ 1.000 = -2.000</td><td>1.000</td><td>−2.6 ÷ 1.000 = -2.600</td><td><strong>short</strong></td></tr><tr><td>0.3</td><td>1.047</td><td>−2.0 ÷ 1.047 = -1.910</td><td>1.199</td><td>−2.6 ÷ 1.199 = -2.168</td><td><strong>short</strong></td></tr><tr><td>0.6</td><td>1.097</td><td>−2.0 ÷ 1.097 = -1.823</td><td>1.439</td><td>−2.6 ÷ 1.439 = -1.807</td><td><strong>long</strong></td></tr><tr><td>1</td><td>1.167</td><td>−2.0 ÷ 1.167 = -1.714</td><td>1.833</td><td>−2.6 ÷ 1.833 = -1.418</td><td><strong>long</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: both log-probabilities are negative, so dividing by a bigger lp brings a score closer to 0, which is better. The long hypothesis has the bigger lp, so it gains more as α grows; somewhere between 0.3 and 0.6 it overtakes the short one. Checked against the crate.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" role="img" aria-label="Length-normalised score versus α (higher is better)" style="max-width:760px"><title>Length-normalised score versus α (higher is better)</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="240.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="243.7" x2="736.0" y2="243.7" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="247.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2.5</text><line x1="74.0" y1="192.9" x2="736.0" y2="192.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="196.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2.25</text><line x1="74.0" y1="142.2" x2="736.0" y2="142.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="146.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2</text><line x1="74.0" y1="91.4" x2="736.0" y2="91.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="95.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-1.75</text><line x1="74.0" y1="40.6" x2="736.0" y2="40.6" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="44.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-1.5</text><line x1="74.0" y1="24.0" x2="74.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0</text><line x1="206.4" y1="24.0" x2="206.4" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="206.4" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.2</text><line x1="338.8" y1="24.0" x2="338.8" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="338.8" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.4</text><line x1="471.2" y1="24.0" x2="471.2" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="471.2" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.6</text><line x1="603.6" y1="24.0" x2="603.6" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="603.6" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.8</text><line x1="736.0" y1="24.0" x2="736.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1</text><path d="M74.0,142.2 L272.6,123.8 L471.2,106.3 L736.0,84.1" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="142.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="272.6" cy="123.8" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="106.3" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="84.1" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M74.0,264.0 L272.6,176.2 L471.2,103.0 L736.0,24.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="264.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="272.6" cy="176.2" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="103.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="24.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><rect x="82.0" y="220.0" width="238.0" height="42.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="88.0" y1="232.0" x2="106.0" y2="232.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="236.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">short (2 tokens, log P = −2.0)</text><line x1="88.0" y1="250.0" x2="106.0" y2="250.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">long (6 tokens, log P = −2.6)</text><text x="405.0" y="312.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">α</text><text x="16.0" y="148.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 144.0)">score</text></svg><figcaption>At α = 0 the short hypothesis wins; by α = 0.6 the long one has overtaken it.</figcaption></figure><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/decoding.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// GNMT length penalty (Wu et al. 2016): `lp(Y) = ((5 + |Y|) / 6)^alpha`.</span>
+    <span class="tk-kw">return</span> max(finished, key=<span class="tk-kw">lambda</span> h: h[<span class="tk-num">1</span>] / length_penalty(len(h[<span class="tk-num">0</span>]), alpha), default=<span class="tk-kw">None</span>)</code></pre></figure></div><p class="section-intro">Log-probabilities are added instead of multiplying probabilities: same ranking, no underflow after 50 tokens of 0.1 × 0.1 × ...</p></section><section id="penalty" aria-labelledby="penalty-h"><p class=section-kicker><span aria-hidden="true">📏</span> The length penalty</p><h2 id="penalty-h">Stopping beam search from loving short answers</h2><p>Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT translator (the RNN system of Chapter 06, the paper's reference [38]): divide the log-probability by a length penalty.</p><div class="eq"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mtext>score</mtext><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>log</mi><mi>P</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo>&#x02223;</mo><mi>X</mi><mo stretchy="false">&#x00029;</mo></mrow><mrow><mi>l</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo></mrow></mfrac><mo>&#x0002C;</mo><mspace width="2em" /><mi>l</mi><mi>p</mi><mo stretchy="false">&#x00028;</mo><mi>Y</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><mo stretchy="false">&#x00028;</mo><mn>5</mn><mo>&#x0002B;</mo><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">&#x0007C;</mo><msup><mo stretchy="false">&#x00029;</mo><mrow><mi>&#x003B1;</mi></mrow></msup></mrow><mrow><mo stretchy="false">&#x00028;</mo><mn>5</mn><mo>&#x0002B;</mo><mn>1</mn><msup><mo stretchy="false">&#x00029;</mo><mrow><mi>&#x003B1;</mi></mrow></msup></mrow></mfrac></mrow></math></div><p class="eq-note"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi><mo>&#x0003D;</mo><mn>0</mn></mrow></math>: no penalty. Larger <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi></mrow></math>: long outputs are forgiven more. The paper uses <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003B1;</mi><mo>&#x0003D;</mo><mn>0.6</mn></mrow></math>.</p><div class="table-wrap"><table class="grid"><thead><tr><th>Length |Y|</th><th>lp, α = 0</th><th>lp, α = 0.6</th><th>lp, α = 1</th></tr></thead><tbody><tr><td>1</td><td>1.000</td><td>1.000</td><td>1.000</td></tr><tr><td>2</td><td>1.000</td><td>1.097</td><td>1.167</td></tr><tr><td>3</td><td>1.000</td><td>1.188</td><td>1.333</td></tr><tr><td>4</td><td>1.000</td><td>1.275</td><td>1.500</td></tr><tr><td>5</td><td>1.000</td><td>1.359</td><td>1.667</td></tr><tr><td>6</td><td>1.000</td><td>1.439</td><td>1.833</td></tr><tr><td>7</td><td>1.000</td><td>1.516</td><td>2.000</td></tr><tr><td>8</td><td>1.000</td><td>1.590</td><td>2.167</td></tr><tr><td>9</td><td>1.000</td><td>1.663</td><td>2.333</td></tr><tr><td>10</td><td>1.000</td><td>1.733</td><td>2.500</td></tr></tbody></table></div><p>Why the 5? It flattens the penalty for very short outputs, so the first few tokens are not over-rewarded (the constant comes from GNMT). Worked: a 2-token hypothesis with log-probability −2.0 versus a 6-token one with −2.6, for four values of α:</p><div class="table-wrap"><table class="grid"><thead><tr><th>α</th><th>lp(2)</th><th>Short: score</th><th>lp(6)</th><th>Long: score</th><th>Winner (higher score)</th></tr></thead><tbody><tr><td>0</td><td>1.000</td><td>−2.0 ÷ 1.000 = -2.000</td><td>1.000</td><td>−2.6 ÷ 1.000 = -2.600</td><td><strong>short</strong></td></tr><tr><td>0.3</td><td>1.047</td><td>−2.0 ÷ 1.047 = -1.910</td><td>1.199</td><td>−2.6 ÷ 1.199 = -2.168</td><td><strong>short</strong></td></tr><tr><td>0.6</td><td>1.097</td><td>−2.0 ÷ 1.097 = -1.823</td><td>1.439</td><td>−2.6 ÷ 1.439 = -1.807</td><td><strong>long</strong></td></tr><tr><td>1</td><td>1.167</td><td>−2.0 ÷ 1.167 = -1.714</td><td>1.833</td><td>−2.6 ÷ 1.833 = -1.418</td><td><strong>long</strong></td></tr></tbody></table></div><p class="section-intro">How to read it: both log-probabilities are negative, so dividing by a bigger lp brings a score closer to 0, which is better. The long hypothesis has the bigger lp, so it gains more as α grows; somewhere between 0.3 and 0.6 it overtakes the short one. Checked against the crate.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" role="img" aria-label="Length-normalised score versus α (higher is better)" style="max-width:760px"><title>Length-normalised score versus α (higher is better)</title><defs></defs><rect x="74.0" y="24.0" width="662.0" height="240.0" rx="6" fill="#ffffff" stroke="#ded8ce" stroke-width="1"/><line x1="74.0" y1="243.7" x2="736.0" y2="243.7" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="247.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2.5</text><line x1="74.0" y1="192.9" x2="736.0" y2="192.9" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="196.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2.25</text><line x1="74.0" y1="142.2" x2="736.0" y2="142.2" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="146.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-2</text><line x1="74.0" y1="91.4" x2="736.0" y2="91.4" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="95.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-1.75</text><line x1="74.0" y1="40.6" x2="736.0" y2="40.6" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="66.0" y="44.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="end">-1.5</text><line x1="74.0" y1="24.0" x2="74.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="74.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0</text><line x1="206.4" y1="24.0" x2="206.4" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="206.4" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.2</text><line x1="338.8" y1="24.0" x2="338.8" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="338.8" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.4</text><line x1="471.2" y1="24.0" x2="471.2" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="471.2" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.6</text><line x1="603.6" y1="24.0" x2="603.6" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="603.6" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">0.8</text><line x1="736.0" y1="24.0" x2="736.0" y2="264.0" stroke="#ded8ce" stroke-width="1" stroke-linecap="round"/><text x="736.0" y="283.9" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="500" fill="#59647c" text-anchor="middle">1</text><path d="M74.0,142.2 L272.6,123.8 L471.2,106.3 L736.0,84.1" stroke="#b83d50" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="142.2" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="272.6" cy="123.8" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="106.3" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="84.1" r="3.2" fill="#b83d50" stroke="#ffffff" stroke-width="1"/><path d="M74.0,264.0 L272.6,176.2 L471.2,103.0 L736.0,24.0" stroke="#006f69" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74.0" cy="264.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="272.6" cy="176.2" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="471.2" cy="103.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><circle cx="736.0" cy="24.0" r="3.2" fill="#006f69" stroke="#ffffff" stroke-width="1"/><rect x="82.0" y="220.0" width="238.0" height="42.0" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#ded8ce" stroke-width="1"/><line x1="88.0" y1="232.0" x2="106.0" y2="232.0" stroke="#b83d50" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="236.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">short (2 tokens, log P = −2.0)</text><line x1="88.0" y1="250.0" x2="106.0" y2="250.0" stroke="#006f69" stroke-width="3" stroke-linecap="round"/><text x="112.0" y="254.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="start">long (6 tokens, log P = −2.6)</text><text x="405.0" y="312.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">α</text><text x="16.0" y="148.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle" transform="rotate(-90 16.0 144.0)">score</text></svg><figcaption>At α = 0 the short hypothesis wins; by α = 0.6 the long one has overtaken it.</figcaption></figure><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/decoding.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// GNMT length penalty (Wu et al. 2016): `lp(Y) = ((5 + |Y|) / 6)^alpha`.</span>
 <span class="tk-com">/// Final score = `log P(Y) / lp(Y)`. With `alpha = 0` nothing changes; larger `alpha`</span>
 <span class="tk-com">/// forgives long outputs for having multiplied more probabilities together.</span>
 <span class="tk-com">/// The paper used `alpha = 0.6` for translation.</span>
@@ -1198,7 +1621,7 @@ p math, li math, td math { font-size: 1.08em; }
     ((<span class="tk-num">5.0</span> + len <span class="tk-kw">as</span> f64) / <span class="tk-num">6.0</span>).powf(alpha)
 }</code></pre></figure><figure class="code-card lang-python"><figcaption>🐍 Python + PyTorch · <code>code/python/attention_course/decoding.py</code></figcaption><pre class="code"><code><span class="tk-kw">def</span> <span class="tk-fn">length_penalty</span>(length: int, alpha: float) -&gt; float:
     <span class="tk-str">"""GNMT: ((5 + |Y|) / 6) ** alpha; score = log P(Y) / length_penalty."""</span>
-    <span class="tk-kw">return</span> ((<span class="tk-num">5</span> + length) / <span class="tk-num">6</span>) ** alpha</code></pre></figure></div></section><section id="paper" aria-labelledby="paper-h"><p class=section-kicker><span aria-hidden="true">📄</span> The paper's inference settings</p><h2 id="paper-h">§6.1 and §6.3</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Setting</th><th>Translation</th><th>Parsing (§6.3)</th></tr></thead><tbody><tr><td>Beam size</td><td>4</td><td>21</td></tr><tr><td>Length penalty α</td><td>0.6</td><td>0.3</td></tr><tr><td>Maximum output length</td><td>input length + 50 (stop early when possible)</td><td>input length + 300</td></tr><tr><td>Checkpoint averaging</td><td>base: last 5 checkpoints, written at 10-minute intervals; big: last 20</td><td>(not stated)</td></tr></tbody></table></div><blockquote class="paper-quote"><p>“For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set.”</p><span class="src">📄 The paper, §6.1 Machine Translation</span></blockquote><p>Reading the table for a typical 30-token English sentence: beam search keeps 4 hypotheses, may write up to 80 tokens, and ranks finished translations with α = 0.6. For the base model, the weights it searches with are the average of the snapshots saved over the last 50 minutes (5 snapshots, 10 minutes apart) of a 12-hour run.</p><div class="callout"><strong>🧮 Checkpoint averaging</strong> Training saves the weights regularly (every 10 minutes for the base model). Instead of using only the last snapshot, the paper averages the last 5 (base) or 20 (big) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to turn a model into text</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Greedy</strong></td><td>Take the argmax every step.</td><td>Fast baselines; deterministic chat settings (temperature 0).</td><td>beam size 1</td></tr><tr><td><strong>Beam search</strong></td><td>Keep the k best partial outputs.</td><td>This paper (k = 4); translation and speech systems.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Sampling with temperature</strong></td><td>Draw the next token at random from softmax(z/T).</td><td>An older idea (for example char-RNN text samplers, 2015); the norm for chat LLMs (Chapter 21).</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Top-k / top-p sampling</strong></td><td>Sample only from the k most likely tokens, or the smallest set covering probability p.</td><td>GPT-2 onwards (Chapter 21).</td><td>came later</td></tr><tr><td><strong>Diverse / constrained beam</strong></td><td>Force variety or required words into the beam.</td><td>Research and production translation.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Speculative decoding</strong></td><td>A small model drafts, the big one verifies several tokens at once.</td><td>Fast LLM serving (Chapter 21).</td><td>came later</td></tr></tbody></table></div><p class="section-intro">Translation wants the single best output, so beam search. Chat wants variety, so sampling. The model is the same; the search is not.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Decoding</h2><details class="more"><summary>❓ Why not just compute the probability of every possible output?</summary><div class="det"><p>There are vocabulary^length candidates (37,000^20 for 20 tokens): astronomically many. Search approximates the best.</p></div></details><details class="more"><summary>❓ What is greedy search in beam-search terms?</summary><div class="det"><p>Beam search with beam size 1.</p></div></details><details class="more"><summary>❓ Without a length penalty, what kind of output does beam search tend to favour, and why?</summary><div class="det"><p>Short outputs, because extending a hypothesis by another token multiplies its probability by a number below 1.</p></div></details><details class="more"><summary>❓ What does checkpoint averaging cost at inference time?</summary><div class="det"><p>Nothing: the averaged weights form a single model of the same size.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="15-training.html"><small>⬅️ Previous · Chapter 15</small><strong>🏋️ Training: data, Adam, warmup, regularization</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="17-results.html"><small>Next · Chapter 17 ➡️</small><strong>🏆 Reading the results: BLEU, FLOPs, Tables 2 to 4</strong></a></nav></section></main>
+    <span class="tk-kw">return</span> ((<span class="tk-num">5</span> + length) / <span class="tk-num">6</span>) ** alpha</code></pre></figure></div></section><section id="paper" aria-labelledby="paper-h"><p class=section-kicker><span aria-hidden="true">📄</span> The paper's inference settings</p><h2 id="paper-h">§6.1 and §6.3</h2><p>So which knobs did the authors actually turn? Section 6.1 of the paper gives the settings for translation, and section 6.3 those for parsing, a second task they tried to show the model is not a one-trick translator (Chapter 17). They say they chose these values by trying a few on the development sentences:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Setting</th><th>Translation</th><th>Parsing (§6.3)</th></tr></thead><tbody><tr><td>Beam size</td><td>4</td><td>21</td></tr><tr><td>Length penalty α</td><td>0.6</td><td>0.3</td></tr><tr><td>Maximum output length</td><td>input length + 50 (stop early when possible)</td><td>input length + 300</td></tr><tr><td>Checkpoint averaging</td><td>base: last 5 checkpoints, written at 10-minute intervals; big: last 20</td><td>(not stated)</td></tr></tbody></table></div><blockquote class="paper-quote"><p>“For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set.”</p><span class="src">📄 The paper, §6.1 Machine Translation</span></blockquote><p>Reading the table for a typical 30-token English sentence: beam search keeps 4 hypotheses, may write up to 80 tokens, and ranks finished translations with α = 0.6. For the base model, the weights it searches with are the average of the snapshots saved over the last 50 minutes (5 snapshots, 10 minutes apart) of a 12-hour run.</p><div class="callout"><strong>🧮 Checkpoint averaging</strong> Training saves the weights regularly (every 10 minutes for the base model). Instead of using only the last snapshot, the paper averages the last 5 (base) or 20 (big) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it.</div></section><section id="menu" aria-labelledby="menu-h"><p class=section-kicker><span aria-hidden="true">🧭</span> The bigger menu</p><h2 id="menu-h">Ways to turn a model into text</h2><div class="table-wrap"><table class="grid"><thead><tr><th>Option</th><th>The idea in one line</th><th>Where you meet it</th><th>In this paper?</th></tr></thead><tbody><tr><td><strong>Greedy</strong></td><td>Take the argmax every step.</td><td>Fast baselines; deterministic chat settings (temperature 0).</td><td>beam size 1</td></tr><tr><td><strong>Beam search</strong></td><td>Keep the k best partial outputs.</td><td>This paper (k = 4); translation and speech systems.</td><td><span class="chip green">✅ the paper's pick</span></td></tr><tr><td><strong>Sampling with temperature</strong></td><td>Draw the next token at random from softmax(z/T).</td><td>An older idea (for example char-RNN text samplers, 2015); the norm for chat LLMs (Chapter 21).</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Top-k / top-p sampling</strong></td><td>Sample only from the k most likely tokens, or the smallest set covering probability p.</td><td>GPT-2 onwards (Chapter 21).</td><td>came later</td></tr><tr><td><strong>Diverse / constrained beam</strong></td><td>Force variety or required words into the beam.</td><td>Research and production translation.</td><td><span class="chip gray">not used</span></td></tr><tr><td><strong>Speculative decoding</strong></td><td>A small model drafts, the big one verifies several tokens at once.</td><td>Fast LLM serving (Chapter 21).</td><td>came later</td></tr></tbody></table></div><p class="section-intro">Translation wants the single best output, so beam search. Chat wants variety, so sampling. The model is the same; the search is not.</p></section><section id="quiz" aria-labelledby="quiz-h"><p class=section-kicker><span aria-hidden="true">❓</span> Quick check</p><h2 id="quiz-h">Decoding</h2><details class="more"><summary>❓ Why not just compute the probability of every possible output?</summary><div class="det"><p>There are vocabulary^length candidates (37,000^20 for 20 tokens): astronomically many. Search approximates the best.</p></div></details><details class="more"><summary>❓ What is greedy search in beam-search terms?</summary><div class="det"><p>Beam search with beam size 1.</p></div></details><details class="more"><summary>❓ Without a length penalty, what kind of output does beam search tend to favour, and why?</summary><div class="det"><p>Short outputs, because extending a hypothesis by another token multiplies its probability by a number below 1.</p></div></details><details class="more"><summary>❓ What does checkpoint averaging cost at inference time?</summary><div class="det"><p>Nothing: the averaged weights form a single model of the same size.</p></div></details></section><section id="where-next" aria-labelledby="where-next-h"><p class=section-kicker><span aria-hidden="true">🧭</span> Keep climbing</p><h2 id="where-next-h">Where to next</h2><nav class="chapter-nav" aria-label="Chapter navigation"><a href="15-training.html"><small>⬅️ Previous · Chapter 15</small><strong>🏋️ Training: data, Adam, warmup, regularization</strong></a><a href="../index.html"><small>🏠 Course home</small><strong>Table of contents</strong></a><a href="17-results.html"><small>Next · Chapter 17 ➡️</small><strong>🏆 Reading the results: BLEU, FLOPs, Tables 2 to 4</strong></a></nav></section></main>
 <footer><div class="shell"><strong>Attention Is All You Need, explained</strong> · Greedy search: picks “the” because it looked good at the time. Relatable. 🍕</div></footer>
 </body>
 </html>

@@ -88,6 +88,7 @@ def build(N) -> dict:
     sections = [
         section(
             "equation", "⚖️ Equation 1", "Every symbol, named",
+            p("This is the formula the paper is famous for. The authors call it **scaled dot-product attention** and number it equation 1, in their section 3.2.1. If you followed Chapter 07, you already know all of it except one small division, which is what this whole chapter is about:"),
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
             p("Read it from the inside out, the way the computer runs it: multiply $Q$ by $K^T$, divide every entry by $\\sqrt{d_k}$, softmax each row, multiply by $V$. In type-signature terms it is `fn attention(q: [n_q × d_k], k: [n_k × d_k], v: [n_k × d_v]) -> [n_q × d_v]`: one output row per query, as wide as a value."),
             table(
@@ -103,7 +104,7 @@ def build(N) -> dict:
                     ["$(\\dots)\\,V$", "$n_q \\times d_v$", "weighted sum of values", "Ch 07"],
                 ],
             ),
-            figure(pipeline(), "The paper's Figure 2 (left) as a pipeline. How to read it: left to right is the order of computation; the grey box is optional. The mask step is the decoder's causal mask, or a padding mask when a batch contains padding (Chapter 10)."),
+            figure(pipeline(), "The paper draws equation 1 as a small flowchart in its Figure 2 (left side); here it is laid on its side as a pipeline. How to read it: left to right is the order of computation; the grey box is optional. The mask step is the decoder's causal mask, or a padding mask when a batch contains padding (Chapter 10)."),
             quote("§3.2.1 Scaled Dot-Product Attention", "We compute the dot products of the query with all keys, divide each by √dk, and apply a softmax function to obtain the weights on the values."),
         ),
         section(
@@ -126,7 +127,7 @@ def build(N) -> dict:
         ),
         section(
             "footnote4", "🔍 Footnote 4", "Why dot products grow with the dimension",
-            p("The paper justifies the scaling in one footnote. Let us unpack it slowly, because it is the only piece of probability in the whole architecture."),
+            p("Why divide by $\\sqrt{d_k}$ at all, and why that number? The paper justifies it in a single footnote, its footnote 4, attached to the sentence about scaling. Let us unpack it slowly, because it is the only piece of probability in the whole architecture."),
             quote("Footnote 4", "To illustrate why the dot products get large, assume that the components of q and k are independent random variables with mean 0 and variance 1. Then their dot product, q · k = Σ qi ki, has mean 0 and variance dk."),
             p("**The intuition first: a random walk.** Flip a coin 64 times and take a step forward for heads, back for tails. On average you end where you started, but you are rarely exactly there: the typical distance from the start is √64 = 8 steps. A dot product of random vectors is the same walk: 64 terms $q_i k_i$, each randomly positive or negative, adding up. The more terms, the further the sum typically wanders, growing like the square root of the count."),
             p("**Why assume mean 0 and variance 1?** Because that is roughly where vectors sit at the start of training: weights are initialised that way, and the normalisation layers of Chapter 11 keep activations near that scale. The footnote describes the model on day one, which is exactly when a frozen softmax would do the most damage."),
@@ -184,7 +185,7 @@ def build(N) -> dict:
             quote("§3.2.1", "While for small values of dk the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling for larger values of dk [3]."),
             p(
                 "Reference [3] (Britz et al. 2017) had found that unscaled dot-product attention fell behind additive attention at large dimensions. The saturation story explains why. Additive scores pass through tanh (Chapter 06), so each score is a sum of numbers between −1 and 1: bounded no matter how wide the vectors are (in Chapter 06's example they all landed between 1 and 2). Dot products have no such cap and grow like √d_k. The paper's fix gives dot products the same good behaviour with one division, and keeps their speed (one matmul).",
-                "Table 3 rows (B) then test the other direction: what if the keys are **narrower**? Smaller $d_k$ means cheaper scores but a cruder match:",
+                "The paper's Table 3, the authors' list of experiments that change one setting at a time (Chapter 17 walks through all of it), tests the other direction in the rows it labels (B): what if the keys are **narrower**? Smaller $d_k$ means cheaper scores but a cruder match:",
             ),
             table(
                 ["Model", "d_k", "Dev perplexity", "Dev BLEU", "Parameters (millions)"],

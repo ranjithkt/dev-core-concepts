@@ -167,7 +167,7 @@ def build(N) -> dict:
             ),
             figure(roles(), "Three projections of the same input. How to read it: the same token vector goes down three arrows, each multiplied by its own weight matrix. During training, $W^Q$, $W^K$ and $W^V$ learn what to look for, what to advertise and what to hand over."),
             eq(r"Q = X W^{Q}, \qquad K = X W^{K}, \qquad V = X W^{V}", None,
-               r"$X$ is $n \times d_{\text{model}}$ (one row per token). With $W^Q, W^K$ of size $d_{\text{model}} \times d_k$ and $W^V$ of size $d_{\text{model}} \times d_v$, $Q$ and $K$ are $n \times d_k$ and $V$ is $n \times d_v$."),
+               r"$X$ is $n \times d_{\text{model}}$ (one row per token). With $W^Q, W^K$ of size $d_{\text{model}} \times d_k$ and $W^V$ of size $d_{\text{model}} \times d_v$, $Q$ and $K$ are $n \times d_k$ and $V$ is $n \times d_v$. In words: $d_k$ is how many numbers each query and key gets, $d_v$ how many each value gets. They are the paper's names for two more dials, and the authors set both to 64, smaller than a token's 512 (Chapter 09 explains the 64)."),
             p("Our running example from Chapter 02, “the cat sat”, with hand-picked weights ($d_{\\text{model}} = 4$, $d_k = d_v = 2$). Read each weight matrix column as a recipe over the four input features (Chapter 02):"),
             table(
                 ["Matrix", "Output feature 1 =", "Output feature 2 ="],
@@ -186,7 +186,7 @@ def build(N) -> dict:
                 (heatmap(c["v"], tok, ["v1", "v2"], "V", cell=56, digits=0, hi="teal"), "V = X W^V"),
             ),
             code_pair("example.rs", "running_example", "attention.py", "running_example",
-                      note="The same running example in both languages. In a real model the W matrices are learned and 512 × 64; here they are 4 × 2 and made of 0s and 1s so you can check every product by hand."),
+                      note="The same running example in both languages. In the paper's model the W matrices are learned and 512 × 64 (512 numbers in, 64 out); here they are 4 × 2 and made of 0s and 1s so you can check every product by hand."),
         ),
         section(
             "scores", "🤝 Step 1: compatibility scores", "Every query against every key, in one matmul",
@@ -202,7 +202,7 @@ def build(N) -> dict:
                    "Raw compatibility scores for all nine pairs. How to read it: the top row is the table above. Bigger and darker means a better match."),
             p(
                 "In this toy the grid happens to be symmetric (the score of “the” asking about “cat” equals “cat” asking about “the”), only because of how $W^Q$ and $W^K$ were picked. In a trained model they differ: how much an article needs its noun is not how much the noun needs the article.",
-                "**At the paper's scale** each head compares 64-number queries and keys, and a 25-token sentence gives a 25 × 25 grid of 625 scores per head, per layer.",
+                "**At the paper's scale** queries and keys have 64 numbers each. The paper also runs 8 of these attention calculations side by side, each with its own $W^Q$, $W^K$, $W^V$ (each one is called a **head**; Chapter 09 explains why 8 beat 1). So a 25-token sentence gives a 25 × 25 grid of 625 scores per head, per layer.",
             ),
         ),
         section(
@@ -230,10 +230,10 @@ def build(N) -> dict:
             ),
             figure(heatmap(c["unscaled_output"], tok, ["out1", "out2"], "Output = weights × V", cell=70, digits=3, hi="teal"), "The new representation of each token: a context-aware mix of the values it paid attention to."),
             p(
-                "That is self-attention. Each token's new vector is built from the tokens it found relevant. After one layer, “the” already carries information about “cat”; after six layers (the paper's $N = 6$), every token has had six rounds of gathering context from everyone else. These are **contextual embeddings**: the vector for “bank” in “river bank” ends up different from “bank” in “bank account”. 🏦🌊",
+                "That is self-attention. Each token's new vector is built from the tokens it found relevant. After one layer, “the” already carries information about “cat”; after six layers (the paper stacks $N = 6$ of them, Chapter 13), every token has had six rounds of gathering context from everyone else. These are **contextual embeddings**: the vector for “bank” in “river bank” ends up different from “bank” in “bank account”. 🏦🌊",
                 "**At the paper's scale** the values are 64 numbers per token per head, and the 8 heads' outputs are glued back into 512 numbers (Chapter 09). The arithmetic per head is exactly these three tables.",
             ),
-            callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Two matrix multiplications and a softmax, after the three projections that produced $Q$, $K$ and $V$. Chapter 08 adds a single division and you have equation 1 of the paper."),
+            callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Two matrix multiplications and a softmax, after the three projections that produced $Q$, $K$ and $V$. Chapter 08 adds a single division, and you have the formula the whole paper is built around (its equation 1). Most of the remaining 10 pages of the paper explain how to use it well. 😄"),
         ),
         section(
             "self-cross", "🪞 Self and cross", "Where queries, keys and values come from",

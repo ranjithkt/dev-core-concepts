@@ -98,6 +98,7 @@ def build(N) -> dict:
     sections = [
         section(
             "data", "📦 Data and batching", "§5.1: what went in, and how it was grouped",
+            p("Section 5 of the paper is the training recipe: what went in, on what hardware, with which optimizer and which tricks. The ingredients first. The authors used the standard data sets of WMT 2014, a yearly machine-translation competition that gives everyone the same sentences to train and test on (Chapter 01):"),
             stats(
                 ("4.5M", "English-German sentence pairs", "WMT 2014"),
                 ("36M", "English-French sentences", "WMT 2014"),
@@ -111,6 +112,7 @@ def build(N) -> dict:
         ),
         section(
             "hardware", "🖥️ Hardware and schedule", "§5.2: one machine, eight GPUs",
+            p("And how much computer did it take? Less than you would think. The authors trained on one machine with 8 NVIDIA P100 graphics cards, data-center GPUs from 2016. One “step” is one update of all the weights from one batch (Chapter 03):"),
             table(
                 ["Model", "GPUs", "Time per step", "Steps", "Wall clock"],
                 [
@@ -157,6 +159,7 @@ def build(N) -> dict:
         ),
         section(
             "schedule", "📈 Warmup, then decay", "Equation 3, also known as the “Noam” schedule",
+            p("The learning rate is the step size of gradient descent (Chapter 03). Most people pick one number and maybe lower it later. The paper instead gives a formula, its equation 3, that sets a new learning rate at every single step:"),
             eq(r"\text{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\left(\text{step\_num}^{-0.5},\; \text{step\_num} \cdot \text{warmup\_steps}^{-1.5}\right)", "(3)"),
             p(r"Read the min as two regimes. While step_num < warmup_steps (4,000), the second term is smaller: the rate **grows linearly**. After that, the first term takes over: the rate **decays like** $1/\sqrt{\text{step\_num}}$. The peak is at step 4,000. The $d_{\text{model}}^{-0.5}$ factor gives wider models smaller rates."),
             figure(line_chart([

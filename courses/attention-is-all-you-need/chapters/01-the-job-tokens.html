@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Ch 01 · The job: translating sequences of tokens</title>
 <meta name="description" content="Attention Is All You Need, explained. Chapter 01: The job: translating sequences of tokens. Sequence transduction, tokens, byte-pair encoding, one token at a time.">
+<meta name="generator" content="work-summary-kit 2026-12-04.2">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -196,6 +197,22 @@ h1 {
   letter-spacing: -0.07em;
 }
 
+/* Emoji in the gradient line keep their own colors (render.py wraps them in .emo). */
+h1 .paint .emo {
+  color: #000;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  letter-spacing: 0;
+}
+
+/* Long title + paint (render.py adds h1.long): smaller headline, so it does not stack into a tower. */
+h1.long {
+  max-width: 980px;
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
 h1 .paint {
   display: block;
   /* the tight h1 line-height leaves descenders (y, g, p) outside the box that background-clip: text paints; pad the box, keep the layout */
@@ -345,15 +362,21 @@ h3 {
   font-size: 1.08rem;
 }
 
+/* Layout guard (2026-12-02): grids never stretch a card to the tallest card in its row,
+   columns stay wide enough for their text, and long stat values shrink instead of wrapping.
+   A tall-card or cramped-column defect seen in any page gets fixed here, not in one page. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-top: 20px;
 }
 
 .stat {
-  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: #fff;
@@ -365,6 +388,12 @@ h3 {
   color: var(--purple);
   font-size: 1.85rem;
   line-height: 1.05;
+}
+
+/* A row with any value over about 10 characters (render.py adds .stats.long): one line, same size across the row. */
+.stats.long .stat strong {
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .stat span {
@@ -382,12 +411,66 @@ h3 {
   font-size: 0.78rem;
 }
 
+/* Card grids (user rule 2026-12-02): at most 3 cards per row on any screen, so a card is wider than
+   it is tall; top-aligned (never stretched to the tallest card in the row). Track minimum =
+   max(floor, a third of the row), so a fourth track never fits; min(100%, ...) keeps phones safe.
+   render.py measures every card and sets the classes below, so a long card gets width, not height;
+   it also sets --grid-floor on each card and proof grid: the column width at which the grid's longest
+   regular card stays wider than tall (2026-12-02). Without it the fixed floors below apply. */
 .card-grid,
 .proof-grid,
 .decision-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 300px), calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
+}
+
+/* Unordered cards (impact, evidence): a later short card may fill a hole left by a wide one. */
+.card-grid,
+.proof-grid {
+  grid-auto-flow: row dense;
+}
+
+.proof-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 380px), calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .roomy: the grid's median card is long (render.py), so every column gets wider. */
+.card-grid.roomy,
+.proof-grid.roomy {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--grid-floor, 460px), 460px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .wide: one card far longer than its neighbours spans two columns (screens wide enough for two). */
+@media (min-width: 1000px) {
+  .card-grid > .wide,
+  .proof-grid > .wide {
+    grid-column: span 2;
+  }
+}
+
+/* Ordered cards (decisions, fix steps) keep row order. */
+.decision-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc((100% - 36px) / 3))), 1fr));
+}
+
+/* .stack: long steps (render.py) become full-width cards, one per row, facts flowing in up to 3 columns. */
+.decision-grid.stack {
+  grid-template-columns: 1fr;
+}
+
+.decision-grid.stack .facts {
+  columns: 300px 3;
+  column-gap: 34px;
+  column-rule: 1px solid rgba(163, 79, 18, 0.18);
+}
+
+.decision-grid.stack .decision-fact {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  break-inside: avoid;
 }
 
 .card,
@@ -458,6 +541,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .check {
@@ -647,6 +731,8 @@ footer strong {
   .check-grid,
   .card-grid,
   .proof-grid,
+  .card-grid.roomy,
+  .proof-grid.roomy,
   .decision-grid {
     grid-template-columns: 1fr;
   }
@@ -686,6 +772,15 @@ footer strong {
   }
 }
 
+/* A card grid right after a table needs air (layout guard 2026-12-02). */
+.table-wrap + .card-grid,
+.table-wrap + .proof-grid,
+.table-wrap + .decision-grid,
+.table-wrap + .check-grid,
+.table-wrap + .stats {
+  margin-top: 22px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: 14px;
@@ -707,8 +802,29 @@ table.grid td {
   padding: 11px 14px;
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a narrow column may wrap between words but never splits one (consu-mer, Optio-n);
+     the table scrolls inside .table-wrap instead. */
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line);
+}
+
+/* Lists, paragraphs and code inside cells follow the same rule (the global li/p/code rules say anywhere). */
+table.grid td li,
+table.grid td p,
+table.grid td code {
+  overflow-wrap: break-word;
+}
+
+/* A list in a cell starts on the row's first line, level with its label. */
+table.grid td > ul,
+table.grid td > ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+table.grid td > ul > li + li,
+table.grid td > ol > li + li {
+  margin-top: 4px;
 }
 
 table.grid thead th {
@@ -895,6 +1011,17 @@ details.more .det {
   background: #fbf9ff;
 }
 details.more .det p { margin: 6px 0; }
+/* fold: a collapsed group of whole blocks (tables, code, diagrams) */
+details.fold {
+  margin: 14px 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+}
+details.fold > summary { font-size: 1.02rem; }
+details.fold[open] > summary { margin-bottom: 6px; }
+details.fold .fold-body > :first-child { margin-top: 8px; }
 
 .callout {
   margin: 18px 0;
@@ -916,8 +1043,9 @@ code {
   overflow-wrap: anywhere;
 }
 /* Code cards (owner, 2026-11-30): light by default, pure white with the tables' 3D shadow and a left edge in the
-   language's colour; "theme": "dark" keeps the charcoal look. Token colours are deep enough for 4.5:1 contrast on
-   white; none is navy (the purple sits at hue 263). */
+   language's color; "theme": "dark" keeps the charcoal look. Token colors are deep enough for 4.5:1 contrast on
+   white; none is navy (the purple sits at hue 263). The work kit's dark code panel was navy, so the merged kit
+   (2026-12-04) draws line numbers, diffs and marks on this card, with a dark variant for "theme": "dark". */
 .code-card { margin: 18px 0; min-width: 0; }
 .code-card figcaption { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; font-weight: 800; }
 pre.code {
@@ -933,13 +1061,14 @@ pre.code {
   font-size: 0.86rem;
   line-height: 1.5;
 }
-pre.code code { padding: 0; color: inherit; background: none; }
+pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: normal; }
 .lang-rust { --edge: #e6a1ab; }
 .lang-python { --edge: #9fd9d1; }
 .lang-csharp { --edge: #cdbbf1; }
 .lang-javascript, .lang-typescript { --edge: #ecd27a; }
 .lang-bash, .lang-powershell { --edge: #a9dcbc; }
 .lang-json { --edge: #e6bb78; }
+.lang-diff { --edge: #b7a3e3; }
 .tk-kw { color: #b0284a; font-weight: 600; }
 .tk-str { color: #1d6b3a; }
 .tk-com { color: #6b655b; font-style: italic; }
@@ -957,6 +1086,291 @@ pre.code code { padding: 0; color: inherit; background: none; }
 .code-card.dark .tk-mac, .code-card.dark .tk-var { color: #ffb27a; }
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
+
+ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+ol.bullets li { margin: 6px 0; padding-left: 4px; }
+ol.bullets li::marker { color: var(--purple); font-weight: 900; }
+/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
+main section > p { max-width: 1180px; }
+ul.bullets li { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.86rem; }
+
+/* Amber table cell (2026-12-04): hypothesis, in progress, needs a decision; pass and ok stay green, fail red, na gray. */
+table.grid td.warn {
+  color: #7b360d;
+  font-weight: 800;
+  background: var(--orange-soft);
+}
+
+/* Quick reference box (2026-12-03): ids and search terms in one compact frame at the top of a report. */
+.quickref {
+  margin: 6px 0 22px;
+  padding: 14px 18px;
+  border: 1px solid #cdbbf1;
+  border-left: 6px solid var(--purple);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 0.93rem;
+}
+.quickref .qr-title { margin: 0 0 6px; color: var(--purple); font-size: 0.78rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; }
+.quickref .qr-items { display: flex; flex-wrap: wrap; gap: 4px 0; }
+.quickref .qr-item { margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
+.quickref .qr-item:last-child { border-right: 0; }
+.quickref .qr-item strong { color: var(--ink); }
+.secno { color: var(--purple); }
+
+/* Markers (2026-12-03): {{m:1}} badges tie summary text, diagrams and tables to the same numbered finding. */
+.mk {
+  display: inline-grid;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coral);
+  font-size: 0.8em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+.mk.warn { background: var(--orange); }
+.mk.good { background: var(--green); }
+.mk.info { background: var(--purple); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 18px; font-weight: 800; }
+/* a long label wraps under itself on a phone instead of widening the page; the badge never leaves its label */
+.legend > span { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+.legend > span > .mk { flex: none; }
+
+/* Diagrams (flow, sequence, class, chart; diagrams.py): inline SVG in the kit palette. Text is fitted by the
+   renderer, so it never clips; the frame scrolls sideways on a phone instead of shrinking text below ~10px. */
+figure.diagram { margin: 18px 0 26px; }
+.fig-frame {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+.fig-frame svg { display: block; height: auto; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.fig-frame svg.narrow { display: none; }
+/* below ~980 px the wide flow would drop under 0.85x: its narrow layout takes over */
+@media (max-width: 980px) {
+  .fig-frame svg.wide { display: none; }
+  .fig-frame svg.narrow { display: block; }
+}
+@media (max-width: 700px) {
+  .fig-frame { padding: 10px; }
+}
+figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+.fig-frame text { fill: currentColor; }
+.fig-frame .muted { fill: var(--muted); }
+.fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.fig-frame .c-bad { fill: var(--coral); }
+.fig-frame .c-warn { fill: var(--orange); }
+.fig-frame .c-good { fill: var(--green); }
+.fig-frame .c-info { fill: var(--purple); }
+.fig-frame .box { fill: #fff; stroke: #cfc6b8; stroke-width: 1.3; }
+.fig-frame .box.actor { fill: var(--purple-soft); stroke: #cdbbf1; }
+.fig-frame .box.note { fill: #fbf9ff; stroke: #cdbbf1; }
+.fig-frame .box.bad { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 2; }
+.fig-frame .box.warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 2; }
+.fig-frame .box.good { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.8; }
+.fig-frame .box.info { fill: var(--purple-soft); stroke: var(--purple); stroke-width: 1.8; }
+.fig-frame .group { fill: none; stroke: #b9b0a3; stroke-width: 1.6; stroke-dasharray: 7 6; }
+.fig-frame .group.bad { stroke: var(--coral); }
+.fig-frame .group.warn { stroke: var(--orange); }
+.fig-frame .group.good { stroke: var(--green); }
+.fig-frame .group.info { stroke: var(--purple); }
+.fig-frame .pill { fill: #fff; stroke: var(--line); }
+.fig-frame .ln { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.fig-frame .ln.dash { stroke-dasharray: 6 5; }
+.fig-frame .ln.divider { stroke: var(--line); stroke-dasharray: 3 5; }
+.fig-frame .ln.bad { stroke: var(--coral); stroke-width: 2.2; }
+.fig-frame .ln.warn { stroke: var(--orange); stroke-width: 2.2; }
+.fig-frame .ln.good { stroke: var(--green); stroke-width: 2; }
+.fig-frame .ln.info { stroke: var(--purple); stroke-width: 2; }
+.fig-frame .life { stroke: #b9b0a3; stroke-width: 1.2; stroke-dasharray: 4 6; }
+.fig-frame .sep { stroke: var(--line); stroke-width: 1; }
+.fig-frame .dot { fill: var(--ink); }
+.fig-frame .dot.bad { fill: var(--coral); }
+.fig-frame .dot.warn { fill: var(--orange); }
+.fig-frame .dot.good { fill: var(--green); }
+.fig-frame .dot.info { fill: var(--purple); }
+.fig-frame .ah { fill: var(--ink); }
+.fig-frame .ah-bad { fill: var(--coral); }
+.fig-frame .ah-warn { fill: var(--orange); }
+.fig-frame .ah-good { fill: var(--green); }
+.fig-frame .ah-info { fill: var(--purple); }
+.fig-frame .badge circle { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.fig-frame .badge.warn circle { fill: var(--orange); }
+.fig-frame .badge.good circle { fill: var(--green); }
+.fig-frame .badge.info circle { fill: var(--purple); }
+.fig-frame .badge text { fill: #fff; }
+.fig-frame .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.fig-frame .axis { stroke: #9c9386; stroke-width: 1.2; }
+.fig-frame .bar { fill: #b7a3e3; }
+.fig-frame .bar.bad { fill: var(--coral); }
+.fig-frame .bar.warn { fill: #d9822b; }
+.fig-frame .bar.good { fill: var(--green); }
+.fig-frame .bar.info { fill: var(--purple); }
+.fig-frame .series { stroke: var(--purple); stroke-width: 2.2; fill: none; }
+.fig-frame .series.bad { stroke: var(--coral); }
+.fig-frame .series.warn { stroke: var(--orange); }
+.fig-frame .series.good { stroke: var(--green); }
+.fig-frame .series.info { stroke: var(--teal); }
+.fig-frame .pt { fill: var(--purple); }
+.fig-frame .pt.bad { fill: var(--coral); }
+.fig-frame .pt.warn { fill: var(--orange); }
+.fig-frame .pt.good { fill: var(--green); }
+.fig-frame .pt.info { fill: var(--teal); }
+.fig-frame .lead { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.fig-frame .lead.bad { stroke: var(--coral); }
+.fig-frame .lead.warn { stroke: var(--orange); }
+.fig-frame .lead.good { stroke: var(--green); }
+.fig-frame .lead.info { stroke: var(--purple); }
+.fig-frame .lnk { fill: #54328f; text-decoration: underline; }
+.fig-frame a:hover .lnk { fill: var(--coral); }
+.fig-frame .hit { fill: transparent; cursor: help; }
+.fig-frame .hit:hover { fill: rgba(99, 64, 167, 0.07); }
+
+/* ===== Wave 2 (2026-12-04): strip, fork, events, limits, horizontal bars, compare, decide, code marks, table modes ===== */
+
+/* diagrams: pending or skipped stages, label halos, chart events and limits, horizontal bar extras */
+.fig-frame .box.pending { fill: #fbfaf7; stroke-dasharray: 6 5; }
+.fig-frame .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.fig-frame .evline { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.fig-frame .evline.bad { stroke: var(--coral); }
+.fig-frame .evline.warn { stroke: var(--orange); }
+.fig-frame .evline.good { stroke: var(--green); }
+.fig-frame .evline.info { stroke: var(--purple); }
+.fig-frame .evband { fill: rgba(99, 64, 167, 0.08); }
+.fig-frame .evband.bad { fill: rgba(184, 61, 80, 0.1); }
+.fig-frame .evband.warn { fill: rgba(163, 79, 18, 0.1); }
+.fig-frame .evband.good { fill: rgba(22, 103, 68, 0.1); }
+.fig-frame .limit { stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.fig-frame .limit.bad { stroke: var(--coral); }
+.fig-frame .limit.warn { stroke: var(--orange); }
+.fig-frame .limit.good { stroke: var(--green); }
+.fig-frame .limit.info { stroke: var(--purple); }
+.fig-frame .tick { stroke: var(--ink); stroke-width: 3; }
+.fig-frame .tick.bad { stroke: var(--coral); }
+.fig-frame .bar.alt { fill: #7fcfc5; }
+.fig-frame .bar.range { opacity: 0.92; }
+
+/* compare: before and after, change computed */
+table.grid.compare td:nth-child(2), table.grid.compare td:nth-child(3) { white-space: nowrap; }
+table.grid.compare .cmp-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; }
+table.grid.compare td.cmp-change { font-weight: 800; white-space: nowrap; }
+table.grid.compare td.cmp-change.good { color: var(--green); background: var(--green-soft); }
+table.grid.compare td.cmp-change.bad { color: var(--coral); background: var(--coral-soft); }
+table.grid.compare td.cmp-change.warn { color: #7b360d; background: var(--orange-soft); }
+table.grid.compare .cmp-word { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+table.grid.compare td.cmp-viz { min-width: 140px; }
+.cmp-bars { display: grid; gap: 3px; }
+.cmp-bars span { display: block; height: 8px; min-width: 2px; border-radius: 4px; }
+.cmp-a, .cmp-key.a { background: #cbc3b6; }
+.cmp-b, .cmp-key.b { background: #b7a3e3; }
+.cmp-b.good { background: var(--green); }
+.cmp-b.bad { background: var(--coral); }
+.cmp-b.warn { background: #d9822b; }
+.cmp-key { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 8px; border-radius: 3px; vertical-align: 0.05em; }
+
+/* decide: questions the reader answers on the page */
+.decide { margin: 16px 0 22px; padding: 18px 20px; border: 2px solid #cdbbf1; border-radius: 20px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow); }
+.decide-item { margin: 0 0 14px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.decide-item legend { padding: 0; font-weight: 900; font-size: 1.02rem; }
+.decide-item .dn { display: inline-grid; width: 1.6em; height: 1.6em; margin-right: 6px; place-items: center; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.8em; }
+.decide .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide .opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.decide .opt:has(input:checked) { border-color: var(--purple); background: var(--purple-soft); }
+.decide .opt.rec { border-style: dashed; border-color: var(--purple); }
+.decide .rec-tag { padding: 1px 7px; border-radius: 999px; color: #523588; background: var(--purple-soft); font-size: 0.7rem; font-weight: 900; text-transform: uppercase; }
+.decide .why { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.decide-note { display: grid; gap: 4px; margin: 4px 0 12px; font-weight: 800; }
+.decide-note textarea, .decide-out { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.decide-out { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.86rem; min-height: 6em; }
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.decide-copy { padding: 9px 16px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(135deg, var(--coral), var(--purple)); font: inherit; font-weight: 900; cursor: pointer; }
+.decide-copy:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.decide-status { color: var(--green); font-weight: 800; }
+@media print { .decide-bar, .decide-out, .decide-note { display: none; } }
+
+/* code lines: location header, line numbers, diff colors, marked lines; light card by default, the work kit's
+   stronger tints on the dark card ("theme": "dark") */
+.code-loc { padding: 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; color: var(--ink); background: #f4f1ea; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+.code-loc a { color: #54328f; }
+.code-loc + pre.code { margin-top: 0; border-radius: 0 0 18px 18px; }
+.code-card.dark .code-loc { color: #f4f1ea; background: #3b3541; border-color: #3b3541; }
+.code-card.dark .code-loc a { color: #c9b5ee; }
+pre.code.lines { padding-left: 10px; }
+pre.code.lines code { display: block; min-width: max-content; }
+pre.code .cl { display: block; padding: 0 8px; border-left: 3px solid transparent; white-space: pre; }
+pre.code .cn { display: inline-block; width: 3.4em; margin-right: 10px; color: #857e73; text-align: right; user-select: none; }
+pre.code .cl .mk { margin: 0 6px 0 -2px; font-size: 0.72em; }
+pre.code.diff .add { background: rgba(46, 160, 67, 0.14); }
+pre.code.diff .del { background: rgba(248, 81, 73, 0.13); }
+pre.code.diff .hunk { color: var(--purple); }
+pre.code .mk-bad { background: rgba(184, 61, 80, 0.13); border-left-color: var(--coral); }
+pre.code .mk-warn { background: rgba(217, 130, 43, 0.16); border-left-color: #d9822b; }
+pre.code .mk-good { background: rgba(22, 103, 68, 0.13); border-left-color: var(--green); }
+pre.code .mk-info { background: rgba(99, 64, 167, 0.12); border-left-color: var(--purple); }
+.code-card.dark pre.code .cn { color: #a39d93; }
+.code-card.dark pre.code.diff .add { background: rgba(46, 160, 67, 0.26); }
+.code-card.dark pre.code.diff .del { background: rgba(248, 81, 73, 0.24); }
+.code-card.dark pre.code.diff .hunk { color: #c9b5ee; }
+.code-card.dark pre.code .mk-bad { background: rgba(184, 61, 80, 0.34); border-left-color: #ff8a9b; }
+.code-card.dark pre.code .mk-warn { background: rgba(217, 130, 43, 0.3); border-left-color: #f0b46b; }
+.code-card.dark pre.code .mk-good { background: rgba(22, 103, 68, 0.38); border-left-color: #7ad7a4; }
+.code-card.dark pre.code .mk-info { background: rgba(99, 64, 167, 0.4); border-left-color: #c9b5ee; }
+ul.code-notes { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* tables: picked row or column, timeline rail and gaps, status tally, heat shading */
+/* a picked row tints only plain cells: result fills (pass, fail, na, ok, warn) and heat shades keep their color */
+table.grid tr.pick td:not(.pass):not(.fail):not(.na):not(.ok):not(.warn):not(.heat-1):not(.heat-2):not(.heat-3):not(.heat-4):not(.heat-5) { background: #f5efff; }
+table.grid tr.pick td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+/* a picked column keeps its cells' result colors; only its edges and header mark the pick */
+table.grid td.pick { box-shadow: inset 3px 0 0 var(--purple), inset -3px 0 0 var(--purple); }
+table.grid th.pick { background: #f5efff; }
+table.grid th.pick { box-shadow: inset 0 -3px 0 var(--purple); }
+.pick-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; color: #fff; background: var(--purple); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+table.grid.timeline td:first-child { position: relative; padding-left: 30px; }
+table.grid.timeline td:first-child::before { position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: #d9cdf3; content: ""; }
+table.grid.timeline td:first-child::after { position: absolute; left: 8px; top: 15px; width: 10px; height: 10px; border: 2px solid var(--purple); border-radius: 999px; background: #fff; content: ""; }
+.tl-delta { display: block; margin-top: 2px; color: var(--muted); font-size: 0.78rem; font-weight: 800; }
+table.grid tr.tl-gap td { padding: 6px 14px 6px 30px; color: #7b360d; font-style: italic; font-weight: 800; text-align: left; background: repeating-linear-gradient(135deg, var(--orange-soft) 0 10px, #fff8ea 10px 20px); }
+.tally { margin: 14px 0 6px; }
+.tally-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #eee9e0; }
+.tally-bar .tseg + .tseg { border-left: 2px solid #fff; }
+.tseg.pass, .tseg.ok, .tl.pass, .tl.ok { background: var(--green); }
+.tseg.warn, .tl.warn { background: #d9822b; }
+.tseg.fail, .tl.fail { background: var(--coral); }
+.tseg.info, .tl.info { background: var(--purple); }
+.tseg.na, .tl.na { background: #b9b0a3; }
+.tseg.none, .tl.none { background: #d8d2c6; }
+.tally-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 0.88rem; }
+.tally-legend .tl { padding-left: 14px; background-size: 10px 10px; background-repeat: no-repeat; background-position: 0 50%; background-clip: content-box; }
+.tally-legend .tl { position: relative; background: none; }
+.tally-legend .tl::before { position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; content: ""; }
+.tally-legend .tl.pass::before, .tally-legend .tl.ok::before { background: var(--green); }
+.tally-legend .tl.warn::before { background: #d9822b; }
+.tally-legend .tl.fail::before { background: var(--coral); }
+.tally-legend .tl.info::before { background: var(--purple); }
+.tally-legend .tl.na::before { background: #b9b0a3; }
+.tally-legend .tl.none::before { background: #d8d2c6; }
+table.grid td.heat-1 { background: #f8f4ff; }
+table.grid td.heat-2 { background: #ece3fd; }
+table.grid td.heat-3 { background: #ddcdf8; }
+table.grid td.heat-4 { background: #c9b2f0; }
+table.grid td.heat-5 { background: #b293e6; font-weight: 800; }
+.heat-note { margin: 6px 0 0; color: var(--muted); font-size: 0.86rem; }
+table.grid.timeline tr.tl-gap td::after { display: none; }
+
+/* ===== Fact cards, timeline and visuals (2026-11-15/30), kept in the merge of 2026-12-04 ===== */
 
 /* Math (MathML; LaTeX source when latex2mathml is missing), quotes, figures, link cards. */
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif; }
@@ -980,7 +1394,8 @@ p math, li math, td math { font-size: 1.08em; }
 .figure figcaption { margin-top: 10px; color: var(--muted); font-size: 0.92rem; text-align: center; }
 .figure-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .figure-row .figure { margin: 0; }
-.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 18px 0; }
+/* link cards follow the layout guard: at most 3 per row */
+.link-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, calc((100% - 28px) / 3))), 1fr)); align-items: start; margin: 18px 0; }
 .link-card { display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: #fff;
              box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
 .link-card:hover { border-color: #cdbbf1; }
@@ -988,17 +1403,13 @@ p math, li math, td math { font-size: 1.08em; }
 .link-card strong { display: block; margin: 2px 0 4px; font-size: 1.05rem; }
 .link-card span { color: var(--muted); font-size: 0.92rem; }
 
-ul.bullets { margin: 0 0 14px; padding-left: 22px; }
-ul.bullets li { margin: 4px 0; }
-.muted { color: var(--muted); }
-.small { font-size: 0.86rem; }
-
 /* Controls carried over from the ensemble tracker: blockers, direction shifts, compromises (fact cards), timeline,
-   and the hero note's progress ring. */
+   and the hero note's progress ring. Fact cards follow the layout guard (at most 3 per row, top-aligned). */
 .fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, calc((100% - 36px) / 3))), 1fr));
   gap: 18px;
+  align-items: start;
 }
 .fact-card {
   padding: 24px;
@@ -1015,9 +1426,13 @@ ul.bullets li { margin: 4px 0; }
 .fact-row { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .fact-row strong { color: var(--ink); }
+.table-wrap + .fact-grid,
+.table-wrap + .link-grid { margin-top: 22px; }
 
-.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.timeline li {
+/* ol.timeline (the timeline control), not table.grid.timeline (a table's timeline mode): a bare .timeline rule
+   would turn that table into a grid. */
+ol.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+ol.timeline li {
   display: grid;
   grid-template-columns: minmax(170px, 0.28fr) 1fr;
   gap: 16px;
@@ -1027,9 +1442,9 @@ ul.bullets li { margin: 4px 0; }
   border-radius: 14px;
   background: #fff;
 }
-.timeline .when { color: var(--purple); font-weight: 900; }
-.timeline p { margin: 0; }
-.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
+ol.timeline .when { color: var(--purple); font-weight: 900; }
+ol.timeline p { margin: 0; }
+ol.timeline .who { margin-top: 4px; color: var(--muted); font-size: 0.86rem; font-weight: 800; }
 
 .note-ring { display: flex; gap: 14px; align-items: center; margin: 16px 0 4px; color: var(--purple); font-weight: 900; }
 .ring { width: 78px; height: 78px; flex: none; }
@@ -1038,8 +1453,7 @@ ul.bullets li { margin: 4px 0; }
 .ring text { font-size: 22px; font-weight: 900; fill: var(--ink); }
 
 @media (max-width: 650px) {
-  .timeline li { grid-template-columns: 1fr; }
-  .fact-grid { grid-template-columns: 1fr; }
+  ol.timeline li { grid-template-columns: 1fr; }
 }
 
 /* Course extras for "Attention Is All You Need, Explained", appended to the work-summary kit theme.
@@ -1115,11 +1529,20 @@ p math, li math, td math { font-size: 1.08em; }
    font draws the letter l almost like the digit 1. Teal = a piece, purple = the end-of-word marker. */
 .piece { display: inline-block; min-width: 1.5em; margin: 2px 0; padding: 0 6px; border: 1.4px solid #006f69; border-radius: 7px; background: #dff8f4; color: #2e2a33; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 0.88em; font-weight: 700; line-height: 1.55; text-align: center; white-space: nowrap; }
 .piece.end { border-color: #6340a7; background: #eee6ff; }
+
+/* Prose, bullet lists and table notes use the full content width, like the tables, figures and code beside them.
+   The kit keeps prose to a reading width (1180px, notes 880px); on a wide screen the course text then stopped
+   halfway across the page next to full-width tables, which the owner found broken (#16, 2026-12-09). */
+main section > p, ul.bullets, ol.bullets, .section-intro { max-width: none; }
+
+/* Chapter 22 groups related paper readings under one section; each reading keeps a sub-heading. */
+h3.reading-sub { margin: 34px 0 12px; color: var(--purple); font-size: 1.35rem; font-weight: 900; }
+h3.reading-sub:first-child { margin-top: 6px; }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to the report</a>
-<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🔤</span> Part I · Foundations (zero ML assumed) · Chapter 01</div><h1>The job: translating sequences of tokens <span class=paint>tokens, and one at a time</span></h1><p class="lede">What the machine is for (turn one sequence into another), what it actually reads (tokens, not words), and how it writes (one token at a time, forever looking over its own shoulder). 🔤</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §1, §3, §5.1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="9% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="23.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">9%</text></svg><span>Stop 2 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain sequence transduction with the paper's own notation</p><p>• run byte-pair encoding by hand on a toy corpus</p><p>• write the autoregressive factorization and say what it means</p><p><a href="00-welcome.html">⬅️ 00</a> · <a href="../index.html">🏠 Home</a> · <a href="02-vectors-matrices.html">02 ➡️</a></p></aside></div></header>
+<header class="hero"><div class="shell hero-grid"><div><div class=eyebrow><span aria-hidden="true">🔤</span> Part I · Foundations (zero ML assumed) · Chapter 01</div><h1 class="long">The job: translating sequences of tokens <span class=paint>tokens, and one at a time</span></h1><p class="lede">What the machine is for (turn one sequence into another), what it actually reads (tokens, not words), and how it writes (one token at a time, forever looking over its own shoulder). 🔤</p></div><aside class="hero-note" aria-label="Report status"><span class=stamp>📄 Paper: §1, §3, §5.1</span><div class="note-ring"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="9% done"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" stroke-dasharray="23.8 263.9" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">9%</text></svg><span>Stop 2 of 23 on the climb</span></div><strong>🎯 By the end of this chapter you can</strong><p>• explain sequence transduction with the paper's own notation</p><p>• run byte-pair encoding by hand on a toy corpus</p><p>• write the autoregressive factorization and say what it means</p><p><a href="00-welcome.html">⬅️ 00</a> · <a href="../index.html">🏠 Home</a> · <a href="02-vectors-matrices.html">02 ➡️</a></p></aside></div></header>
 <nav class="jump-nav" aria-label="Sections"><div class="shell"><a href="#job">Sequence in, sequence out</a><a href="#tokens">The model never sees letters or words, it sees tokens</a><a href="#bpe">How a subword vocabulary is learned</a><a href="#paper-data">Datasets and vocabularies (§5.1)</a><a href="#autoregressive">Autoregressive generation</a><a href="#menu">Tokenizers, and ways to generate</a><a href="#quiz">Tokens and generation</a><a href="#where-next">Next ➡️</a></div></nav>
 <main class="shell" id="main-content"><section id="job" aria-labelledby="job-h"><p class=section-kicker><span aria-hidden="true">🧳</span> The job</p><h2 id="job-h">Sequence in, sequence out</h2><p>Before any attention, a question: what is the machine for? The paper calls it <strong>sequence transduction</strong>: turn one sequence of symbols into another. English sentence in, German sentence out. The output can be longer or shorter than the input, and word order can change (“the black cat” is “le chat noir” in French: the adjective jumps behind the noun). 🐈‍⬛</p><p>In code terms, the model is a function <code>fn translate(source: &amp;[Token]) -&gt; Vec&lt;Token&gt;</code>, except nobody writes its body by hand. It is learned from millions of example pairs. The paper's second task, <strong>constituency parsing</strong> (§6.3), uses the very same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols. For “The cat sat” the target looks roughly like <code>(S (NP DT NN) (VP VBD))</code>: a sentence made of a noun phrase (determiner + noun) and a verb phrase (a past-tense verb).</p><p><strong>How the machine is split.</strong> Think of a human interpreter. First they listen to the whole English sentence and form an understanding of it, word by word but with the whole sentence in mind: that is the <strong>encoder</strong>. Then they speak German one word at a time, at every word glancing back at their understanding of the source and at what they have already said: that is the <strong>decoder</strong>. Chapters 07 to 13 build both halves; this chapter is about the symbols that go in and come out.</p><blockquote class="paper-quote"><p>“Here, the encoder maps an input sequence of symbol representations (x1, ..., xn) to a sequence of continuous representations z = (z1, ..., zn). Given z, the decoder then generates an output sequence (y1, ..., ym) of symbols one element at a time.”</p><span class="src">📄 The paper, §3 Model Architecture</span></blockquote><p>That sentence, decoded on the example this course follows from chapter to chapter (the source has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi></mrow></math> tokens <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>x</mi><mi>n</mi></msub></mrow></math>, the output has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi></mrow></math> tokens <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>y</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>y</mi><mi>m</mi></msub></mrow></math>):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Symbol</th><th>What it is</th><th>In the example</th></tr></thead><tbody><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>x</mi><mi>n</mi></msub></mrow></math></td><td>the source tokens, all known up front</td><td><code>The</code> <code>cat</code> <code>sat</code>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>n</mi><mo>&#x0003D;</mo><mn>3</mn></mrow></math></td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>z</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>z</mi><mi>n</mi></msub></mrow></math></td><td>the encoder's output: one vector (a list of numbers, Chapter 02) per source token, each describing that word <strong>in the context of the whole sentence</strong></td><td>3 vectors of 512 numbers each in the paper's base model: a 3 × 512 matrix</td></tr><tr><td><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>y</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>y</mi><mi>m</mi></msub></mrow></math></td><td>the output tokens, produced one at a time</td><td><code>Die</code> <code>Katze</code> <code>saß</code> <code>&lt;eos&gt;</code>, so <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi><mo>&#x0003D;</mo><mn>4</mn></mrow></math> (the last token means “done”)</td></tr></tbody></table></div><p class="section-intro">Nothing forces <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>m</mi><mo>&#x0003D;</mo><mi>n</mi></mrow></math>. “Thank you very much” (4 words) becomes “Vielen Dank” (2 words). The decoder simply keeps going until it produces <code>&lt;eos&gt;</code>.</p><p><strong>Where the function body comes from.</strong> From examples: about 4.5 million pairs of (English sentence, German translation). Training nudges the model's numbers until, for each pair, the model gives the real translation a high probability. Chapter 03 shows how that nudging works and Chapter 04 how “high probability” is measured. Nobody ever tells the model a grammar rule.</p></section><section id="tokens" aria-labelledby="tokens-h"><p class=section-kicker><span aria-hidden="true">🔤</span> Tokens</p><h2 id="tokens-h">The model never sees letters or words, it sees tokens</h2><p>Computers need a finite menu of symbols. Three obvious choices, each with a problem:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" role="img" aria-label="One sentence tokenized as characters, as words, and as subwords" style="max-width:1000px"><title>One sentence tokenized as characters, as words, and as subwords</title><defs></defs><text x="20.0" y="46.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#b83d50" text-anchor="start">🔡 characters</text><rect x="160.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="171.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">T</text><rect x="185.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="197.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">h</text><rect x="210.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="222.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="236.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="248.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="261.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="273.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">c</text><rect x="287.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="298.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="312.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="324.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="338.1" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="349.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="363.5" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="375.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="389.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="400.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="414.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="426.1" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">r</text><rect x="439.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="451.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="465.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="477.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="490.7" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="502.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">u</text><rect x="516.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="527.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="541.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="553.3" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">b</text><rect x="567.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="578.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="592.5" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="604.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="617.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="629.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">i</text><rect x="643.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="655.1" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="668.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="680.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">v</text><rect x="694.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="706.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">a</text><rect x="719.7" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="731.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">b</text><rect x="745.1" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="756.8" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="770.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="782.3" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><rect x="796.0" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="807.7" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">␣</text><rect x="821.4" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="833.2" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="846.9" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="858.6" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="872.3" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="884.0" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">u</text><rect x="897.8" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="909.5" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="923.2" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="934.9" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">f</text><rect x="948.6" y="26.0" width="23.4" height="30.0" rx="8" fill="#ffe5e7" stroke="#b83d50" stroke-width="1.4"/><text x="960.4" y="45.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><text x="160.0" y="82.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">32 tokens · tiny vocabulary (~100), very long sequences</text><text x="20.0" y="138.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#a34f12" text-anchor="start">📖 words</text><rect x="160.0" y="118.0" width="40.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="180.1" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="206.2" y="118.0" width="48.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="230.3" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">cats</text><rect x="260.4" y="118.0" width="40.2" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="280.5" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">are</text><rect x="306.6" y="118.0" width="112.7" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="363.0" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">unbelievably</text><rect x="425.3" y="118.0" width="64.4" height="30.0" rx="8" fill="#fff0d8" stroke="#a34f12" stroke-width="1.4"/><text x="457.5" y="137.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">fluffy</text><text x="160.0" y="174.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">5 tokens · short sequences, but a huge vocabulary and no plan for unseen words</text><text x="20.0" y="230.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#006f69" text-anchor="start">🧩 subwords</text><rect x="160.0" y="210.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="180.1" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">The</text><rect x="206.2" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="230.3" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁cat</text><rect x="260.4" y="210.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="273.4" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="292.4" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="316.5" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁are</text><rect x="346.7" y="210.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="366.8" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁un</text><rect x="392.8" y="210.0" width="64.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="425.0" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">believ</text><rect x="463.2" y="210.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="487.3" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ably</text><rect x="517.4" y="210.0" width="64.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="549.6" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">▁fluff</text><rect x="587.8" y="210.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="600.8" y="229.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">y</text><text x="160.0" y="266.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#59647c" text-anchor="start" font-style="italic">9 tokens · the compromise: ~37,000 pieces, any word made of known characters can be spelled</text></svg><figcaption>Characters make sequences very long. Words make the vocabulary enormous and break on any word never seen in training. <strong>Subwords</strong> split rare words into frequent pieces (the ▁ marks “starts a new word”; this split is illustrative, not from a real tokenizer).</figcaption></figure><p><strong>Two costs pull in opposite directions.</strong> Every entry in the vocabulary needs its own row in the model's embedding table (Chapter 05): 512 learned numbers per entry in the paper's base model. And every token in a sentence is one more position that attention compares with every other position (Chapter 14), so that work grows with the square of the sentence length. The same example sentence under each choice:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Choice</th><th>Vocabulary entries</th><th>Embedding table (entries × 512)</th><th>Tokens in the example</th><th>Attention pairs (tokens × tokens)</th></tr></thead><tbody><tr><td>Characters</td><td>about 100</td><td>51,200</td><td>32</td><td>1,024</td></tr><tr><td>Words</td><td>say 500,000 (every form of every word)</td><td>256,000,000</td><td>5</td><td>25</td></tr><tr><td>Subwords, as in the paper</td><td>about 37,000</td><td>18,944,000</td><td>9</td><td>81</td></tr></tbody></table></div><p class="section-intro">How to read it: left columns are the cost of the vocabulary, right columns the cost of each sentence. Our count of the whole base model is about 63 million numbers (Chapter 13): a word vocabulary would need 4.1 times that for its table alone, while characters make the example 3.6 times longer than subwords and its attention 13 times more work. Subwords sit in the sweet spot.</p><p>Subword tokenizers keep common words whole (“The”, “are”) and spell rare words from pieces (“un”, “believ”, “ably”). The vocabulary stays a manageable size, any word made of characters the tokenizer knows can still be written (byte-level BPE, below, extends that to any text at all), and pieces like “un” or “ably” carry meaning the model can reuse. 🧩</p><p><strong>From text to what the model reads.</strong> Tokenizing is the first step of a short pipeline: text → pieces (the tokenizer) → ids (a plain dictionary lookup, like a <code>Dictionary&lt;string, int&gt;</code>) → vectors (the embedding table, Chapter 05). The network itself only ever sees ids, and from Chapter 05 on, the vectors they stand for. The next section builds a tiny tokenizer from scratch and ends with real ids.</p><p>If you have ever wondered why an LLM struggles to count the r's in “strawberry”: it may see something like “str” + “aw” + “berry”, not ten letters. Tokens are also what API bills and context windows are measured in. Now you know what you are paying for. 💸</p></section><section id="bpe" aria-labelledby="bpe-h"><p class=section-kicker><span aria-hidden="true">🧪</span> Byte-pair encoding</p><h2 id="bpe-h">How a subword vocabulary is learned</h2><p>We want a vocabulary of reusable <strong>pieces</strong>: whole words when they are common, smaller chunks when they are rare. The paper used <strong>byte-pair encoding</strong> (BPE, Sennrich et al. 2015) to learn those pieces from data, for English-German. The whole idea in one sentence: <strong>start from single letters, and keep gluing together the two neighbouring pieces that appear side by side most often in the training text.</strong> Every glue step creates one new piece. Do it 37,000 times and you have the paper's vocabulary. 🧩</p><p>Think of a phone keyboard that learns your habits: if you type “th” constantly, it would make sense to give “th” its own key. Then maybe “the”. BPE does exactly that, automatically, by counting. Below is the full process on a tiny example, every number computed by the Rust crate (and re-counted by Python).</p><p><strong>Step 1: the training text.</strong> Real training uses millions of sentences. To keep it small, the BPE paper's example pretends the entire training text contains just four distinct words, repeated: “low” 5 times, “lower” 2 times, “newest” 6 times and “widest” 3 times (16 words in total). Order and sentences do not matter for BPE, only which words occur and how often. Each word starts out split into single letters, plus a special end marker <span class="piece end">&lt;/w&gt;</span>:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="The toy training text: four words and their counts, each split into letters plus an end marker" style="max-width:1000px"><title>The toy training text: four words and their counts, each split into letters plus an end marker</title><defs></defs><text x="20.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">word in the training text</text><text x="300.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">step 0: the same word as single letters, plus &lt;/w&gt; (end of word)</text><rect x="20.0" y="38.0" width="120.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="80.0" y="61.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="150.0" y="42.0" width="110.0" height="28.0" rx="14" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="205.0" y="60.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">appears 5×</text><rect x="300.0" y="41.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="315.0" y="60.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="336.0" y="41.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="351.0" y="60.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="372.0" y="41.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="387.0" y="60.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="408.0" y="41.0" width="46.0" height="30.0" rx="7" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="431.0" y="60.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><rect x="20.0" y="90.0" width="120.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="80.0" y="113.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">lower</text><rect x="150.0" y="94.0" width="110.0" height="28.0" rx="14" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="205.0" y="112.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">appears 2×</text><rect x="300.0" y="93.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="315.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="336.0" y="93.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="351.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="372.0" y="93.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="387.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="408.0" y="93.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="423.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="444.0" y="93.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="459.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">r</text><rect x="480.0" y="93.0" width="46.0" height="30.0" rx="7" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="503.0" y="112.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><rect x="20.0" y="142.0" width="120.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="80.0" y="165.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">newest</text><rect x="150.0" y="146.0" width="110.0" height="28.0" rx="14" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="205.0" y="164.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">appears 6×</text><rect x="300.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="315.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="336.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="351.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="372.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="387.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="408.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="423.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="444.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="459.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="480.0" y="145.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="495.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="516.0" y="145.0" width="46.0" height="30.0" rx="7" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="539.0" y="164.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><rect x="20.0" y="194.0" width="120.0" height="36.0" rx="12" fill="#fff0d8" stroke="#a34f12" stroke-width="1.8"/><text x="80.0" y="217.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#2e2a33" text-anchor="middle">widest</text><rect x="150.0" y="198.0" width="110.0" height="28.0" rx="14" fill="#ffffff" stroke="#ded8ce" stroke-width="1.8"/><text x="205.0" y="216.2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#2e2a33" text-anchor="middle">appears 3×</text><rect x="300.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="315.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="336.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="351.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">i</text><rect x="372.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="387.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">d</text><rect x="408.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="423.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="444.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="459.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="480.0" y="197.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="495.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="516.0" y="197.0" width="46.0" height="30.0" rx="7" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="539.0" y="216.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text></svg><figcaption>The starting point: every letter is its own piece. The marker <span class="piece end">&lt;/w&gt;</span> means “the word ends here”, so the learned pieces can tell a word-ending “est” (as in newest) from an “est” in the middle of a word (as in “estimate”).</figcaption></figure><p><strong>Step 2: count neighbouring pairs.</strong> Look at every two pieces that sit next to each other inside a word, and count how often that pair occurs in the whole training text. A word that appears 6 times contributes 6 to the count of each of its pairs. Round 1's top pairs:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Pair of neighbours</th><th>Where it occurs</th><th>Count</th></tr></thead><tbody><tr><td><span class="piece">e</span> + <span class="piece">s</span></td><td>newest (6×) + widest (3×)</td><td><strong>6 + 3 = 9</strong></td></tr><tr><td><span class="piece">s</span> + <span class="piece">t</span></td><td>newest (6×) + widest (3×)</td><td><strong>6 + 3 = 9</strong></td></tr><tr><td><span class="piece">t</span> + <span class="piece end">&lt;/w&gt;</span></td><td>newest (6×) + widest (3×)</td><td><strong>6 + 3 = 9</strong></td></tr><tr><td><span class="piece">w</span> + <span class="piece">e</span></td><td>lower (2×) + newest (6×)</td><td>2 + 6 = 8</td></tr><tr><td><span class="piece">l</span> + <span class="piece">o</span></td><td>low (5×) + lower (2×)</td><td>5 + 2 = 7</td></tr><tr><td><span class="piece">o</span> + <span class="piece">w</span></td><td>low (5×) + lower (2×)</td><td>5 + 2 = 7</td></tr></tbody></table></div><p class="section-intro">Three pairs tie at 9. The rule in our code: on a tie, take the alphabetically first pair, so <span class="piece">e</span> + <span class="piece">s</span> wins. (Any fixed tie rule works; it only has to be the same every time.)</p><p><strong>Step 3: merge the winner everywhere.</strong> Wherever <span class="piece">e</span> is directly followed by <span class="piece">s</span>, replace the two pieces with one new piece <span class="piece">es</span>. That is one learned rule: <span class="piece">e</span> + <span class="piece">s</span> → <span class="piece">es</span>. After round 1 the words look like this (only newest and widest contain e followed by s, so only they change):</p><div class="table-wrap"><table class="grid"><thead><tr><th>Word</th><th>Before round 1</th><th>After round 1</th></tr></thead><tbody><tr><td>low</td><td><span class="piece">l</span> <span class="piece">o</span> <span class="piece">w</span> <span class="piece end">&lt;/w&gt;</span></td><td><span class="piece">l</span> <span class="piece">o</span> <span class="piece">w</span> <span class="piece end">&lt;/w&gt;</span> (unchanged)</td></tr><tr><td>lower</td><td><span class="piece">l</span> <span class="piece">o</span> <span class="piece">w</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td><td><span class="piece">l</span> <span class="piece">o</span> <span class="piece">w</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span> (unchanged)</td></tr><tr><td>newest</td><td><span class="piece">n</span> <span class="piece">e</span> <span class="piece">w</span> <span class="piece">e</span> <span class="piece">s</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span></td><td><span class="piece">n</span> <span class="piece">e</span> <span class="piece">w</span> <span class="piece">es</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span> ✨ changed</td></tr><tr><td>widest</td><td><span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">e</span> <span class="piece">s</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span></td><td><span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">es</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span> ✨ changed</td></tr></tbody></table></div><p><strong>Step 4: repeat.</strong> Count again on the new pieces, merge the new winner, record the rule, and so on. Each round adds one piece to the vocabulary. Here are all ten rounds; the last column shows only the words that changed in that round:</p><div class="table-wrap"><table class="grid"><thead><tr><th>Round</th><th>Top neighbour pairs (count)</th><th>Rule learned</th><th>Words that changed</th></tr></thead><tbody><tr><td>1</td><td><span class="piece">e</span> + <span class="piece">s</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">s</span> + <span class="piece">t</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">t</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">w</span> + <span class="piece">e</span>:&nbsp;8</td><td><span class="piece">e</span> + <span class="piece">s</span> → <span class="piece">es</span></td><td>newest: <span class="piece">n</span> <span class="piece">e</span> <span class="piece">w</span> <span class="piece">es</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span><br>widest: <span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">es</span> <span class="piece">t</span> <span class="piece end">&lt;/w&gt;</span></td></tr><tr><td>2</td><td><span class="piece">es</span> + <span class="piece">t</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">t</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">l</span> + <span class="piece">o</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">o</span> + <span class="piece">w</span>:&nbsp;7</td><td><span class="piece">es</span> + <span class="piece">t</span> → <span class="piece">est</span></td><td>newest: <span class="piece">n</span> <span class="piece">e</span> <span class="piece">w</span> <span class="piece">est</span> <span class="piece end">&lt;/w&gt;</span><br>widest: <span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">est</span> <span class="piece end">&lt;/w&gt;</span></td></tr><tr><td>3</td><td><span class="piece">est</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;9,&nbsp;&nbsp; <span class="piece">l</span> + <span class="piece">o</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">o</span> + <span class="piece">w</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">e</span> + <span class="piece">w</span>:&nbsp;6</td><td><span class="piece">est</span> + <span class="piece end">&lt;/w&gt;</span> → <span class="piece">est&lt;/w&gt;</span></td><td>newest: <span class="piece">n</span> <span class="piece">e</span> <span class="piece">w</span> <span class="piece">est&lt;/w&gt;</span><br>widest: <span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">est&lt;/w&gt;</span></td></tr><tr><td>4</td><td><span class="piece">l</span> + <span class="piece">o</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">o</span> + <span class="piece">w</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">e</span> + <span class="piece">w</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">n</span> + <span class="piece">e</span>:&nbsp;6</td><td><span class="piece">l</span> + <span class="piece">o</span> → <span class="piece">lo</span></td><td>low: <span class="piece">lo</span> <span class="piece">w</span> <span class="piece end">&lt;/w&gt;</span><br>lower: <span class="piece">lo</span> <span class="piece">w</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td></tr><tr><td>5</td><td><span class="piece">lo</span> + <span class="piece">w</span>:&nbsp;7,&nbsp;&nbsp; <span class="piece">e</span> + <span class="piece">w</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">n</span> + <span class="piece">e</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">w</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;6</td><td><span class="piece">lo</span> + <span class="piece">w</span> → <span class="piece">low</span></td><td>low: <span class="piece">low</span> <span class="piece end">&lt;/w&gt;</span><br>lower: <span class="piece">low</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td></tr><tr><td>6</td><td><span class="piece">e</span> + <span class="piece">w</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">n</span> + <span class="piece">e</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">w</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">low</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;5</td><td><span class="piece">e</span> + <span class="piece">w</span> → <span class="piece">ew</span></td><td>newest: <span class="piece">n</span> <span class="piece">ew</span> <span class="piece">est&lt;/w&gt;</span></td></tr><tr><td>7</td><td><span class="piece">ew</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">n</span> + <span class="piece">ew</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">low</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;5,&nbsp;&nbsp; <span class="piece">d</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;3</td><td><span class="piece">ew</span> + <span class="piece">est&lt;/w&gt;</span> → <span class="piece">ewest&lt;/w&gt;</span></td><td>newest: <span class="piece">n</span> <span class="piece">ewest&lt;/w&gt;</span></td></tr><tr><td>8</td><td><span class="piece">n</span> + <span class="piece">ewest&lt;/w&gt;</span>:&nbsp;6,&nbsp;&nbsp; <span class="piece">low</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;5,&nbsp;&nbsp; <span class="piece">d</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">i</span> + <span class="piece">d</span>:&nbsp;3</td><td><span class="piece">n</span> + <span class="piece">ewest&lt;/w&gt;</span> → <span class="piece">newest&lt;/w&gt;</span></td><td>newest: <span class="piece">newest&lt;/w&gt;</span></td></tr><tr><td>9</td><td><span class="piece">low</span> + <span class="piece end">&lt;/w&gt;</span>:&nbsp;5,&nbsp;&nbsp; <span class="piece">d</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">i</span> + <span class="piece">d</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">w</span> + <span class="piece">i</span>:&nbsp;3</td><td><span class="piece">low</span> + <span class="piece end">&lt;/w&gt;</span> → <span class="piece">low&lt;/w&gt;</span></td><td>low: <span class="piece">low&lt;/w&gt;</span></td></tr><tr><td>10</td><td><span class="piece">d</span> + <span class="piece">est&lt;/w&gt;</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">i</span> + <span class="piece">d</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">w</span> + <span class="piece">i</span>:&nbsp;3,&nbsp;&nbsp; <span class="piece">e</span> + <span class="piece">r</span>:&nbsp;2</td><td><span class="piece">d</span> + <span class="piece">est&lt;/w&gt;</span> → <span class="piece">dest&lt;/w&gt;</span></td><td>widest: <span class="piece">w</span> <span class="piece">i</span> <span class="piece">dest&lt;/w&gt;</span></td></tr></tbody></table></div><p class="section-intro">Rounds 1 to 3 build the common ending “est” + end of word, which appears 9 times. Rounds 4 and 5 build “low” (7 times: low and lower). Rounds 6 to 8 finish “newest” as one piece, because it is the most frequent word. The output of training is this ordered list of 10 rules, nothing else.</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 432" role="img" aria-label="How the word &#x27;newest&#x27; changes as the learned merges are applied in order" style="max-width:1000px"><title>How the word &#x27;newest&#x27; changes as the learned merges are applied in order</title><defs></defs><text x="20.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">merge rule (in the order learned)</text><text x="300.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">“newest” after applying the rules so far</text><text x="20.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">start: characters</text><rect x="300.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="409.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="428.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="441.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="460.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="473.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="492.0" y="32.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="516.1" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#1: e + s</text><rect x="300.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="68.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="412.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">es</text><rect x="434.1" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="447.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="466.1" y="68.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="490.2" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#2: es + t</text><rect x="300.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="104.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="416.1" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est</text><rect x="442.2" y="104.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="466.3" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#3: est + &lt;/w&gt;</text><rect x="300.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="140.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="432.2" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#4: l + o</text><rect x="300.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="313.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="345.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="176.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="377.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="176.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="432.2" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#5: lo + w</text><rect x="300.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="313.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="345.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="364.0" y="212.0" width="26.0" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="377.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="212.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="432.2" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#6: e + w</text><rect x="300.0" y="248.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="248.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="348.1" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ew</text><rect x="370.1" y="248.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="406.3" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#7: ew + est&lt;/w&gt;</text><rect x="300.0" y="284.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><rect x="332.0" y="284.0" width="88.5" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="376.3" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ewest&lt;/w&gt;</text><text x="20.0" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#8: n + ewest&lt;/w&gt;</text><rect x="300.0" y="320.0" width="96.6" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="348.3" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text><text x="20.0" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#9: low + &lt;/w&gt;</text><rect x="300.0" y="356.0" width="96.6" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="348.3" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text><text x="20.0" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#10: d + est&lt;/w&gt;</text><rect x="300.0" y="392.0" width="96.6" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="348.3" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text></svg><figcaption>The same story from one word's point of view. Read it top to bottom: each row is one rule, in the order it was learned; the chips show how “newest” is split after that rule. Teal rows changed the word; grey rows (like <span class="piece">l</span> + <span class="piece">o</span>) did not touch it because “newest” has no l followed by o.</figcaption></figure><p><strong>Using the rules on new text.</strong> To tokenize any word, even one never seen in training, split it into letters plus <span class="piece end">&lt;/w&gt;</span> and apply the learned rules <strong>in the order they were learned</strong>. Here is “lowest”, which is not in the training text at all:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 432" role="img" aria-label="How the word &#x27;lowest&#x27; changes as the learned merges are applied in order" style="max-width:1000px"><title>How the word &#x27;lowest&#x27; changes as the learned merges are applied in order</title><defs></defs><text x="20.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">merge rule (in the order learned)</text><text x="300.0" y="22.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">“lowest” after applying the rules so far</text><text x="20.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">start: characters</text><rect x="300.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="332.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="364.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="409.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><rect x="428.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="441.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><rect x="460.0" y="32.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="473.0" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="492.0" y="32.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="516.1" y="51.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#1: e + s</text><rect x="300.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="332.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="364.0" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="68.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="412.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">es</text><rect x="434.1" y="68.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="447.1" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><rect x="466.1" y="68.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="490.2" y="87.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#2: es + t</text><rect x="300.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="332.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="364.0" y="104.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="104.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="416.1" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est</text><rect x="442.2" y="104.0" width="48.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="466.3" y="123.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="20.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#3: est + &lt;/w&gt;</text><rect x="300.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="313.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><rect x="332.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="345.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><rect x="364.0" y="140.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="377.0" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="396.0" y="140.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="432.2" y="159.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#4: l + o</text><rect x="300.0" y="176.0" width="32.1" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="316.1" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">lo</text><rect x="338.1" y="176.0" width="26.0" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="351.1" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><rect x="370.1" y="176.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="406.3" y="195.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#6340a7" text-anchor="start">#5: lo + w</text><rect x="300.0" y="212.0" width="40.2" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="320.1" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="212.0" width="72.4" height="30.0" rx="8" fill="#dff8f4" stroke="#006f69" stroke-width="1.4"/><text x="382.4" y="231.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#6: e + w</text><rect x="300.0" y="248.0" width="40.2" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="320.1" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="248.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="382.4" y="267.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#7: ew + est&lt;/w&gt;</text><rect x="300.0" y="284.0" width="40.2" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="320.1" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="284.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="382.4" y="303.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#8: n + ewest&lt;/w&gt;</text><rect x="300.0" y="320.0" width="40.2" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="320.1" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="320.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="382.4" y="339.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#9: low + &lt;/w&gt;</text><rect x="300.0" y="356.0" width="40.2" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="320.1" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="356.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="382.4" y="375.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="20.0" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#59647c" text-anchor="start">#10: d + est&lt;/w&gt;</text><rect x="300.0" y="392.0" width="40.2" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="320.1" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><rect x="346.2" y="392.0" width="72.4" height="30.0" rx="8" fill="#f1efea" stroke="#ded8ce" stroke-width="1.4"/><text x="382.4" y="411.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text></svg><figcaption>Rule 1 (<span class="piece">e</span> + <span class="piece">s</span>) applies, then <span class="piece">es</span> + <span class="piece">t</span>, then <span class="piece">est</span> + <span class="piece end">&lt;/w&gt;</span>, then <span class="piece">l</span> + <span class="piece">o</span> and <span class="piece">lo</span> + <span class="piece">w</span>. The remaining rules find nothing to merge. Result: two pieces, <span class="piece">low</span> <span class="piece">est&lt;/w&gt;</span>, both learned from other words. 🎉</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Word</th><th>Pieces after applying all 10 rules</th><th>Why</th></tr></thead><tbody><tr><td>low</td><td><span class="piece">low&lt;/w&gt;</span></td><td>in training 5 times: became one piece (rule 9)</td></tr><tr><td>lower</td><td><span class="piece">low</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td><td>the “er” ending appeared only twice, so no rule was learned for it (yet)</td></tr><tr><td>newest</td><td><span class="piece">newest&lt;/w&gt;</span></td><td>the most frequent word: one piece (rules 6 to 8)</td></tr><tr><td>widest</td><td><span class="piece">w</span> <span class="piece">i</span> <span class="piece">dest&lt;/w&gt;</span></td><td><span class="piece">est&lt;/w&gt;</span> is shared, and <span class="piece">dest&lt;/w&gt;</span> was learned too (rule 10), but <span class="piece">w</span> and <span class="piece">i</span> stay letters</td></tr><tr><td>lowest</td><td><span class="piece">low</span> <span class="piece">est&lt;/w&gt;</span></td><td>never seen, yet built from two learned pieces 🎉</td></tr><tr><td>newer</td><td><span class="piece">n</span> <span class="piece">ew</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td><td>never seen: <span class="piece">ew</span> is a learned piece, the rest are letters</td></tr><tr><td>wider</td><td><span class="piece">w</span> <span class="piece">i</span> <span class="piece">d</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td><td>never seen, and no rule fits: all letters</td></tr></tbody></table></div><p class="section-intro">Each chip is one piece, and each piece becomes one token for the model. Common words end up as one token, rare words as a few, and a word made of known letters can always be spelled somehow. With more rounds, “lower” would eventually earn its own piece too.</p><p><strong>Step 5: from pieces to ids.</strong> The model does not read the pieces either; it reads numbers. The final vocabulary is every starting letter plus every learned piece, each given an id, the same way GPT-2's tokenizer lists its 256 starting bytes first and then its learned merges in order:</p><figure class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" role="img" aria-label="The toy vocabulary: every piece gets an id, letters first, then the pieces learned by the rules in order" style="max-width:1000px"><title>The toy vocabulary: every piece gets an id, letters first, then the pieces learned by the rules in order</title><defs></defs><text x="20.0" y="25.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">the letters seen in training, plus &lt;/w&gt;</text><rect x="20.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="35.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">d</text><text x="35.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 0</text><rect x="58.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="73.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">e</text><text x="73.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 1</text><rect x="96.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="111.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">i</text><text x="111.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 2</text><rect x="134.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="149.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">l</text><text x="149.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 3</text><rect x="172.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="187.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">n</text><text x="187.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 4</text><rect x="210.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="225.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">o</text><text x="225.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 5</text><rect x="248.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="263.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">r</text><text x="263.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 6</text><rect x="286.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="301.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">s</text><text x="301.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 7</text><rect x="324.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="339.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">t</text><text x="339.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 8</text><rect x="362.0" y="34.0" width="30.0" height="30.0" rx="7" fill="#dff8f4" stroke="#006f69" stroke-width="1.8"/><text x="377.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">w</text><text x="377.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 9</text><rect x="400.0" y="34.0" width="46.0" height="30.0" rx="7" fill="#eee6ff" stroke="#6340a7" stroke-width="1.8"/><text x="423.0" y="53.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">&lt;/w&gt;</text><text x="423.0" y="83.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 10</text><text x="20.0" y="113.5" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#59647c" text-anchor="start">the 10 pieces learned by the rules, in order</text><rect x="20.0" y="122.0" width="30.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="35.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">es</text><text x="35.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 11</text><rect x="58.0" y="122.0" width="38.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="77.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est</text><text x="77.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 12</text><rect x="104.0" y="122.0" width="70.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="139.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">est&lt;/w&gt;</text><text x="139.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 13</text><rect x="182.0" y="122.0" width="30.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="197.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">lo</text><text x="197.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 14</text><rect x="220.0" y="122.0" width="38.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="239.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low</text><text x="239.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 15</text><rect x="266.0" y="122.0" width="30.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="281.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ew</text><text x="281.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 16</text><rect x="304.0" y="122.0" width="86.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="347.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">ewest&lt;/w&gt;</text><text x="347.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 17</text><rect x="398.0" y="122.0" width="94.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="445.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">newest&lt;/w&gt;</text><text x="445.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 18</text><rect x="500.0" y="122.0" width="70.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="535.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">low&lt;/w&gt;</text><text x="535.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 19</text><rect x="578.0" y="122.0" width="78.0" height="30.0" rx="7" fill="#fff6c9" stroke="#c99a12" stroke-width="1.8"/><text x="617.0" y="141.6" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2e2a33" text-anchor="middle">dest&lt;/w&gt;</text><text x="617.0" y="171.8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#59647c" text-anchor="middle">id 20</text></svg><figcaption>The whole toy vocabulary: 21 pieces with ids 0 to 20. Teal: the letters that occur in the training text, plus <span class="piece end">&lt;/w&gt;</span>. Yellow: one new piece per rule, in the order learned. The ids are just positions in this list, like an enum.</figcaption></figure><div class="table-wrap"><table class="grid"><thead><tr><th>Word</th><th>Pieces</th><th>What the model receives</th></tr></thead><tbody><tr><td>lowest</td><td><span class="piece">low</span> <span class="piece">est&lt;/w&gt;</span></td><td>15, 13</td></tr><tr><td>newer</td><td><span class="piece">n</span> <span class="piece">ew</span> <span class="piece">e</span> <span class="piece">r</span> <span class="piece end">&lt;/w&gt;</span></td><td>4, 16, 1, 6, 10</td></tr></tbody></table></div><p class="section-intro">Tokenizing is now complete: text in, a list of ids out. Chapter 05 turns each id into a vector of numbers, and everything after that is arithmetic.</p><div class="callout"><strong>📏 From toy to the paper</strong> Same algorithm, bigger numbers: the paper ran it on about 4.5 million sentence pairs (English and German together) until it had about 37,000 pieces. Frequent words (“the”, “Haus”) become one token; rare ones (“unbelievably”) become a few. The model only ever sees the resulting token ids.</div><p>The same algorithm as code. Training (count pairs, merge the most frequent, record the rule, repeat):</p><div class="code-pair"><figure class="code-card lang-rust"><figcaption>🦀 Rust, from scratch · <code>code/rust/src/bpe.rs</code></figcaption><pre class="code"><code><span class="tk-com">/// Learns up to `num_merges` merge rules from `(word, frequency)` pairs.</span>
 <span class="tk-com">///</span>

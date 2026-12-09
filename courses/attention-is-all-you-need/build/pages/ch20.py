@@ -77,7 +77,7 @@ def build(N) -> dict:
     sections = [
         section(
             "growth", "🚀 From 65 million to hundreds of billions", "The same architecture, scaled up by a factor of thousands",
-            p("The paper's big model had 213 million parameters and trained for 3.5 days on 8 GPUs. Three years later GPT-3 had 175 billion. The architecture barely changed (Chapter 19); what changed was scale: parameters, data and compute, all growing together."),
+            p("The paper's larger model (the one it calls “big”, behind its best results) had 213 million parameters and trained for 3.5 days on 8 GPUs. Three years later GPT-3 had 175 billion. The architecture barely changed (Chapter 19); what changed was scale: parameters, data and compute, all growing together."),
             table(
                 ["Model", "Parameters", "Training tokens", "Tokens per parameter", "Training compute ≈ 6ND (FLOPs)"],
                 [[r["model"], f"{r['params']:.3g}", f"{r['tokens']:.3g}", f"{r['tokens_per_param']:.1f}", f"{r['flops']:.2e}"] for r in models],

@@ -115,6 +115,7 @@ def build(N) -> dict:
     sections = [
         section(
             "figure1", "🏗️ Figure 1, assembled", "Every box is a chapter you have already read",
+            p("The paper explains its whole model with a single diagram, its Figure 1, probably the most reproduced picture in AI (it has its own memes 🖼️). If you saw it before this course, it looked like a wall of boxes. By now you have built every box yourself, so here it is redrawn, with a map from each box to the chapter that explains it:"),
             figure(figure1(), "Redrawn after the paper's Figure 1. How to read it: data flows from the bottom up, the source on the left and the target on the right. Left: the encoder layer, repeated N = 6 times. Right: the decoder layer, repeated N = 6 times. Teal curves are residual connections (only drawn on the encoder side to keep it readable)."),
             table(
                 ["Box", "What it does", "Chapter"],
@@ -187,7 +188,7 @@ def build(N) -> dict:
         ),
         section(
             "params", "🔢 Counting 65 million parameters", "Where the knobs live",
-            p("Now the base model, $d_{\\text{model}} = 512$, $d_{ff} = 2048$, $h = 8$, $N = 6$, vocabulary 37,000, embeddings tied. Add up every matrix and bias vector:"),
+            p("The paper claims its base model has about 65 million parameters (its Table 3). Let us check that by counting, using the authors' settings gathered from the earlier chapters: 512 numbers per token ($d_{\\text{model}}$, Chapter 02), 2,048 in the middle of each feed-forward network ($d_{ff}$, Chapter 11), 8 attention heads ($h$, Chapter 09), 6 layers on each side ($N$), a vocabulary of about 37,000 pieces (Chapter 01) and one embedding table shared three ways (Chapter 05). Add up every matrix and bias vector:"),
             table(
                 ["Piece", "Formula", "Parameters"],
                 [
