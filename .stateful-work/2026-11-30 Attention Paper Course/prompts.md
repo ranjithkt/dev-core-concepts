@@ -87,3 +87,6 @@ Go.
 
 ## [#19] 2026-12-10 time unknown
 May be antigravity harness is not onboarded, you check.
+
+## [#20] 2026-12-11 time unknown
+Quick question, does that write-course already exist and you modified it or you create new skill?
