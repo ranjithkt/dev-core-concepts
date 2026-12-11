@@ -51,7 +51,7 @@
 - [x] Mirror to WSL ~/.agents/skills/write-course: 4 files, sha256 equal to Windows
 - [x] Links: Windows junction C:\Users\ranji\.cursor\skills-cursor\write-course -> C:\Users\ranji\.agents\skills\write-course (resolves via ~/.claude/skills too; Claude Code listed the skill live right after); WSL symlink ~/.cursor/skills-cursor/write-course -> ~/.agents/skills/write-course (resolves via ~/.claude/skills)
 - [x] sync-harness-rules: Windows --check showed only gemini STALE (every antigravity file ok); `sync-harness-rules gemini` wrote GEMINI.md, write-course at line 323. WSL --check all ok; WSL has no Gemini CLI and no bindings/gemini.md (gemini target errors there by design: FileNotFoundError, nothing written). OpenCode consumes shared agents-skills (recipe); ZCode native .agents/skills (WSL binding)
-- [ ] Commit + push dev-core-concepts .stateful-work; final report incl. agent-artifacts verdict (backup/restore + link records only; no auto-link of new skills, no Windows-WSL propagation, no Antigravity recipe)
+- [x] Commit + push dev-core-concepts .stateful-work (39aa101 + close-out); course-style-preferences memory points to the skill; final report incl. agent-artifacts verdict (backup/restore + link records only; no auto-link of new skills, no Windows-WSL propagation, no Antigravity recipe)
 
 ## Follow-up #16: newcomer framing of paper facts + full-width text (2026-12-09)
 Rule: assume the reader has NOT read the paper. First mention of a paper setting/result in a section → say it is the authors' choice/measurement, what it controls, why that value (or a shrug), where the course explains it; keep jokes. Tool: scratchpad scripts/paper_refs.py <course> chNN (lists trigger terms; * = first in chapter). Edit scripts via Write tool + raw strings.
