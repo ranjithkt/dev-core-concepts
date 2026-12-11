@@ -11,6 +11,12 @@ A home for **deeply-taught software engineering courses** — the kind that don'
 | **Code Organization Mastery** | [`courses/code-organization-mastery/`](courses/code-organization-mastery/README.md) | A repeatable method for going from *requirements → layers → classes/design patterns → structural "lingo" concepts (Engine, Pipeline, …)*, plus a comprehensive catalog of design patterns, OO principles, and role concepts — and how to **combine** them. |
 | **Attention Is All You Need, explained** | [`courses/attention-is-all-you-need/`](courses/attention-is-all-you-need/README.md) | A textbook that climbs from zero ML knowledge to the 2017 Transformer paper: tokens, linear algebra, softmax, embeddings, attention, multi-head, positional encoding, training, results, and how it became today's LLMs. HTML pages with SVG diagrams and MathML; every example in from-scratch Rust and in PyTorch, cross-checked number by number. |
 
+## 📊 Reports
+
+| Report | Folder | What it covers |
+|--------|--------|----------------|
+| **The papers inside every LLM** | [`reports/llm-architecture-papers/`](reports/llm-architecture-papers/README.md) | The research papers today's LLM architectures are built from (Transformer, RoPE, RMSNorm, SwiGLU, GQA, MLA, sparse and linear attention, Mixture of Experts, mHC, Engram, MTP and the training recipe), explained simply, plus a model-by-model matrix of who uses what as of 11 Dec 2026. One HTML page (`index.html`); every arXiv id checked against arXiv, key cells checked in the models' config files. |
+
 ## 🗂️ Repository conventions
 
 Every course under `courses/<course-slug>/` follows the same shape so they're easy to navigate:

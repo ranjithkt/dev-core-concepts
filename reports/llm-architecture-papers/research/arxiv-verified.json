@@ -1,0 +1,512 @@
+{
+ "2104.09864": {
+  "title": "RoFormer: Enhanced Transformer with Rotary Position Embedding",
+  "published": "2021-04-20",
+  "first_author": "Jianlin Su",
+  "n_authors": 6
+ },
+ "2309.17453": {
+  "title": "Efficient Streaming Language Models with Attention Sinks",
+  "published": "2023-09-29",
+  "first_author": "Guangxuan Xiao",
+  "n_authors": 5
+ },
+ "2108.12409": {
+  "title": "Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation",
+  "published": "2021-08-27",
+  "first_author": "Ofir Press",
+  "n_authors": 3
+ },
+ "2004.05150": {
+  "title": "Longformer: The Long-Document Transformer",
+  "published": "2020-04-10",
+  "first_author": "Iz Beltagy",
+  "n_authors": 3
+ },
+ "1512.03385": {
+  "title": "Deep Residual Learning for Image Recognition",
+  "published": "2015-12-10",
+  "first_author": "Kaiming He",
+  "n_authors": 4
+ },
+ "1706.03762": {
+  "title": "Attention Is All You Need",
+  "published": "2017-06-12",
+  "first_author": "Ashish Vaswani",
+  "n_authors": 8
+ },
+ "2302.05442": {
+  "title": "Scaling Vision Transformers to 22 Billion Parameters",
+  "published": "2023-02-10",
+  "first_author": "Mostafa Dehghani",
+  "n_authors": 42
+ },
+ "2405.04434": {
+  "title": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model",
+  "published": "2024-05-07",
+  "first_author": " DeepSeek-AI",
+  "n_authors": 157
+ },
+ "2010.04245": {
+  "title": "Query-Key Normalization for Transformers",
+  "published": "2020-10-08",
+  "first_author": "Alex Henry",
+  "n_authors": 4
+ },
+ "1911.02150": {
+  "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+  "published": "2019-11-06",
+  "first_author": "Noam Shazeer",
+  "n_authors": 1
+ },
+ "2002.04745": {
+  "title": "On Layer Normalization in the Transformer Architecture",
+  "published": "2020-02-12",
+  "first_author": "Ruibin Xiong",
+  "n_authors": 10
+ },
+ "2002.05202": {
+  "title": "GLU Variants Improve Transformer",
+  "published": "2020-02-12",
+  "first_author": "Noam Shazeer",
+  "n_authors": 1
+ },
+ "2005.14165": {
+  "title": "Language Models are Few-Shot Learners",
+  "published": "2020-05-28",
+  "first_author": "Tom B. Brown",
+  "n_authors": 31
+ },
+ "1810.04805": {
+  "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  "published": "2018-10-11",
+  "first_author": "Jacob Devlin",
+  "n_authors": 4
+ },
+ "2305.19466": {
+  "title": "The Impact of Positional Encoding on Length Generalization in Transformers",
+  "published": "2023-05-31",
+  "first_author": "Amirhossein Kazemnejad",
+  "n_authors": 5
+ },
+ "2310.06825": {
+  "title": "Mistral 7B",
+  "published": "2023-10-10",
+  "first_author": "Albert Q. Jiang",
+  "n_authors": 18
+ },
+ "2306.15595": {
+  "title": "Extending Context Window of Large Language Models via Positional Interpolation",
+  "published": "2023-06-27",
+  "first_author": "Shouyuan Chen",
+  "n_authors": 4
+ },
+ "1508.07909": {
+  "title": "Neural Machine Translation of Rare Words with Subword Units",
+  "published": "2015-08-31",
+  "first_author": "Rico Sennrich",
+  "n_authors": 3
+ },
+ "1904.10509": {
+  "title": "Generating Long Sequences with Sparse Transformers",
+  "published": "2019-04-23",
+  "first_author": "Rewon Child",
+  "n_authors": 4
+ },
+ "2101.03961": {
+  "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity",
+  "published": "2021-01-11",
+  "first_author": "William Fedus",
+  "n_authors": 3
+ },
+ "1910.10683": {
+  "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+  "published": "2019-10-23",
+  "first_author": "Colin Raffel",
+  "n_authors": 9
+ },
+ "1910.07467": {
+  "title": "Root Mean Square Layer Normalization",
+  "published": "2019-10-16",
+  "first_author": "Biao Zhang",
+  "n_authors": 2
+ },
+ "2401.06066": {
+  "title": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models",
+  "published": "2024-01-11",
+  "first_author": "Damai Dai",
+  "n_authors": 17
+ },
+ "2307.08691": {
+  "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+  "published": "2023-07-17",
+  "first_author": "Tri Dao",
+  "n_authors": 1
+ },
+ "1607.06450": {
+  "title": "Layer Normalization",
+  "published": "2016-07-21",
+  "first_author": "Jimmy Lei Ba",
+  "n_authors": 3
+ },
+ "2412.19437": {
+  "title": "DeepSeek-V3 Technical Report",
+  "published": "2024-12-27",
+  "first_author": " DeepSeek-AI",
+  "n_authors": 200
+ },
+ "2305.13245": {
+  "title": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+  "published": "2023-05-22",
+  "first_author": "Joshua Ainslie",
+  "n_authors": 6
+ },
+ "1808.06226": {
+  "title": "SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing",
+  "published": "2018-08-19",
+  "first_author": "Taku Kudo",
+  "n_authors": 2
+ },
+ "2006.16668": {
+  "title": "GShard: Scaling Giant Models with Conditional Computation and Automatic Sharding",
+  "published": "2020-06-30",
+  "first_author": "Dmitry Lepikhin",
+  "n_authors": 9
+ },
+ "1606.08415": {
+  "title": "Gaussian Error Linear Units (GELUs)",
+  "published": "2016-06-27",
+  "first_author": "Dan Hendrycks",
+  "n_authors": 2
+ },
+ "2407.08608": {
+  "title": "FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision",
+  "published": "2024-07-11",
+  "first_author": "Jay Shah",
+  "n_authors": 6
+ },
+ "2503.19786": {
+  "title": "Gemma 3 Technical Report",
+  "published": "2025-03-25",
+  "first_author": " Gemma Team",
+  "n_authors": 216
+ },
+ "2401.04088": {
+  "title": "Mixtral of Experts",
+  "published": "2024-01-08",
+  "first_author": "Albert Q. Jiang",
+  "n_authors": 26
+ },
+ "2205.14135": {
+  "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+  "published": "2022-05-27",
+  "first_author": "Tri Dao",
+  "n_authors": 5
+ },
+ "1409.0473": {
+  "title": "Neural Machine Translation by Jointly Learning to Align and Translate",
+  "published": "2014-09-01",
+  "first_author": "Dzmitry Bahdanau",
+  "n_authors": 3
+ },
+ "2408.15664": {
+  "title": "Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts",
+  "published": "2024-08-28",
+  "first_author": "Lean Wang",
+  "n_authors": 5
+ },
+ "1701.06538": {
+  "title": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer",
+  "published": "2017-01-23",
+  "first_author": "Noam Shazeer",
+  "n_authors": 7
+ },
+ "2505.06708": {
+  "title": "Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free",
+  "published": "2025-05-10",
+  "first_author": "Zihan Qiu",
+  "n_authors": 13
+ },
+ "2404.19737": {
+  "title": "Better & Faster Large Language Models via Multi-token Prediction",
+  "published": "2024-04-30",
+  "first_author": "Fabian Gloeckle",
+  "n_authors": 5
+ },
+ "2309.00071": {
+  "title": "YaRN: Efficient Context Window Extension of Large Language Models",
+  "published": "2023-08-31",
+  "first_author": "Bowen Peng",
+  "n_authors": 4
+ },
+ "2006.16236": {
+  "title": "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention",
+  "published": "2020-06-29",
+  "first_author": "Angelos Katharopoulos",
+  "n_authors": 4
+ },
+ "2204.02311": {
+  "title": "PaLM: Scaling Language Modeling with Pathways",
+  "published": "2022-04-05",
+  "first_author": "Aakanksha Chowdhery",
+  "n_authors": 67
+ },
+ "2201.11903": {
+  "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+  "published": "2022-01-28",
+  "first_author": "Jason Wei",
+  "n_authors": 9
+ },
+ "2103.00020": {
+  "title": "Learning Transferable Visual Models From Natural Language Supervision",
+  "published": "2021-02-26",
+  "first_author": "Alec Radford",
+  "n_authors": 12
+ },
+ "1711.05101": {
+  "title": "Decoupled Weight Decay Regularization",
+  "published": "2017-11-14",
+  "first_author": "Ilya Loshchilov",
+  "n_authors": 2
+ },
+ "2405.12981": {
+  "title": "Reducing Transformer Key-Value Cache Size with Cross-Layer Attention",
+  "published": "2024-05-21",
+  "first_author": "William Brandon",
+  "n_authors": 5
+ },
+ "2505.09388": {
+  "title": "Qwen3 Technical Report",
+  "published": "2025-05-14",
+  "first_author": "An Yang",
+  "n_authors": 60
+ },
+ "2409.19606": {
+  "title": "Hyper-Connections",
+  "published": "2024-09-29",
+  "first_author": "Defa Zhu",
+  "n_authors": 8
+ },
+ "2502.11089": {
+  "title": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+  "published": "2025-02-16",
+  "first_author": "Jingyang Yuan",
+  "n_authors": 15
+ },
+ "2501.08313": {
+  "title": "MiniMax-01: Scaling Foundation Models with Lightning Attention",
+  "published": "2025-01-14",
+  "first_author": " MiniMax",
+  "n_authors": 90
+ },
+ "2407.21783": {
+  "title": "The Llama 3 Herd of Models",
+  "published": "2024-07-31",
+  "first_author": "Aaron Grattafiori",
+  "n_authors": 561
+ },
+ "2001.08361": {
+  "title": "Scaling Laws for Neural Language Models",
+  "published": "2020-01-23",
+  "first_author": "Jared Kaplan",
+  "n_authors": 10
+ },
+ "2211.17192": {
+  "title": "Fast Inference from Transformers via Speculative Decoding",
+  "published": "2022-11-30",
+  "first_author": "Yaniv Leviathan",
+  "n_authors": 3
+ },
+ "2405.21060": {
+  "title": "Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality",
+  "published": "2024-05-31",
+  "first_author": "Tri Dao",
+  "n_authors": 2
+ },
+ "2406.06484": {
+  "title": "Parallelizing Linear Transformers with the Delta Rule over Sequence Length",
+  "published": "2024-06-10",
+  "first_author": "Songlin Yang",
+  "n_authors": 5
+ },
+ "2502.16982": {
+  "title": "Muon is Scalable for LLM Training",
+  "published": "2025-02-24",
+  "first_author": "Jingyuan Liu",
+  "n_authors": 28
+ },
+ "2512.02556": {
+  "title": "DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models",
+  "published": "2025-12-02",
+  "first_author": " DeepSeek-AI",
+  "n_authors": 264
+ },
+ "2203.15556": {
+  "title": "Training Compute-Optimal Large Language Models",
+  "published": "2022-03-29",
+  "first_author": "Jordan Hoffmann",
+  "n_authors": 22
+ },
+ "2212.08073": {
+  "title": "Constitutional AI: Harmlessness from AI Feedback",
+  "published": "2022-12-15",
+  "first_author": "Yuntao Bai",
+  "n_authors": 51
+ },
+ "2309.06180": {
+  "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+  "published": "2023-09-12",
+  "first_author": "Woosuk Kwon",
+  "n_authors": 9
+ },
+ "1707.06347": {
+  "title": "Proximal Policy Optimization Algorithms",
+  "published": "2017-07-20",
+  "first_author": "John Schulman",
+  "n_authors": 5
+ },
+ "2402.03300": {
+  "title": "DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models",
+  "published": "2024-02-05",
+  "first_author": "Zhihong Shao",
+  "n_authors": 11
+ },
+ "2312.00752": {
+  "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+  "published": "2023-12-01",
+  "first_author": "Albert Gu",
+  "n_authors": 2
+ },
+ "2305.18290": {
+  "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+  "published": "2023-05-29",
+  "first_author": "Rafael Rafailov",
+  "n_authors": 6
+ },
+ "2606.19348": {
+  "title": "DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence",
+  "published": "2026-04-26",
+  "first_author": " DeepSeek-AI",
+  "n_authors": 319
+ },
+ "2604.12374": {
+  "title": "Nemotron 3 Super: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning",
+  "published": "2026-04-14",
+  "first_author": " NVIDIA",
+  "n_authors": 547
+ },
+ "2501.12948": {
+  "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+  "published": "2025-01-22",
+  "first_author": " DeepSeek-AI",
+  "n_authors": 200
+ },
+ "2607.02770": {
+  "title": "Gemma 4 Technical Report",
+  "published": "2026-07-02",
+  "first_author": " Gemma Team",
+  "n_authors": 323
+ },
+ "1807.03819": {
+  "title": "Universal Transformers",
+  "published": "2018-07-10",
+  "first_author": "Mostafa Dehghani",
+  "n_authors": 5
+ },
+ "1706.03741": {
+  "title": "Deep reinforcement learning from human preferences",
+  "published": "2017-06-12",
+  "first_author": "Paul Christiano",
+  "n_authors": 6
+ },
+ "2512.24880": {
+  "title": "mHC: Manifold-Constrained Hyper-Connections",
+  "published": "2025-12-31",
+  "first_author": "Zhenda Xie",
+  "n_authors": 20
+ },
+ "2302.13971": {
+  "title": "LLaMA: Open and Efficient Foundation Language Models",
+  "published": "2023-02-27",
+  "first_author": "Hugo Touvron",
+  "n_authors": 14
+ },
+ "2603.15031": {
+  "title": "Attention Residuals",
+  "published": "2026-03-16",
+  "first_author": " Kimi Team",
+  "n_authors": 37
+ },
+ "2203.02155": {
+  "title": "Training language models to follow instructions with human feedback",
+  "published": "2022-03-04",
+  "first_author": "Long Ouyang",
+  "n_authors": 20
+ },
+ "2603.12201": {
+  "title": "IndexCache: Accelerating Sparse Attention via Cross-Layer Index Reuse",
+  "published": "2026-03-12",
+  "first_author": "Yushi Bai",
+  "n_authors": 8
+ },
+ "2010.11929": {
+  "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+  "published": "2020-10-22",
+  "first_author": "Alexey Dosovitskiy",
+  "n_authors": 12
+ },
+ "2510.26692": {
+  "title": "Kimi Linear: An Expressive, Efficient Attention Architecture",
+  "published": "2025-10-30",
+  "first_author": " Kimi Team",
+  "n_authors": 60
+ },
+ "2412.06464": {
+  "title": "Gated Delta Networks: Improving Mamba2 with Delta Rule",
+  "published": "2024-12-09",
+  "first_author": "Songlin Yang",
+  "n_authors": 3
+ },
+ "2507.20534": {
+  "title": "Kimi K2: Open Agentic Intelligence",
+  "published": "2025-07-28",
+  "first_author": " Kimi Team",
+  "n_authors": 200
+ },
+ "2602.15763": {
+  "title": "GLM-5: from Vibe Coding to Agentic Engineering",
+  "published": "2026-02-17",
+  "first_author": " GLM-5-Team",
+  "n_authors": 187
+ },
+ "2201.05596": {
+  "title": "DeepSpeed-MoE: Advancing Mixture-of-Experts Inference and Training to Power Next-Generation AI Scale",
+  "published": "2022-01-14",
+  "first_author": "Samyam Rajbhandari",
+  "n_authors": 8
+ },
+ "2602.17004": {
+  "title": "Arcee Trinity Large Technical Report",
+  "published": "2026-02-19",
+  "first_author": "Varun Singh",
+  "n_authors": 26
+ },
+ "2512.13961": {
+  "title": "Olmo 3",
+  "published": "2025-12-15",
+  "first_author": "Team Olmo",
+  "n_authors": 69
+ },
+ "2602.10604": {
+  "title": "Step 3.5 Flash: Open Frontier-Level Intelligence with 11B Active Parameters",
+  "published": "2026-02-11",
+  "first_author": "Ailin Huang",
+  "n_authors": 216
+ },
+ "2601.07372": {
+  "title": "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models",
+  "published": "2026-01-12",
+  "first_author": "Xin Cheng",
+  "n_authors": 21
+ }
+}

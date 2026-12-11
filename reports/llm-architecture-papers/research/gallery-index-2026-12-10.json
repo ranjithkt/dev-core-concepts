@@ -1,0 +1,996 @@
+[
+ {
+  "name": "Qwen4 35B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen4-35b-a3b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-12-03",
+  "rest": "35B core, 3B active (8.6% active), plus 20B n-gram embeddings and 2B MTP; 3:1 Gated DeltaNet and Qwen Sparse Attention (QSA). QSA uses 16 query heads and 2 KV heads.; 30 Gated DeltaNet + 10 QSA; KV cache (bf16): 20.625 KiB."
+ },
+ {
+  "name": "MiniMax M4 2.74T-A66B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m4-2-74t-a66b/",
+  "org": "MiniMax",
+  "date": "2026-12-03",
+  "rest": "2.74T total, 66B active (2.4% active); MiniMax Sparse Attention 2 (MSA2) with shared-KV MQA and a pooled index; 68 MSA2; 4 dense FFN + 64 MoE; KV cache (bf16): 38.25 KiB."
+ },
+ {
+  "name": "OpenEuroLLM Prelude 9B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/openeurollm-prelude-9b/",
+  "org": "OpenEuroLLM",
+  "date": "2026-12-02",
+  "rest": "9.095B total; GQA with 32 query heads, 8 KV heads, and QK-Norm; 36 GQA; KV cache (bf16): 144 KiB."
+ },
+ {
+  "name": "InfiX-V1 209B-A14B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/infix-v1-209b-a14b/",
+  "org": "InfiX",
+  "date": "2026-12-01",
+  "rest": "209B total, 14B active (6.7% active); Grouped-query attention with Q/K RMSNorm, partial RoPE, and a learned attention sink per query head; 30 sliding-window GQA + 12 full GQA; KV cache (bf16): 174 KiB."
+ },
+ {
+  "name": "DR-Tulu2 4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/dr-tulu2-4b/",
+  "org": "Ai2",
+  "date": "2026-12-01",
+  "rest": "4.54B total (including the vision encoder); Gated DeltaNet and gated GQA with 16 query heads and 4 KV heads; 24 Gated DeltaNet + 8 full GQA; KV cache (bf16): 32 KiB."
+ },
+ {
+  "name": "Amazon Ergo 1.1T-A55B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/amazon-ergo-1-1t-a55b/",
+  "org": "Amazon",
+  "date": "2026-12-01",
+  "rest": "1.1T total, 55B active (5.0% active); GQA with 64 query heads, 8 KV heads, and Q/K RMSNorm. Local layers use RoPE and global layers use NoPE.; 48 sliding-window GQA + 16 global GQA; KV cache (bf16): 256 KiB."
+ },
+ {
+  "name": "Olmicro 2.7B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/olmicro-2-7b/",
+  "org": "Ai2",
+  "date": "2026-11-30",
+  "rest": "2.69B parameters (2.53B non-embedding); Gated DeltaNet and gated GQA with 16 query heads and 8 KV heads; 24 Gated DeltaNet + 6 full GQA; KV cache (bf16): 24 KiB."
+ },
+ {
+  "name": "GigaChat 4 708B-A41B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gigachat-4-708b-a41b/",
+  "org": "Sber",
+  "date": "2026-11-26",
+  "rest": "708B total, 41B active (5.8% active); Gated DeltaNet and gated MLA with DeepSeek Sparse Attention; 48 Gated DeltaNet + 16 gated MLA/DSA, plus 1 recurrent MTP layer; KV cache (bf16): 22 KiB."
+ },
+ {
+  "name": "GLM-5.4",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-4/",
+  "org": "Z.ai",
+  "date": "2026-11-23",
+  "rest": "~750B total; Multi-head latent attention (MLA) with DeepSeek Sparse Attention and a 128-token sliding window on the second pass; 26 layers run once, 28 run twice, and 24 run once; KV cache (bf16): 93 KiB."
+ },
+ {
+  "name": "Tencent Hy4 770B-A49B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-770b-a49b/",
+  "org": "Tencent",
+  "date": "2026-11-20",
+  "rest": "770B backbone, 49B active (6.4% active), plus a 3.3B DFly2 drafter; Gated MLA with DeepSeek Sparse Attention and cross-layer index reuse (IndexCache); 78 gated MLA/DSA layers (1 dense FFN + 77 MoE); KV cache (bf16): 93 KiB."
+ },
+ {
+  "name": "Inkling 2 Mini",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling-2-mini/",
+  "org": "Thinking Machines Lab",
+  "date": "2026-11-20",
+  "rest": "26.4B total, 3.4B unique active (12.9% active), 5.4B weight activations per token; Gated GQA with learned relative-position bias, 24 query heads, and 8 KV heads; 5 sliding-window (1,024 tokens) + 1 global GQA per block; KV cache (bf16): 192 KiB."
+ },
+ {
+  "name": "Olala v1.0 Mini 7A1B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/olala-v1-0-mini-7a1b/",
+  "org": "OVHai LLM (OVHcloud)",
+  "date": "2026-11-19",
+  "rest": "6.8B total, ~1B active (~14.7% active); Differential tensor-product attention (DiffTPA) with 36 signal heads, 12 noise heads, and a gated output; 29 Mamba-3 + 7 DiffTPA; KV cache (bf16): 15.3125 KiB."
+ },
+ {
+  "name": "Marin Mochi 535B-A23B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/marin-mochi-535b-a23b/",
+  "org": "Open Athena",
+  "date": "2026-11-17",
+  "rest": "535.48B total, 22.76B active non-embedding (4.3% active); Gated GQA with exclusive self-attention (XSA). Local layers apply RoPE to half of each head, and global layers use NoPE.; 36 sliding-window + 12 global GQA; KV cache (bf16): 252 KiB."
+ },
+ {
+  "name": "Tencent Hy4-flash 220B-A12B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-flash-220b-a12b/",
+  "org": "Tencent",
+  "date": "2026-11-16",
+  "rest": "220B total (155.5B backbone, 63.5B Engram, plus vision encoder and drafter), 11.3B active per text token (5.1% of total, 7.3% of backbone); Gated MLA with 512-token sliding windows and IndexPool, a variant of DeepSeek Sparse Attention; 2 sparse MLA + 10 × (3 sliding-window MLA + 1 sparse MLA); KV cache (bf16): 14.25 KiB."
+ },
+ {
+  "name": "Datology XL 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/datology-xl-30b-a3b/",
+  "org": "DatologyAI",
+  "date": "2026-11-16",
+  "rest": "30.4B total, 3.26B active (10.7% active); GQA with QK-Norm and RoPE; 48 GQA; KV cache (bf16): 96 KiB."
+ },
+ {
+  "name": "Inkling 2 Small",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling-2-small/",
+  "org": "Thinking Machines Lab",
+  "date": "2026-11-12",
+  "rest": "594B total, 17B active (2.9% active); Gated GQA with Q/K L2 clipping and learned relative-position bias in a 5:1 sliding-window/global pattern; 40 sliding-window + 8 global GQA; KV cache (bf16): 192 KiB."
+ },
+ {
+  "name": "Nous Research Arete 27B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nous-research-arete-27b/",
+  "org": "Nous Research",
+  "date": "2026-11-06",
+  "rest": "27B parameters; 3:1 Gated DeltaNet and gated attention with GQA; 16 gated attention + 48 DeltaNet; KV cache (bf16): 64 KiB."
+ },
+ {
+  "name": "ERNIE 5.5 Flash Base",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ernie-5-5-flash-base/",
+  "org": "Baidu",
+  "date": "2026-11-05",
+  "rest": "280B total, 14B active (5.0% active); Gated HCA and MLA with DeepSeek Sparse Attention, VHA, and QK-Norm; 37 HCA + 6 MLA/DSA; 1 dense FFN + 42 latent MoE; KV cache (bf16): 8.54 KiB."
+ },
+ {
+  "name": "Kimi K3.1 Pro",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k3-1-pro/",
+  "org": "Moonshot AI",
+  "date": "2026-11-04",
+  "rest": "2.8T total, 104B active (3.7% active); Kimi Delta Attention and Gated MLA with DeepSeek Sparse Attention and NoPE; 69 KDA + 24 Gated DSA; KV cache (bf16): 33 KiB."
+ },
+ {
+  "name": "LongCat-2.5 1.6T-A48B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/longcat-2-5-1-6t-a48b/",
+  "org": "Meituan",
+  "date": "2026-11-02",
+  "rest": "1.6T total, ~48B active (3% active); MLA with LongCat Sparse Attention (LSA) and cross-layer index reuse; 38 blocks / 76 MLA + LSA sublayers; KV cache (bf16): 95 KiB."
+ },
+ {
+  "name": "Mistral Large 4",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-large-4/",
+  "org": "Mistral AI",
+  "date": "2026-10-29",
+  "rest": "1T total, 52B active (5.2% active); MLA with modified DeepSeek Sparse Attention, index reuse, and KV sharing; 72 MLA/DSA; KV cache (bf16): 80.75 KiB."
+ },
+ {
+  "name": "LFM3 1.7B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm3-1-7b/",
+  "org": "Liquid AI",
+  "date": "2026-10-27",
+  "rest": "1.73B parameters; ShortConv plus gated GQA with QK-Norm and sliding-window/global attention; 13 ShortConv + 5 sliding-window + 6 global GQA; KV cache (bf16): 22 KiB."
+ },
+ {
+  "name": "Nanbeige 4.3 33B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-3-33b/",
+  "org": "BOSS Zhipin",
+  "date": "2026-10-24",
+  "rest": "33B parameters; GQA with RoPE; 52 GQA; KV cache (bf16): 208 KiB."
+ },
+ {
+  "name": "Domyn Edge 3.93B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/domyn-edge-3-93b/",
+  "org": "Domyn",
+  "date": "2026-10-20",
+  "rest": "3.93B parameters; GQA with 32 query heads and 8 KV heads. Local layers use 64-dimensional heads with RoPE and look back 1,024 tokens. Global layers use 256-dimensional heads and NoPE.; 24 sliding-window + 12 global GQA; KV cache (bf16): 144 KiB."
+ },
+ {
+  "name": "MiniMax M3.1-Flash 428B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m3-1-flash-428b/",
+  "org": "MiniMax",
+  "date": "2026-10-19",
+  "rest": "428B total, 23B active (5.4% active); GQA with QK-Norm and MiniMax Sparse Attention; 60 MiniMax Sparse Attention; 3 dense FFN + 57 MoE; KV cache (bf16): 120 KiB."
+ },
+ {
+  "name": "Recursive Flint 40B-A2.5B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/recursive-flint-40b-a2-5b/",
+  "org": "Recursive",
+  "date": "2026-10-18",
+  "rest": "39.8B total, 2.5B active (6.3% active); GQA with QK-Norm, learned attention sinks, and sliding-window/global attention; 35 sliding-window + 14 global GQA; KV cache (bf16): 98 KiB."
+ },
+ {
+  "name": "Reflection Beam 501B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/reflection-beam-501b/",
+  "org": "Reflection",
+  "date": "2026-10-16",
+  "rest": "501.3B total, 23.4B active (4.7% active); Gated GQA with QK-Norm and sliding-window/global attention; 43 sliding-window + 9 global GQA; KV cache (bf16): 208 KiB."
+ },
+ {
+  "name": "Dory1.0 4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/dory1-0-4b/",
+  "org": "NVIDIA",
+  "date": "2026-10-16",
+  "rest": "4B parameters; Gated GQA; 3:1 sliding-window/full, RoPE; 8 input + 20 shared × 2 passes + 8 output (56 applications); KV cache (bf16): 224 KiB."
+ },
+ {
+  "name": "Nemotron 3.5 Super VL 120B-A12B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-5-super-vl-120b-a12b/",
+  "org": "NVIDIA",
+  "date": "2026-10-15",
+  "rest": "120B total, 12B active (10% active); Mostly Mamba-2 with eight GQA layers using NoPE; 8 GQA + 40 Mamba-2 + 40 LatentMoE; GQA + MoE MTP predictor; KV cache (bf16): 8 KiB."
+ },
+ {
+  "name": "Muse Spark Open 816B-A42B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/muse-spark-open-816b-a42b/",
+  "org": "Meta",
+  "date": "2026-10-15",
+  "rest": "816B total, 42B active (5.1% active); Gated GQA with scaleless QK-Norm, local-only RoPE, global NoPE, and 3:1 sliding-window/global attention; 46 sliding-window + 16 global gated GQA; KV cache (bf16): 248 KiB."
+ },
+ {
+  "name": "Ling 3.1 Flash",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-3-1-flash/",
+  "org": "InclusionAI",
+  "date": "2026-10-13",
+  "rest": "560B total, 25B active (4.5% active); 7:1 Kimi Delta Attention and gated MLA; 63 Kimi Delta Attention + 9 gated MLA + 1 MTP layer; KV cache (bf16): 10.1 KiB."
+ },
+ {
+  "name": "Kolibri-1 78B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kolibri-1-78b/",
+  "org": "Aleph Alpha",
+  "date": "2026-10-03",
+  "rest": "78B total, 3.46B active (4.4% active); GQA with QK-Norm and 4:1 sliding-window/global attention; 40 sliding-window + 10 global GQA; KV cache (bf16): 100 KiB."
+ },
+ {
+  "name": "Naive-N0.5-Flash 309B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/naive-n0-5-flash-309b/",
+  "org": "NaiveAI",
+  "date": "2026-09-27",
+  "rest": "309B total, 15.5B active (5.0% active); GQA with sliding-window attention and DeepSeek Sparse Attention; 39 sliding-window + 9 GQA/DSA; KV cache (bf16): 219.75 KiB."
+ },
+ {
+  "name": "Ember-1",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ember-1/",
+  "org": "Fireworks AI",
+  "date": "2026-09-23",
+  "rest": "2.8T total, 104B active (3.7% active); 3:1 Kimi Delta Attention and Gated MLA with NoPE; 69 KDA + 24 Gated MLA; KV cache (bf16): 27 KiB."
+ },
+ {
+  "name": "Xiaomi MiMo-V2.6-Pro-RL 1.02T",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-6-pro-rl-1-02t/",
+  "org": "Xiaomi",
+  "date": "2026-09-21",
+  "rest": "1.02T total, 42B active (4.1% active); GQA with 6:1 sliding-window/global attention; 60 sliding-window + 10 global; KV cache (bf16): 350 KiB."
+ },
+ {
+  "name": "Xiaomi MiMo-V2.6-Flash-RL 309B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-6-flash-rl-309b/",
+  "org": "Xiaomi",
+  "date": "2026-09-21",
+  "rest": "309B total, 15B active (4.9% active); GQA with sliding-window/global attention; 39 sliding-window + 9 global; KV cache (bf16): 217.5 KiB."
+ },
+ {
+  "name": "AliceAI-Foundation 80B-A3B-Base",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/aliceai-foundation-80b-a3b-base/",
+  "org": "Yandex",
+  "date": "2026-09-21",
+  "rest": "80B total, 3B active (3.8% active); Kimi Delta Attention and gated GQA with 16 query heads and 2 KV heads; 36 Kimi Delta Attention + 12 gated GQA, plus 1 MTP layer; KV cache (bf16): 24 KiB."
+ },
+ {
+  "name": "Step-5 Preview 600B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/step-5-preview-600b/",
+  "org": "StepFun",
+  "date": "2026-09-20",
+  "rest": "600B total, 27B active (4.5% active); Gated GQA with QK-Norm and 3:1 sliding-window/sparse attention; 69 sliding-window + 23 sparse GQA + 3 MTP layers."
+ },
+ {
+  "name": "DeepSeek V4.1-Flash",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-1-flash/",
+  "org": "DeepSeek",
+  "date": "2026-09-10",
+  "rest": "552B backbone + 196B Engram; 8B active prefill, 16B active decode (2.9% of backbone); MLA-style CSA2 + SWA with cross-layer KV and sparse-index reuse; 20 encoder + 20 decoder layers; 2 SWA-only + 38 CSA2/SWA; KV cache (bf16): 3.125 KiB."
+ },
+ {
+  "name": "Tencent Hy4-preview 770B-A49B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-preview-770b-a49b/",
+  "org": "Tencent",
+  "date": "2026-08-28",
+  "rest": "770B backbone, 49B active (6.4% active); plus 10B MTP; Gated MLA with DeepSeek Sparse Attention and IndexCache; 78 gated MLA/DSA + 1 MTP layer; KV cache (bf16): 93 KiB."
+ },
+ {
+  "name": "Qwen3.8-Flash-Next 125B-A6B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8-flash-next-125b-a6b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-08-26",
+  "rest": "125B core, 6B active (4.8% active); plus 51B n-gram embeddings and 4B MTP; 3:1 Gated DeltaNet and Qwen Sparse Attention (QSA); 12 QSA + 36 DeltaNet; KV cache (bf16): 24 KiB."
+ },
+ {
+  "name": "GLM-5.3-Flash",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-3-flash/",
+  "org": "Z.ai",
+  "date": "2026-08-26",
+  "rest": "320B total, 18B active (5.6% active); 3:1 Kimi Delta Attention (Q/K L2 normalization) and MLA with DeepSeek Sparse Attention; 34 KDA + 11 MLA/DSA + 1 MTP layer; KV cache (bf16): 11.6875 KiB."
+ },
+ {
+  "name": "Ornith 1.5 35B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ornith-1-5-35b-a3b/",
+  "org": "Ornith",
+  "date": "2026-08-23",
+  "rest": "35B total, 3B active (8.6% active); 3:1 Gated DeltaNet and Gated Attention; 10 gated attention + 30 DeltaNet; KV cache (bf16): 20 KiB."
+ },
+ {
+  "name": "Qwen3.8 27B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8-27b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-08-14",
+  "rest": "27B parameters; 3:1 Gated DeltaNet and gated attention with GQA; 16 gated attention + 48 DeltaNet; KV cache (bf16): 64 KiB."
+ },
+ {
+  "name": "Nemotron 3.5 Lightning 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-5-lightning-30b-a3b/",
+  "org": "NVIDIA",
+  "date": "2026-08-11",
+  "rest": "30B total, 3B active (10% active); Mostly Mamba-2 with six GQA layers using NoPE; 6 GQA + 23 Mamba-2 + 23 MoE; GQA + MoE MTP predictor; KV cache (bf16): 6 KiB."
+ },
+ {
+  "name": "Muse Glimmer 30B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/muse-glimmer-30b/",
+  "org": "Meta",
+  "date": "2026-08-10",
+  "rest": "29.6B parameters (including perception encoder); Gated GQA with scaleless QK-Norm, local-only RoPE, global NoPE, and 3:1 sliding-window/global attention; 39 sliding-window + 13 global gated GQA; KV cache (bf16): 52 KiB."
+ },
+ {
+  "name": "Ling 3.0 Flash",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-3-0-flash/",
+  "org": "InclusionAI",
+  "date": "2026-08-04",
+  "rest": "124B total, 5.1B active (4.1% active); 5:1 Kimi Delta Attention and gated MLA; 35 Kimi Delta Attention + 7 gated MLA + 1 MTP layer; KV cache (bf16): 7.9 KiB."
+ },
+ {
+  "name": "Kimi K3",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k3/",
+  "org": "Moonshot AI",
+  "date": "2026-07-27",
+  "rest": "2.8T total, 104B active (3.7% active); 3:1 Kimi Delta Attention and Gated MLA with NoPE; 69 KDA + 24 Gated MLA; KV cache (bf16): 27 KiB."
+ },
+ {
+  "name": "Instella-MoE 16B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/instella-moe-16b-a3b/",
+  "org": "AMD",
+  "date": "2026-07-24",
+  "rest": "16B total, 2.8B active (17.5% active); Gated MLA with partial RoPE; 27 gated MLA (1 dense FFN + 26 MoE); KV cache (bf16): 28.6875 KiB."
+ },
+ {
+  "name": "Solar Open 2",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/solar-open-2/",
+  "org": "Upstage",
+  "date": "2026-07-22",
+  "rest": "250B total, 15B active (6% active); 3:1 Kimi Delta Attention and gated GQA with NoPE; 12 gated GQA + 36 Kimi Delta Attention; KV cache (bf16): 48 KiB."
+ },
+ {
+  "name": "Nanbeige 4.2 3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-2-3b/",
+  "org": "BOSS Zhipin",
+  "date": "2026-07-21",
+  "rest": "4B total, 3B non-embedding; GQA with RoPE; 22 shared GQA layers × 2 passes; KV cache (bf16): 176 KiB."
+ },
+ {
+  "name": "Motif 3 Beta",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/motif-3-beta/",
+  "org": "Motif Technologies",
+  "date": "2026-07-21",
+  "rest": "314B total, 13B active (4.1% active); GDLA with MLA-style latent projections, RoPE, and 3:1 sliding-window/full attention; 39 sliding-window + 14 full GDLA; KV cache (bf16): 530 KiB."
+ },
+ {
+  "name": "Laguna S 2.1",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-s-2-1/",
+  "org": "Poolside",
+  "date": "2026-07-21",
+  "rest": "118B total, 8B active (6.8% active); Gated GQA with QK-Norm and 3:1 sliding-window/global attention; 36 sliding-window + 12 global GQA; KV cache (bf16): 192 KiB."
+ },
+ {
+  "name": "Antares 1B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/antares-1b/",
+  "org": "Cisco",
+  "date": "2026-07-21",
+  "rest": "1B parameters; GQA with RoPE; 40 GQA; KV cache (bf16): 80 KiB."
+ },
+ {
+  "name": "BTL-3 27B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/btl-3-27b/",
+  "org": "Bad Theory Labs",
+  "date": "2026-07-20",
+  "rest": "27B base + 934 MB LoRA adapter; 3:1 Gated DeltaNet and gated attention with GQA; 16 gated attention + 48 DeltaNet; KV cache (bf16): 64 KiB."
+ },
+ {
+  "name": "Inkling",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling/",
+  "org": "Thinking Machines Lab",
+  "date": "2026-07-15",
+  "rest": "975B total, 41B active (4.2% active); GQA with QK-Norm and learned relative-position bias in a 5:1 sliding-window/global pattern; 55 sliding-window + 11 global GQA; KV cache (bf16): 484 KiB."
+ },
+ {
+  "name": "Soofi S 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/soofi-s-30b-a3b/",
+  "org": "SOOFI Consortium",
+  "date": "2026-07-10",
+  "rest": "31.6B total, 3.2B active (10.1% active); Mostly Mamba-2 with 6 GQA layers and no positional embeddings (NoPE); 6 GQA + 23 Mamba-2 + 23 MoE; KV cache (bf16): 6 KiB."
+ },
+ {
+  "name": "Laguna XS 2.1",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-xs-2-1/",
+  "org": "Poolside",
+  "date": "2026-07-02",
+  "rest": "33B total, 3B active (9.1% active); Gated GQA with QK-Norm and 3:1 sliding-window/global attention; 30 sliding-window + 10 global GQA; KV cache (bf16): 160 KiB."
+ },
+ {
+  "name": "GLM-5.2",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-2/",
+  "org": "Z.ai",
+  "date": "2026-06-17",
+  "rest": "744B total, 40B active (5.4% active); MLA with DeepSeek Sparse Attention and IndexShare; 78 MLA/DSA; KV cache (bf16): 93 KiB."
+ },
+ {
+  "name": "VibeThinker-3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/vibethinker-3b/",
+  "org": "Weibo",
+  "date": "2026-06-15",
+  "rest": "3B parameters; 8:1 GQA with RoPE; 36 GQA; KV cache (bf16): 36 KiB."
+ },
+ {
+  "name": "MiniMax M3 428B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m3-428b/",
+  "org": "MiniMax",
+  "date": "2026-06-13",
+  "rest": "428B total, 23B active (5.4% active); GQA with QK-Norm and MiniMax Sparse Attention; 3 full GQA + 57 MiniMax Sparse Attention; KV cache (bf16): 120 KiB."
+ },
+ {
+  "name": "Kimi K2.7 Code",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-7-code/",
+  "org": "Moonshot AI",
+  "date": "2026-06-12",
+  "rest": "1T total, 32B active (3.2% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "North Mini Code 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/north-mini-code-30b-a3b/",
+  "org": "Cohere",
+  "date": "2026-06-05",
+  "rest": "30B total, 3B active (10% active); 8:1 GQA with 3:1 sliding-window/global attention; 36 sliding-window + 13 global GQA/MoE; KV cache (bf16): 98 KiB."
+ },
+ {
+  "name": "Nemotron 3 Ultra 550B-A55B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-ultra-550b-a55b/",
+  "org": "NVIDIA",
+  "date": "2026-06-04",
+  "rest": "550B total, 55B active (10% active); Mostly Mamba-2 with a few GQA layers using NoPE; 12 GQA + 48 Mamba-2 + 48 MoE; KV cache (bf16): 12 KiB."
+ },
+ {
+  "name": "Gemma 4 12B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-12b/",
+  "org": "Google",
+  "date": "2026-06-03",
+  "rest": "12B parameters; GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention; 40 sliding-window + 8 global; KV cache (bf16): 330 KiB."
+ },
+ {
+  "name": "JetBrains Mellum2 Thinking 12B-A2.5B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/jetbrains-mellum2-thinking-12b-a2-5b/",
+  "org": "JetBrains",
+  "date": "2026-06-01",
+  "rest": "12B total, 2.5B active (20.8% active); GQA with 3:1 sliding-window/full attention; 21 sliding-window + 7 full GQA; KV cache (bf16): 56 KiB."
+ },
+ {
+  "name": "LFM2.5 8B-A1B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-8b-a1b/",
+  "org": "Liquid AI",
+  "date": "2026-05-28",
+  "rest": "8.3B total, 1.5B active (18.1% active); LIV convolution blocks plus GQA with QK-Norm and MoE; 18 LIV conv + 6 GQA + MoE FFNs; KV cache (bf16): 12 KiB."
+ },
+ {
+  "name": "LFM2.5 350M",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-350m/",
+  "org": "Liquid AI",
+  "date": "2026-05-28",
+  "rest": "350M parameters; LIV convolution blocks plus GQA with QK-Norm; 10 LIV conv + 6 GQA; KV cache (bf16): 12 KiB."
+ },
+ {
+  "name": "LFM2.5 1.2B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-1-2b/",
+  "org": "Liquid AI",
+  "date": "2026-05-28",
+  "rest": "1.2B parameters; LIV convolution blocks plus GQA with QK-Norm; 10 LIV conv + 6 GQA; KV cache (bf16): 12 KiB."
+ },
+ {
+  "name": "Command A+ 218B-A25B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/command-a-218b-a25b/",
+  "org": "Cohere",
+  "date": "2026-05-20",
+  "rest": "218B total, 25B active/token (11.5% active); 16:1 GQA with 3:1 sliding-window/global attention; 24 sliding-window + 8 global GQA/MoE; KV cache (bf16): 128 KiB."
+ },
+ {
+  "name": "ZAYA1-8B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/zaya1-8b/",
+  "org": "Zyphra",
+  "date": "2026-05-06",
+  "rest": "8.4B total, 760M active/token (9% active); CCA with 4:1 GQA, RoPE, and Q/K L2 norm; 40 CCA/GQA attention + 40 top-1 MoE FFN entries; KV cache (bf16): 40 KiB."
+ },
+ {
+  "name": "Granite 4.1 30B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/granite-4-1-30b/",
+  "org": "IBM",
+  "date": "2026-04-29",
+  "rest": "30B parameters; GQA with RoPE; 64 GQA; KV cache (bf16): 256 KiB."
+ },
+ {
+  "name": "Laguna XS.2",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-xs-2/",
+  "org": "Poolside",
+  "date": "2026-04-28",
+  "rest": "33B total, 3B active (9.1% active); Gated GQA with QK-Norm and 3:1 sliding-window/global attention; 30 sliding-window + 10 global; KV cache (bf16): 160 KiB."
+ },
+ {
+  "name": "DeepSeek V4-Pro",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-pro/",
+  "org": "DeepSeek",
+  "date": "2026-04-24",
+  "rest": "1.6T total, 49B active (3.1% active); MLA-style CSA/HCA with mHC; 61 CSA/HCA; KV cache (bf16): 9.62 KiB."
+ },
+ {
+  "name": "DeepSeek V4-Flash",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-flash/",
+  "org": "DeepSeek",
+  "date": "2026-04-24",
+  "rest": "284B total, 13B active (4.6% active); MLA-style CSA/HCA with mHC; 2 SWA-only + 21 CSA + 20 HCA; KV cache (bf16): 6.72 KiB."
+ },
+ {
+  "name": "Tencent Hy3-preview 295B-A21B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy3-preview-295b-a21b/",
+  "org": "Tencent",
+  "date": "2026-04-23",
+  "rest": "295B total, 21B active (7.1% active); GQA with QK-Norm; 80 GQA + 1 MTP layer; KV cache (bf16): 320 KiB."
+ },
+ {
+  "name": "Ling 2.6 1T",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-2-6-1t/",
+  "org": "InclusionAI",
+  "date": "2026-04-23",
+  "rest": "1T total, 63B active (6.3% active); Lightning Attention plus MLA; 10 MLA + 70 Lightning Attention + 1 MTP layer; KV cache (bf16): 11.2 KiB."
+ },
+ {
+  "name": "Xiaomi MiMo-V2.5-Pro 1.02T",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-5-pro-1-02t/",
+  "org": "Xiaomi",
+  "date": "2026-04-22",
+  "rest": "1.02T total, 42B active (4.1% active); GQA with 6:1 sliding-window/global attention; 60 sliding-window + 10 global; KV cache (bf16): 350 KiB."
+ },
+ {
+  "name": "Xiaomi MiMo-V2.5 310B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-5-310b/",
+  "org": "Xiaomi",
+  "date": "2026-04-22",
+  "rest": "310B total, 15B active (4.8% active); GQA with 8 sliding-window and 4 global KV heads. Keys have 192 dimensions and values have 128.; 39 sliding-window + 9 global; KV cache (bf16): 217.5 KiB."
+ },
+ {
+  "name": "Qwen3.6 27B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-6-27b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-04-22",
+  "rest": "27B parameters; 3:1 Gated DeltaNet and gated attention with GQA; 16 gated attention + 48 DeltaNet; KV cache (bf16): 64 KiB."
+ },
+ {
+  "name": "Kimi K2.6",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-6/",
+  "org": "Moonshot AI",
+  "date": "2026-04-20",
+  "rest": "1T total, 32B active (3.2% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "Qwen3.6 35B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-6-35b-a3b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-04-15",
+  "rest": "35B total, 3B active (8.6% active); 3:1 Gated DeltaNet and gated attention with GQA; 10 gated attention + 30 DeltaNet; KV cache (bf16): 20 KiB."
+ },
+ {
+  "name": "GLM-5.1",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-1/",
+  "org": "Z.ai",
+  "date": "2026-04-07",
+  "rest": "744B total, 40B active (5.4% active); MLA with DeepSeek Sparse Attention; 78 MLA/DSA; KV cache (bf16): 107.25 KiB."
+ },
+ {
+  "name": "Gemma 4 E4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-e4b/",
+  "org": "Google",
+  "date": "2026-04-02",
+  "rest": "8B parameters (4.5B effective); GQA with QK-Norm, cross-layer KV sharing, p-RoPE on global layers, and 5:1 sliding-window/global attention; 35 sliding-window + 7 global; KV cache (bf16): 56 KiB."
+ },
+ {
+  "name": "Gemma 4 E2B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-e2b/",
+  "org": "Google",
+  "date": "2026-04-02",
+  "rest": "5.1B parameters (2.3B effective); Multi-query attention with QK-Norm, cross-layer KV sharing, p-RoPE on global layers, and 4:1 sliding-window/global attention; 28 sliding-window + 7 global; KV cache (bf16): 18 KiB."
+ },
+ {
+  "name": "Gemma 4 31B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-31b/",
+  "org": "Google",
+  "date": "2026-04-02",
+  "rest": "30.7B parameters; GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention; 50 sliding-window + 10 global; KV cache (bf16): 850 KiB."
+ },
+ {
+  "name": "Gemma 4 26B-A4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-26b-a4b/",
+  "org": "Google",
+  "date": "2026-04-02",
+  "rest": "25.2B total, 3.8B active (15.1% active); GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention; 25 sliding-window + 5 global; KV cache (bf16): 212.5 KiB."
+ },
+ {
+  "name": "MiniMax M2.7 230B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-7-230b/",
+  "org": "MiniMax",
+  "date": "2026-03-18",
+  "rest": "230B total, 10B active (4.3% active); GQA with QK-Norm; 62 GQA; KV cache (bf16): 248 KiB."
+ },
+ {
+  "name": "Nemotron 3 Nano 4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-nano-4b/",
+  "org": "NVIDIA",
+  "date": "2026-03-16",
+  "rest": "4B parameters; GQA with NoPE in 4 attention layers; 4 GQA + 21 Mamba-2 + 17 FFN; KV cache (bf16): 16 KiB."
+ },
+ {
+  "name": "Mistral Small 4",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-small-4/",
+  "org": "Mistral AI",
+  "date": "2026-03-16",
+  "rest": "119B total, 6.63B active (5.6% active); MLA; 36 MLA; KV cache (bf16): 22.5 KiB."
+ },
+ {
+  "name": "Nemotron 3 Super 120B-A12B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-super-120b-a12b/",
+  "org": "NVIDIA",
+  "date": "2026-03-11",
+  "rest": "120B total, 12B active (10% active); Mostly Mamba-2 with a few GQA layers using NoPE; 8 GQA + 40 Mamba-2 + 40 MoE; KV cache (bf16): 8 KiB."
+ },
+ {
+  "name": "Sarvam 30B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/sarvam-30b/",
+  "org": "Sarvam AI",
+  "date": "2026-03-03",
+  "rest": "30B total, 2.4B active (8% active); GQA with QK-Norm; 19 GQA; KV cache (bf16): 19 KiB."
+ },
+ {
+  "name": "Sarvam 105B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/sarvam-105b/",
+  "org": "Sarvam AI",
+  "date": "2026-03-03",
+  "rest": "105B total, 10.3B active (9.8% active); MLA with KV LayerNorm and NoPE + RoPE; 32 MLA; KV cache (bf16): 36 KiB."
+ },
+ {
+  "name": "Qwen3.5 397B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-5-397b/",
+  "org": "Alibaba Cloud",
+  "date": "2026-02-16",
+  "rest": "397B total, 17B active (4.3% active); 3:1 Gated DeltaNet and gated attention with GQA; 15 gated attention + 45 DeltaNet; KV cache (bf16): 30 KiB."
+ },
+ {
+  "name": "Ling 2.5 1T",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-2-5-1t/",
+  "org": "InclusionAI",
+  "date": "2026-02-15",
+  "rest": "1T total, 63B active (6.3% active); Lightning Attention plus MLA; 10 MLA + 70 Lightning Attention; KV cache (bf16): 11.2 KiB."
+ },
+ {
+  "name": "Tiny Aya 3.35B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/tiny-aya-3-35b/",
+  "org": "Cohere",
+  "date": "2026-02-13",
+  "rest": "3.35B parameters; GQA with 3:1 sliding-window attention; 27 sliding-window + 9 global; KV cache (bf16): 72 KiB."
+ },
+ {
+  "name": "MiniMax M2.5 230B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-5-230b/",
+  "org": "MiniMax",
+  "date": "2026-02-12",
+  "rest": "230B total, 10B active (4.3% active); GQA with QK-Norm; 62 GQA; KV cache (bf16): 248 KiB."
+ },
+ {
+  "name": "GLM-5 744B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-744b/",
+  "org": "Z.ai",
+  "date": "2026-02-11",
+  "rest": "744B total, 40B active (5.4% active); MLA with DeepSeek Sparse Attention; 78 MLA/DSA; KV cache (bf16): 107.25 KiB."
+ },
+ {
+  "name": "Nanbeige 4.1 3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-1-3b/",
+  "org": "BOSS Zhipin",
+  "date": "2026-02-10",
+  "rest": "3B parameters; GQA; 32 GQA; KV cache (bf16): 64 KiB."
+ },
+ {
+  "name": "Step 3.5 Flash 196B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/step-3-5-flash-196b/",
+  "org": "StepFun",
+  "date": "2026-02-01",
+  "rest": "196B total, 11B active (5.6% active); GQA with 96 sliding-window and 64 global query heads, and 8 KV heads in each layer; 33 sliding-window + 12 global (+ 3 optional MTP layers); KV cache (bf16): 180 KiB."
+ },
+ {
+  "name": "LongCat-Flash-Lite 68.5B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/longcat-flash-lite-68-5b-a3b/",
+  "org": "Meituan",
+  "date": "2026-01-28",
+  "rest": "68.5B total, ~3B active avg (4.4% active); MLA with RoPE + NoPE; 14 logical layers / 28 MLA sublayers; KV cache (bf16): 31.5 KiB."
+ },
+ {
+  "name": "Kimi K2.5",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-5/",
+  "org": "Moonshot AI",
+  "date": "2026-01-27",
+  "rest": "1T total, 32B active (3.2% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "Arcee AI Trinity Large 400B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/arcee-ai-trinity-large-400b/",
+  "org": "Arcee AI",
+  "date": "2026-01-27",
+  "rest": "400B total, 13B active (3.3% active); GQA with gated attention and 3:1 sliding-window/global attention; 45 sliding-window + 15 global; KV cache (bf16): 240 KiB."
+ },
+ {
+  "name": "GLM-4.7 355B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-7-355b/",
+  "org": "Z.ai",
+  "date": "2025-12-22",
+  "rest": "355B total, 32B active (9% active); GQA with QK-Norm; 92 GQA; KV cache (bf16): 368 KiB."
+ },
+ {
+  "name": "Xiaomi MiMo-V2-Flash 309B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-flash-309b/",
+  "org": "Xiaomi",
+  "date": "2025-12-16",
+  "rest": "309B total, 15B active (4.9% active); GQA with 8 sliding-window and 4 global KV heads. Keys have 192 dimensions and values have 128.; 39 sliding-window + 9 global; KV cache (bf16): 217.5 KiB."
+ },
+ {
+  "name": "Nemotron 3 Nano 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-nano-30b-a3b/",
+  "org": "NVIDIA",
+  "date": "2025-12-04",
+  "rest": "30B total, 3B active (10% active); Mostly Mamba-2 with a few GQA layers using NoPE; 6 GQA + 23 Mamba-2 + 23 MoE; KV cache (bf16): 6 KiB."
+ },
+ {
+  "name": "Mistral Large 3",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-large-3/",
+  "org": "Mistral AI",
+  "date": "2025-12-02",
+  "rest": "673B total, 41B active (6.1% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "DeepSeek V3.2",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v3-2/",
+  "org": "DeepSeek",
+  "date": "2025-12-01",
+  "rest": "671B total, 37B active (5.5% active); MLA with DeepSeek Sparse Attention; 61 MLA/DSA; KV cache (bf16): 83.875 KiB."
+ },
+ {
+  "name": "INTELLECT-3",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/intellect-3/",
+  "org": "Prime Intellect",
+  "date": "2025-11-26",
+  "rest": "106B total, 12B active (11.3% active); GQA; 46 GQA; KV cache (bf16): 184 KiB."
+ },
+ {
+  "name": "OLMo 3 7B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-3-7b/",
+  "org": "Ai2",
+  "date": "2025-11-20",
+  "rest": "7B parameters; MHA with QK-Norm and 3:1 sliding-window/global attention; 24 sliding-window + 8 global; KV cache (bf16): 512 KiB."
+ },
+ {
+  "name": "OLMo 3 32B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-3-32b/",
+  "org": "Ai2",
+  "date": "2025-11-20",
+  "rest": "32B parameters; GQA with QK-Norm and 3:1 sliding-window/global attention; 48 sliding-window + 16 global; KV cache (bf16): 256 KiB."
+ },
+ {
+  "name": "Kimi Linear 48B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-linear-48b-a3b/",
+  "org": "Moonshot AI",
+  "date": "2025-10-30",
+  "rest": "48B total, 3B active (6.3% active); 3:1 Kimi Delta Attention and MLA; 7 MLA + 20 Kimi Delta Attention; KV cache (bf16): 7.9 KiB."
+ },
+ {
+  "name": "Ouro-Thinking 2.6B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/ouro-thinking-2-6b/",
+  "org": "ByteDance",
+  "date": "2025-10-29",
+  "rest": "2.6B parameters; MHA with RoPE; 48 shared MHA layers × 4 passes; KV cache (bf16): 1.5 MiB."
+ },
+ {
+  "name": "MiniMax M2 230B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-230b/",
+  "org": "MiniMax",
+  "date": "2025-10-23",
+  "rest": "230B total, 10B active (4.3% active); GQA with QK-Norm and partial RoPE; 62 GQA; KV cache (bf16): 248 KiB."
+ },
+ {
+  "name": "Qwen3 Next 80B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-next-80b-a3b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-09-09",
+  "rest": "80B total, 3B active (3.8% active); 3:1 Gated DeltaNet and gated attention with GQA; 12 gated attention + 36 DeltaNet; KV cache (bf16): 24 KiB."
+ },
+ {
+  "name": "Grok 2.5 270B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/grok-2-5-270b/",
+  "org": "xAI",
+  "date": "2025-08-22",
+  "rest": "270B total, 115B active (42.6% active); GQA; 64 GQA; KV cache (bf16): 256 KiB."
+ },
+ {
+  "name": "Gemma 3 270M",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-3-270m/",
+  "org": "Google",
+  "date": "2025-08-14",
+  "rest": "270M parameters; Multi-query attention with QK-Norm and 5:1 sliding-window/global attention; 15 sliding-window + 3 global; KV cache (bf16): 18 KiB."
+ },
+ {
+  "name": "GPT-OSS 20B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-oss-20b/",
+  "org": "OpenAI",
+  "date": "2025-08-04",
+  "rest": "21B total, 3.6B active (17.1% active); GQA with alternating sliding-window and global layers; 12 sliding-window + 12 global; KV cache (bf16): 48 KiB."
+ },
+ {
+  "name": "GPT-OSS 120B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-oss-120b/",
+  "org": "OpenAI",
+  "date": "2025-08-04",
+  "rest": "117B total, 5.1B active (4.4% active); GQA with alternating sliding-window and global layers; 18 sliding-window + 18 global; KV cache (bf16): 72 KiB."
+ },
+ {
+  "name": "Qwen3 Coder Flash 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-coder-flash-30b-a3b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-07-31",
+  "rest": "30B total, 3.3B active (11% active); GQA; 48 GQA; KV cache (bf16): 96 KiB."
+ },
+ {
+  "name": "GLM-4.5-Air",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-5-air/",
+  "org": "Z.ai",
+  "date": "2025-07-28",
+  "rest": "106B total, 12B active (11.3% active); GQA; 46 GQA; KV cache (bf16): 184 KiB."
+ },
+ {
+  "name": "GLM-4.5 355B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-5-355b/",
+  "org": "Z.ai",
+  "date": "2025-07-28",
+  "rest": "355B total, 32B active (9% active); GQA with QK-Norm; 92 GQA; KV cache (bf16): 368 KiB."
+ },
+ {
+  "name": "Kimi K2",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2/",
+  "org": "Moonshot AI",
+  "date": "2025-07-10",
+  "rest": "1T total, 32B active (3.2% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "SmolLM3 3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/smollm3-3b/",
+  "org": "Hugging Face",
+  "date": "2025-06-19",
+  "rest": "3B parameters; GQA with periodic NoPE layers; 36 GQA; KV cache (bf16): 72 KiB."
+ },
+ {
+  "name": "Qwen3 8B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "8B parameters; GQA with QK-Norm; 36 GQA; KV cache (bf16): 144 KiB."
+ },
+ {
+  "name": "Qwen3 4B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-4b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "4B parameters; GQA with QK-Norm; 36 GQA; KV cache (bf16): 144 KiB."
+ },
+ {
+  "name": "Qwen3 32B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-32b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "32B parameters; GQA with QK-Norm; 64 GQA; KV cache (bf16): 256 KiB."
+ },
+ {
+  "name": "Qwen3 30B-A3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-30b-a3b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "30B total, 3B active (10% active); GQA; 48 GQA; KV cache (bf16): 96 KiB."
+ },
+ {
+  "name": "Qwen3 235B-A22B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-235b-a22b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "235B total, 22B active (9.4% active); GQA with QK-Norm; 94 GQA; KV cache (bf16): 188 KiB."
+ },
+ {
+  "name": "Qwen3 0.6B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-0-6b/",
+  "org": "Alibaba Cloud",
+  "date": "2025-04-28",
+  "rest": "0.6B parameters; GQA; 28 GQA; KV cache (bf16): 112 KiB."
+ },
+ {
+  "name": "Llama 4 Maverick",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-4-maverick/",
+  "org": "Meta",
+  "date": "2025-04-05",
+  "rest": "400B total, 17B active (4.3% active); GQA with RoPE in chunked layers and NoPE in full-attention layers; 36 chunked + 12 full GQA; KV cache (bf16): 192 KiB."
+ },
+ {
+  "name": "Mistral Small 3.1 24B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-small-3-1-24b/",
+  "org": "Mistral AI",
+  "date": "2025-03-18",
+  "rest": "24B parameters; GQA with 32 query heads and 8 KV heads; 40 GQA; KV cache (bf16): 160 KiB."
+ },
+ {
+  "name": "xLSTM 7B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/xlstm-7b/",
+  "org": "NXAI",
+  "date": "2025-03-17",
+  "rest": "7B parameters; No self-attention; mLSTM recurrent layers with matrix memory; 32 mLSTM; KV cache (bf16): 0 B."
+ },
+ {
+  "name": "Gemma 3 27B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-3-27b/",
+  "org": "Google",
+  "date": "2025-03-11",
+  "rest": "27B parameters; GQA with QK-Norm and 5:1 sliding-window/global attention; 52 sliding-window + 10 global; KV cache (bf16): 496 KiB."
+ },
+ {
+  "name": "DeepSeek R1",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-r1/",
+  "org": "DeepSeek",
+  "date": "2025-01-20",
+  "rest": "671B total, 37B active (5.5% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "DeepSeek V3",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v3/",
+  "org": "DeepSeek",
+  "date": "2024-12-26",
+  "rest": "671B total, 37B active (5.5% active); MLA; 61 MLA; KV cache (bf16): 68.6 KiB."
+ },
+ {
+  "name": "Phi-4",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/phi-4/",
+  "org": "Microsoft",
+  "date": "2024-12-12",
+  "rest": "14B parameters; GQA with RoPE; 40 GQA; KV cache (bf16): 200 KiB."
+ },
+ {
+  "name": "OLMo 2 7B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-2-7b/",
+  "org": "Ai2",
+  "date": "2024-11-25",
+  "rest": "7B parameters; MHA with QK-Norm; 32 MHA; KV cache (bf16): 512 KiB."
+ },
+ {
+  "name": "Llama 3.2 3B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-2-3b/",
+  "org": "Meta",
+  "date": "2024-09-25",
+  "rest": "3B parameters; GQA; 28 GQA; KV cache (bf16): 112 KiB."
+ },
+ {
+  "name": "Llama 3.2 1B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-2-1b/",
+  "org": "Meta",
+  "date": "2024-09-25",
+  "rest": "1B parameters; GQA; 16 GQA; KV cache (bf16): 32 KiB."
+ },
+ {
+  "name": "Llama 3 8B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-8b/",
+  "org": "Meta",
+  "date": "2024-04-18",
+  "rest": "8B parameters; GQA with RoPE; 32 GQA; KV cache (bf16): 128 KiB."
+ },
+ {
+  "name": "GPT-2 XL 1.5B",
+  "url": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-2-xl-1-5b/",
+  "org": "OpenAI",
+  "date": "2019-11-05",
+  "rest": "1.5B parameters; MHA with learned absolute positional embeddings; 48 MHA; KV cache (bf16): 300 KiB."
+ }
+]

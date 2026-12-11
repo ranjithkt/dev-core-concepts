@@ -1,0 +1,2542 @@
+{
+ "models": {
+  "amazon-ergo-1-1t-a55b": {
+   "title": "Amazon Ergo 1.1T-A55B Architecture",
+   "summary": "Amazon Ergo pairs three 512-token sliding-window attention layers with one global layer. The first of its 64 decoder blocks uses a dense feed-forward network. Each of the other 63 activates eight routed experts and one shared expert per token.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Amazon",
+    "Release date": "2026-12-01",
+    "Scale": "1.1T total, 55B active (5.0% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA with 64 query heads, 8 KV heads, and Q/K RMSNorm. Local layers use RoPE and global layers use NoPE.",
+    "Layer mix": "48 sliding-window GQA + 16 global GQA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "262,144",
+    "KV cache / token (bf16)": "256 KiB",
+    "License": "Amazon Ergo Open-Weights License",
+    "Distinctive highlight": "The sigmoid router reads all 8,192 input dimensions and selects 8 of 256 routed experts. Each expert applies ReLU² and RMSNorm. The model adds the shared expert’s output to the weighted sum of routed outputs.",
+    "AA Intelligence Index v5.0.2": "38.0",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 51.0 · Coding 36.8 · Science 26.9 · General 37.3",
+    "AA Progress Index v1": "323.4 ([Amazon Ergo](https://artificialanalysis.ai/models/amazon-ergo))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/amazon-ergo-1-1t-a55b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MoE",
+    "GQA",
+    "SWA",
+    "QK-Norm",
+    "RoPE",
+    "NoPE"
+   ],
+   "sources": [
+    [
+     "Model configuration (Amazon-FMR/Ergo)",
+     "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://www.aboutamazon.com/amazon-ergo"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md"
+    ],
+    [
+     "Estimate memory for Amazon Ergo 1.1T-A55B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=amazon-ergo-1-1t-a55b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "deepseek-v3-2": {
+   "title": "DeepSeek V3.2 Architecture",
+   "summary": "DeepSeek's successor keeps the V3 template but adds sparse attention to cut long-context costs.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "DeepSeek",
+    "Release date": "2025-12-01",
+    "Scale": "671B total, 37B active (5.5% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA with DeepSeek Sparse Attention",
+    "Layer mix": "61 MLA/DSA",
+    "Context window": "128,000",
+    "KV cache / token (bf16)": "83.875 KiB",
+    "License": "MIT License",
+    "Distinctive highlight": "Adds sparse attention while retaining the DeepSeek V3-style MTP path.",
+    "AA Intelligence Index v4.3.2": "16.0",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 6.0 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "264.2 ([DeepSeek V3.2 (Reasoning)](https://artificialanalysis.ai/models/deepseek-v3-2-reasoning))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/deepseek-v3-2-671b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "MoE",
+    "DSA",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A716-deepseek-v32"
+    ],
+    [
+     "Model configuration (deepseek-ai/DeepSeek-V3.2)",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2512.02556"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for DeepSeek V3.2",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=deepseek-v3-2"
+    ]
+   ],
+   "arxiv": [
+    "2512.02556"
+   ]
+  },
+  "deepseek-v3": {
+   "title": "DeepSeek V3 Architecture",
+   "summary": "DeepSeek's flagship template kicked off the recent wave of large open MoE models.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "DeepSeek",
+    "Release date": "2024-12-26",
+    "Scale": "671B total, 37B active (5.5% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA",
+    "Layer mix": "61 MLA",
+    "Context window": "128,000",
+    "KV cache / token (bf16)": "68.6 KiB",
+    "License": "DeepSeek License Agreement v1.0",
+    "Distinctive highlight": "Uses a dense prefix, shared expert, and MTP-1 objective to keep a very large model practical.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 0.3 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "8.5",
+    "AA Intelligence Profile v4.3.2": "General 15.3 · Scientific 1.5 · Coding 17.9 · Agents 0.1",
+    "AA Progress Index v1": "177.9 ([DeepSeek V3 (Dec '24)](https://artificialanalysis.ai/models/deepseek-v3))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/deepseek-v3-671b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "MoE",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A75-llama-4"
+    ],
+    [
+     "Model configuration (deepseek-ai/DeepSeek-V3)",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2412.19437"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3/blame/main/LICENSE-MODEL"
+    ],
+    [
+     "Estimate memory for DeepSeek V3",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=deepseek-v3"
+    ]
+   ],
+   "arxiv": [
+    "2412.19437"
+   ]
+  },
+  "deepseek-v4-1-flash": {
+   "title": "DeepSeek V4.1-Flash Architecture",
+   "summary": "Causal encoder-decoder MoE with CSA2 cache sharing, Engram memory, and a million-token context. The figure shows the text backbone.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "DeepSeek",
+    "Release date": "2026-09-10",
+    "Scale": "552B backbone + 196B Engram; 8B active prefill, 16B active decode (2.9% of backbone)",
+    "Decoder type": "Sparse MoE (causal encoder-decoder)",
+    "Attention": "MLA-style CSA2 + SWA with cross-layer KV and sparse-index reuse",
+    "Layer mix": "20 encoder + 20 decoder layers; 2 SWA-only + 38 CSA2/SWA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "129,280",
+    "KV cache / token (bf16)": "3.125 KiB",
+    "KV cache scope": "growing global cache only",
+    "License": "MIT License",
+    "Distinctive highlight": "Decoder global KV comes from final encoder states. Single-Pass mHC mixes four residual streams around each attention and MoE sublayer. The three draft layers implement DSpark.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 43.8 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "39.5",
+    "AA Intelligence Profile v4.3.2": "General 34.3 · Scientific 26.8 · Coding 39.3 · Agents 52.8",
+    "AA Progress Index v1": "318.2 ([DeepSeek V4.1 Flash (Max)](https://artificialanalysis.ai/models/deepseek-v4-1-flash))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/deepseek-v4-1-flash.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "mHC",
+    "KV Sharing",
+    "SWA",
+    "MoE",
+    "RoPE",
+    "SiLU"
+   ],
+   "sources": [
+    [
+     "Model configuration (deepseek-ai/DeepSeek-V4.1-Flash)",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for DeepSeek V4.1-Flash",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=deepseek-v4-1-flash"
+    ]
+   ],
+   "arxiv": []
+  },
+  "deepseek-v4-pro": {
+   "title": "DeepSeek V4-Pro Architecture",
+   "summary": "DeepSeek's flagship V4 preview scales to 1.6T parameters and introduces compressed sparse attention plus manifold-constrained hyper-connections for million-token contexts.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "DeepSeek",
+    "Release date": "2026-04-24",
+    "Scale": "1.6T total, 49B active (3.1% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA-style CSA/HCA with mHC",
+    "Layer mix": "61 CSA/HCA",
+    "Context window": "1,048,576",
+    "KV cache / token (bf16)": "9.62 KiB",
+    "KV cache scope": "growing global cache only",
+    "License": "MIT License",
+    "Distinctive highlight": "Uses 384 experts, 6 routed plus 1 shared expert per token, hash-based routing, compressed attention caches, and the V4 MTP path.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 26.6 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "36.0",
+    "AA Intelligence Profile v4.3.2": "General 34.4 · Scientific 29.5 · Coding 32.6 · Agents 44.2",
+    "AA Progress Index v1": "291.9 ([DeepSeek V4 Pro 0424 (Max)](https://artificialanalysis.ai/models/deepseek-v4-pro-0424))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/deepseek-v4-pro.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "CSA/HCA",
+    "mHC",
+    "MLA",
+    "DSA",
+    "MoE",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/recent-developments-in-llm-architectures#%C2%A75-csahca-mhc-and-compressed-attention-caches-deepseek-v4"
+    ],
+    [
+     "Model configuration (deepseek-ai/DeepSeek-V4-Pro)",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/abs/2606.19348"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for DeepSeek V4-Pro",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=deepseek-v4-pro"
+    ]
+   ],
+   "arxiv": [
+    "2606.19348"
+   ]
+  },
+  "ernie-5-5-flash-base": {
+   "title": "ERNIE 5.5 Flash Base Architecture",
+   "summary": "Text-only base model with 37 heavily compressed attention layers and 6 MLA/DSA layers. Pretrained with up to 128K tokens of context; fine-tuning and inference support 1M tokens.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Baidu",
+    "Release date": "2026-11-05",
+    "Scale": "280B total, 14B active (5.0% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Gated HCA and MLA with DeepSeek Sparse Attention, VHA, and QK-Norm",
+    "Layer mix": "37 HCA + 6 MLA/DSA; 1 dense FFN + 42 latent MoE",
+    "Context window": "1,048,576",
+    "Vocabulary size": "201,216 (~201k)",
+    "KV cache / token (bf16)": "8.54 KiB",
+    "KV cache scope": "growing global cache only",
+    "License": "ERNIE 5.5 Flash Base Model License Agreement v1.0",
+    "Distinctive highlight": "Four-stream mHC surrounds attention and latent MoE. Two sigmoid routers select 10 of 512 routed experts, alongside one always-active shared expert. ECHO reuses the final backbone layer for multi-token prediction.",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/ernie-5-5-flash-base.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "CSA/HCA",
+    "MLA",
+    "DSA",
+    "Gated Attention",
+    "QK-Norm",
+    "mHC",
+    "LatentMoE",
+    "MoE",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://ernie.baidu.com/release/ernie-5-5-flash-base/"
+    ],
+    [
+     "Model configuration (baidu/ERNIE-5.5-Flash-Base)",
+     "https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for ERNIE 5.5 Flash Base",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=ernie-5-5-flash-base"
+    ]
+   ],
+   "arxiv": []
+  },
+  "gemma-3-27b": {
+   "title": "Gemma 3 27B Architecture",
+   "summary": "Gemma's flagship text stack leans on local attention more aggressively than Gemma 2.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Google",
+    "Release date": "2025-03-11",
+    "Scale": "27B parameters",
+    "Decoder type": "Dense",
+    "Attention": "GQA with QK-Norm and 5:1 sliding-window/global attention",
+    "Layer mix": "52 sliding-window + 10 global",
+    "Context window": "131,072",
+    "Vocabulary size": "262,144 (~262k)",
+    "KV cache / token (bf16)": "496 KiB",
+    "License": "Gemma Terms of Use + Gemma Prohibited Use Policy",
+    "Distinctive highlight": "Built around a 27B sweet spot with heavier local attention and a large 262k multilingual vocabulary.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 0.1 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "4.9",
+    "AA Intelligence Profile v4.3.2": "General 6.9 · Scientific 2.2 · Coding 11.6 · Agents 0.0",
+    "AA Progress Index v1": "161.1 ([Gemma 3 27B Instruct](https://artificialanalysis.ai/models/gemma-3-27b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/gemma-3-27b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "QK-Norm",
+    "GQA",
+    "SWA",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A74-mistral-small-31"
+    ],
+    [
+     "Model configuration (google/gemma-3-27b-it)",
+     "https://huggingface.co/google/gemma-3-27b-it/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2503.19786"
+    ],
+    [
+     "From-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/12_gemma3"
+    ],
+    [
+     "Model license",
+     "https://ai.google.dev/gemma/prohibited_use_policy"
+    ],
+    [
+     "Estimate memory for Gemma 3 27B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=gemma-3-27b"
+    ]
+   ],
+   "arxiv": [
+    "2503.19786"
+   ]
+  },
+  "gemma-4-26b-a4b": {
+   "title": "Gemma 4 26B-A4B Architecture",
+   "summary": "Sparse Gemma 4 variant that keeps the local:global attention backbone while swapping dense FFNs for MoE layers.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Google",
+    "Release date": "2026-04-02",
+    "Scale": "25.2B total, 3.8B active (15.1% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
+    "Layer mix": "25 sliding-window + 5 global",
+    "Context window": "262,144",
+    "Vocabulary size": "262,144 (~262k)",
+    "KV cache / token (bf16)": "212.5 KiB",
+    "KV cache scope": "compact global K=V layout",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Uses 128 total experts with only 8 routed plus 1 shared expert active per token.",
+    "AA Intelligence Index v4.3.2": "13.1",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 5.7 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "243.0 ([Gemma 4 26B A4B (Reasoning)](https://artificialanalysis.ai/models/gemma-4-26b-a4b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/gemma-4-26b-a4b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "QK-Norm",
+    "GQA",
+    "SWA",
+    "MoE",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A723-gemma-4"
+    ],
+    [
+     "Model configuration (google/gemma-4-26B-A4B-it)",
+     "https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ],
+    [
+     "Model license",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ],
+    [
+     "Estimate memory for Gemma 4 26B-A4B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=gemma-4-26b-a4b"
+    ]
+   ],
+   "arxiv": [
+    "2607.02770"
+   ]
+  },
+  "gemma-4-31b": {
+   "title": "Gemma 4 31B Architecture",
+   "summary": "Dense Gemma 4 scales the family to a 256K-context multimodal checkpoint without changing the core local-global recipe much.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Google",
+    "Release date": "2026-04-02",
+    "Scale": "30.7B parameters",
+    "Decoder type": "Dense",
+    "Attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
+    "Layer mix": "50 sliding-window + 10 global",
+    "Context window": "262,144",
+    "Vocabulary size": "262,144 (~262k)",
+    "KV cache / token (bf16)": "850 KiB",
+    "KV cache scope": "compact global K=V layout",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Carries Gemma's unusual pre/post-norm stack into a larger 31B dense model with 256K context.",
+    "AA Intelligence Index v4.3.2": "13.9",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 5.9 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "252.7 ([Gemma 4 31B (Reasoning)](https://artificialanalysis.ai/models/gemma-4-31b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/gemma-4-31b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "QK-Norm",
+    "GQA",
+    "SWA",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A723-gemma-4"
+    ],
+    [
+     "Model configuration (google/gemma-4-31B-it)",
+     "https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ],
+    [
+     "Model license",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ],
+    [
+     "Estimate memory for Gemma 4 31B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=gemma-4-31b"
+    ]
+   ],
+   "arxiv": [
+    "2607.02770"
+   ]
+  },
+  "glm-5-4": {
+   "title": "GLM-5.4 Architecture",
+   "summary": "GLM-5.4 runs decoder layers 27–54 twice. The 26 layers before the loop and the 24 after it run once, giving 106 layer applications per token from 78 distinct layers.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Z.ai",
+    "Release date": "2026-11-23",
+    "Scale": "~750B total",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Multi-head latent attention (MLA) with DeepSeek Sparse Attention and a 128-token sliding window on the second pass",
+    "Layer mix": "26 layers run once, 28 run twice, and 24 run once",
+    "Context window": "1M",
+    "Vocabulary size": "~155k in the GLM-5 base model",
+    "KV cache / token (bf16)": "93 KiB",
+    "KV cache scope": "growing prefix only, estimated from GLM-5 widths",
+    "License": "Not announced",
+    "Distinctive highlight": "On its second pass, each middle layer attends to the sparse keys and values selected on the first pass and to its own 128-token window. A separate gate for each pass controls how much of its update enters the residual stream.",
+    "AA Intelligence Index v5.0.2": "41.7",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 52.7 · Coding 35.5 · Science 35.7 · General 42.8",
+    "AA Progress Index v1": "328.6 ([GLM-5.4 (Max)](https://artificialanalysis.ai/models/glm-5-4))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/glm-5-4.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "Looped Transformer",
+    "MLA",
+    "DSA",
+    "IndexShare",
+    "SWA",
+    "Gated Residuals",
+    "MoE"
+   ],
+   "sources": [
+    [
+     "Technical report",
+     "https://z.ai/blog/glm-5.4"
+    ],
+    [
+     "Estimate memory for GLM-5.4",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=glm-5-4"
+    ]
+   ],
+   "arxiv": []
+  },
+  "gpt-2-xl-1-5b": {
+   "title": "GPT-2 XL 1.5B Architecture",
+   "summary": "Late-2019 dense baseline included here as a reference point for how much decoder stacks have changed since GPT-2.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "OpenAI",
+    "Release date": "2019-11-05",
+    "Scale": "1.5B parameters",
+    "Decoder type": "Dense",
+    "Attention": "MHA with learned absolute positional embeddings",
+    "Layer mix": "48 MHA",
+    "Context window": "1,024",
+    "KV cache / token (bf16)": "300 KiB",
+    "License": "OpenAI \"Modified MIT\" license",
+    "Distinctive highlight": "Classic GPT-2 recipe with dropout, GELU, LayerNorm, and full multi-head attention.",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/gpt-2-xl.webp"
+   },
+   "related": [
+    "MHA"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/from-gpt-2-to-gpt-oss-analyzing-the#%C2%A72-coming-from-gpt-2"
+    ],
+    [
+     "Model configuration (openai-community/gpt2-xl)",
+     "https://huggingface.co/openai-community/gpt2-xl/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+    ],
+    [
+     "Model license",
+     "https://github.com/openai/gpt-2"
+    ],
+    [
+     "Estimate memory for GPT-2 XL 1.5B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=gpt-2-xl-1-5b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "gpt-oss-120b": {
+   "title": "GPT-OSS 120B Architecture",
+   "summary": "Larger gpt-oss variant keeps the same alternating-attention recipe as the 20B model.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "OpenAI",
+    "Release date": "2025-08-04",
+    "Scale": "117B total, 5.1B active (4.4% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA with alternating sliding-window and global layers",
+    "Layer mix": "18 sliding-window + 18 global",
+    "Context window": "131,072",
+    "KV cache / token (bf16)": "72 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Shared architectural template scaled up for OpenAI's flagship open-weight release.",
+    "AA Intelligence Index v5.0.2": "3.8",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 0.9 · Coding 0.0 · Science 1.6 · General 12.8",
+    "AA Intelligence Index v4.3.2": "11.6",
+    "AA Intelligence Profile v4.3.2": "General 18.8 · Scientific 10.4 · Coding 17.0 · Agents 1.8",
+    "AA Progress Index v1": "239.8 ([gpt-oss-120b (High)](https://artificialanalysis.ai/models/gpt-oss-120b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/gpt-oss-120b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "SWA",
+    "MoE",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A79-gpt-oss"
+    ],
+    [
+     "Model configuration (openai/gpt-oss-120b)",
+     "https://huggingface.co/openai/gpt-oss-120b/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/openai/gpt-oss-120b/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for GPT-OSS 120B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=gpt-oss-120b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "grok-2-5-270b": {
+   "title": "Grok 2.5 270B Architecture",
+   "summary": "Grok 2.5 runs one shared feed-forward network and two of its eight routed experts for each token. Its estimated 115B active parameters include the input embedding and output matrices.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "xAI",
+    "Release date": "2025-08-22",
+    "Scale": "270B total, 115B active (42.6% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA",
+    "Layer mix": "64 GQA",
+    "Context window": "131,072",
+    "KV cache / token (bf16)": "256 KiB",
+    "License": "Grok 2 Community License Agreement",
+    "Distinctive highlight": "Both the shared feed-forward network and the routed experts use gated GELU (GEGLU). Each block adds the shared output to the weighted expert output and divides the sum by √2.",
+    "AA Progress Index v1": "162.2 ([Grok 2 (Dec '24)](https://artificialanalysis.ai/models/grok-2-1212))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/grok-2-5-270b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "MoE",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A710-grok-25"
+    ],
+    [
+     "Model configuration (xai-org/grok-2)",
+     "https://huggingface.co/xai-org/grok-2/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/xai-org/grok-2/blob/main/README.md"
+    ],
+    [
+     "Estimate memory for Grok 2.5 270B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=grok-2-5-270b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "inkling-2-small": {
+   "title": "Inkling 2 Small Architecture",
+   "summary": "Multimodal sparse MoE with a 48-layer decoder, 8-of-384 expert routing, and block attention residuals.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Thinking Machines Lab",
+    "Release date": "2026-11-12",
+    "Scale": "594B total, 17B active (2.9% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Gated GQA with Q/K L2 clipping and learned relative-position bias in a 5:1 sliding-window/global pattern",
+    "Layer mix": "40 sliding-window + 8 global GQA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "200,058 (~200k; padded to 201,024)",
+    "KV cache / token (bf16)": "192 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Groups the decoder into eight 6-layer AttnRes blocks and adds kernel-4 short convolutions. The figure omits the vision encoder and 5-layer DSpark draft.",
+    "AA Intelligence Index v5.0.2": "30.7",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 45.0 · Coding 20.7 · Science 17.4 · General 39.7",
+    "AA Progress Index v1": "316.7 ([Inkling 2 Small](https://artificialanalysis.ai/models/inkling-2-small))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/inkling-2-small.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "SWA",
+    "Gated Attention",
+    "Attention Residuals",
+    "ShortConv",
+    "MoE"
+   ],
+   "sources": [
+    [
+     "Model configuration (thinkingmachines/Inkling-2-Small)",
+     "https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://thinkingmachines.ai/news/inkling-2-small/"
+    ],
+    [
+     "Model license",
+     "https://www.apache.org/licenses/LICENSE-2.0"
+    ],
+    [
+     "Estimate memory for Inkling 2 Small",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=inkling-2-small"
+    ]
+   ],
+   "arxiv": []
+  },
+  "kimi-k3-1-pro": {
+   "title": "Kimi K3.1 Pro Architecture",
+   "summary": "Post-trained from Kimi K3, with its 24 Gated MLA layers converted to Gated DeepSeek Sparse Attention. The figure shows the text backbone of this native multimodal model.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Moonshot AI",
+    "Release date": "2026-11-04",
+    "Scale": "2.8T total, 104B active (3.7% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "Kimi Delta Attention and Gated MLA with DeepSeek Sparse Attention and NoPE",
+    "Layer mix": "69 KDA + 24 Gated DSA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "163,840 (~160k)",
+    "KV cache / token (bf16)": "33 KiB",
+    "License": "Kimi K3.1 Pro License",
+    "Distinctive highlight": "Keeps eight Block Attention Residual groups and Stable LatentMoE with 16 of 896 routed experts plus two shared experts per token. The DSA indexer selects up to 2,048 tokens using 32 heads of 128 dimensions.",
+    "AA Intelligence Index v5.0.2": "46.6",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 56.1 · Coding 42.5 · Science 40.4 · General 47.0",
+    "AA Progress Index v1": "337.3 ([Kimi K3.1 Pro](https://artificialanalysis.ai/models/kimi-k3-1-pro))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/kimi-k3-1-pro.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "NoPE",
+    "MLA",
+    "DSA",
+    "Gated Attention",
+    "Hybrid Attention",
+    "ShortConv",
+    "Attention Residuals",
+    "LatentMoE",
+    "MoE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://www.kimi.ai/blog/kimi-k3-1-pro"
+    ],
+    [
+     "Model configuration (moonshotai/Kimi-K3.1-Pro)",
+     "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Kimi K3.1 Pro",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=kimi-k3-1-pro"
+    ]
+   ],
+   "arxiv": []
+  },
+  "kimi-k3": {
+   "title": "Kimi K3 Architecture",
+   "summary": "2.8T sparse hybrid that combines a 3:1 KDA and Gated MLA stack with Block Attention Residuals and Stable LatentMoE. It is also native multimodal, but the figure focuses on the text portion.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Moonshot AI",
+    "Release date": "2026-07-27",
+    "Scale": "2.8T total, 104B active (3.7% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "3:1 Kimi Delta Attention and Gated MLA with NoPE",
+    "Layer mix": "69 KDA + 24 Gated MLA",
+    "Context window": "1,048,576",
+    "KV cache / token (bf16)": "27 KiB",
+    "License": "Kimi K3 License",
+    "Distinctive highlight": "Uses eight Block Attention Residual groups and Stable LatentMoE with 16 of 896 routed experts active per token.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 45.9 · Coding N/A · Science 21.1 · General N/A",
+    "AA Intelligence Index v4.3.2": "43.6",
+    "AA Intelligence Profile v4.3.2": "General 45.8 · Scientific 35.2 · Coding 36.1 · Agents 51.9",
+    "AA Progress Index v1": "319.8 ([Kimi K3 (Max)](https://artificialanalysis.ai/models/kimi-k3))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/kimi-k3.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "NoPE",
+    "MLA",
+    "Gated Attention",
+    "Hybrid Attention",
+    "ShortConv",
+    "Attention Residuals",
+    "LatentMoE",
+    "MoE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://www.kimi.com/blog/kimi-k3"
+    ],
+    [
+     "Model configuration (moonshotai/Kimi-K3)",
+     "https://huggingface.co/moonshotai/Kimi-K3/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://github.com/MoonshotAI/Kimi-K3/blob/main/k3_tech_report.pdf"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Kimi K3",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=kimi-k3"
+    ]
+   ],
+   "arxiv": []
+  },
+  "kimi-linear-48b-a3b": {
+   "title": "Kimi Linear 48B-A3B Architecture",
+   "summary": "Linear-attention hybrid that keeps a transformer backbone but replaces most full-attention layers.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Moonshot AI",
+    "Release date": "2025-10-30",
+    "Scale": "48B total, 3B active (6.3% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "3:1 Kimi Delta Attention and MLA",
+    "Layer mix": "7 MLA + 20 Kimi Delta Attention",
+    "Context window": "1,048,576",
+    "KV cache / token (bf16)": "7.9 KiB",
+    "License": "MIT License",
+    "Distinctive highlight": "The 20 KDA layers use channel-wise gating and kernel-4 ShortConv on Q, K, and V. The 7 MLA layers normalize the compressed KV latent and use NoPE. The decoder adds a residual after each sequence mixer and each MoE.",
+    "AA Intelligence Index v4.3.2": "7.3",
+    "AA Progress Index v1": "175.5 ([Kimi Linear 48B A3B Instruct](https://artificialanalysis.ai/models/kimi-linear-48b-a3b-instruct))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/kimi-linear-48b-a3b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "NoPE",
+    "MLA",
+    "Hybrid Attention",
+    "ShortConv"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A7144-kimi-linear-vs-qwen3-next"
+    ],
+    [
+     "Model configuration (moonshotai/Kimi-Linear-48B-A3B-Base)",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2510.26692"
+    ],
+    [
+     "Model license",
+     "https://github.com/MoonshotAI/Kimi-Linear"
+    ],
+    [
+     "Estimate memory for Kimi Linear 48B-A3B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=kimi-linear-48b-a3b"
+    ]
+   ],
+   "arxiv": [
+    "2510.26692"
+   ]
+  },
+  "ling-3-1-flash": {
+   "title": "Ling 3.1 Flash Architecture",
+   "summary": "Hybrid MoE that extends Ling 3.0 Flash to 72 layers, with seven Kimi Delta Attention layers for every gated MLA layer.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "InclusionAI",
+    "Release date": "2026-10-13",
+    "Scale": "560B total, 25B active (4.5% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "7:1 Kimi Delta Attention and gated MLA",
+    "Layer mix": "63 Kimi Delta Attention + 9 gated MLA + 1 MTP layer",
+    "Context window": "1M reported; 262,144 in config",
+    "Vocabulary size": "157,184 (~157k)",
+    "KV cache / token (bf16)": "10.1 KiB",
+    "License": "MIT License",
+    "Distinctive highlight": "Uses four initial dense FFN layers, top-8 routing over 512 experts plus one shared expert, and MLA with a 1,536-dimensional query bottleneck and 512-dimensional KV latent.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 41.1 · Coding N/A · Science N/A · General N/A",
+    "AA Progress Index v1": "318.4 ([Ling 3.1 Flash](https://artificialanalysis.ai/models/ling-3-1-flash-1001))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/ling-3-1-flash.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "Gated Attention",
+    "Hybrid Attention",
+    "ShortConv",
+    "MoE",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Model configuration (inclusionAI/Ling-3.1-flash)",
+     "https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://huggingface.co/inclusionAI/Ling-3.1-flash"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/main/README.md"
+    ],
+    [
+     "Estimate memory for Ling 3.1 Flash",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=ling-3-1-flash"
+    ]
+   ],
+   "arxiv": []
+  },
+  "llama-3-8b": {
+   "title": "Llama 3 8B Architecture",
+   "summary": "Reference dense Llama stack used to contrast OLMo 2's normalization and attention choices.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Meta",
+    "Release date": "2024-04-18",
+    "Scale": "8B parameters",
+    "Decoder type": "Dense",
+    "Attention": "GQA with RoPE",
+    "Layer mix": "32 GQA",
+    "Context window": "8,192",
+    "KV cache / token (bf16)": "128 KiB",
+    "License": "Llama 3 Community License Agreement",
+    "Distinctive highlight": "Pre-norm baseline; wider than OLMo 2 at a similar scale.",
+    "AA Intelligence Index v4.3.2": "4.8",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 2.5 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "123.8 ([Llama 3 Instruct 8B](https://artificialanalysis.ai/models/llama-3-instruct-8b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/llama-3-8b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A723-olmo-2-summary"
+    ],
+    [
+     "Model configuration (meta-llama/Meta-Llama-3-8B)",
+     "https://huggingface.co/meta-llama/Meta-Llama-3-8B/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2407.21783"
+    ],
+    [
+     "From-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/07_gpt_to_llama"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/meta-llama/Meta-Llama-3-8B/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Llama 3 8B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=llama-3-8b"
+    ]
+   ],
+   "arxiv": [
+    "2407.21783"
+   ]
+  },
+  "llama-4-maverick": {
+   "title": "Llama 4 Maverick Architecture",
+   "summary": "Meta's large MoE follows the DeepSeek V3 playbook but with a more conventional attention stack.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Meta",
+    "Release date": "2025-04-05",
+    "Scale": "400B total, 17B active (4.3% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA with RoPE in chunked layers and NoPE in full-attention layers",
+    "Layer mix": "36 chunked + 12 full GQA",
+    "Context window": "1,000,000",
+    "KV cache / token (bf16)": "192 KiB",
+    "License": "Llama 4 Community License Agreement",
+    "Distinctive highlight": "Alternates dense and MoE blocks and uses fewer, larger experts than DeepSeek V3.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 0.2 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "9.3",
+    "AA Intelligence Profile v4.3.2": "General 18.8 · Scientific 2.5 · Coding 15.9 · Agents 0.0",
+    "AA Progress Index v1": "183.3 ([Llama 4 Maverick](https://artificialanalysis.ai/models/llama-4-maverick))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/llama-4-maverick-400b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "MoE",
+    "RoPE",
+    "NoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A75-llama-4"
+    ],
+    [
+     "Model configuration (meta-llama/Llama-4-Maverick-17B-128E-Instruct)",
+     "https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://ai.meta.com/blog/llama-4-multimodal-intelligence/"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/meta-llama/Llama-4-Maverick"
+    ],
+    [
+     "Estimate memory for Llama 4 Maverick",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=llama-4-maverick"
+    ]
+   ],
+   "arxiv": []
+  },
+  "longcat-2-5-1-6t-a48b": {
+   "title": "LongCat-2.5 1.6T-A48B Architecture",
+   "summary": "Meituan's native multimodal MoE combines Shortcut MoE, n-gram embeddings, and LongCat Sparse Attention. The figure shows the language backbone, with the vision encoder and MTP module omitted.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Meituan",
+    "Release date": "2026-11-02",
+    "Scale": "1.6T total, ~48B active (3% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA with LongCat Sparse Attention (LSA) and cross-layer index reuse",
+    "Layer mix": "38 blocks / 76 MLA + LSA sublayers",
+    "Context window": "524,288",
+    "Vocabulary size": "163,840 (~164k)",
+    "KV cache / token (bf16)": "95 KiB",
+    "License": "MIT License",
+    "Distinctive highlight": "Reuses top-2,048 token selections across each attention pair. Shortcut MoE selects 12 of 768 learned and 128 identity experts; n-gram lookup tables hold about 135B parameters.",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/longcat-2-5-1-6t-a48b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "MoE",
+    "IndexShare",
+    "RoPE",
+    "SiLU",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://longcat.ai/blog/longcat-2.5"
+    ],
+    [
+     "Model configuration (meituan-longcat/LongCat-2.5)",
+     "https://huggingface.co/meituan-longcat/LongCat-2.5/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://longcat.ai/blog/longcat-2.5"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/meituan-longcat/LongCat-2.5/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for LongCat-2.5 1.6T-A48B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=longcat-2-5-1-6t-a48b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "minimax-m4-2-74t-a66b": {
+   "title": "MiniMax M4 2.74T-A66B Architecture",
+   "summary": "MiniMax M4 uses MiniMax Sparse Attention 2 in all 68 layers and activates 66B of its 2.74T parameters per token. The diagram shows the text decoder.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "MiniMax",
+    "Release date": "2026-12-03",
+    "Scale": "2.74T total, 66B active (2.4% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MiniMax Sparse Attention 2 (MSA2) with shared-KV MQA and a pooled index",
+    "Layer mix": "68 MSA2; 4 dense FFN + 64 MoE",
+    "Context window": "24K native (1M with YaRN)",
+    "KV cache / token (bf16)": "38.25 KiB",
+    "License": "Not disclosed",
+    "Distinctive highlight": "The MSA2 indexer pools four keys into one and selects 128 blocks of 16 tokens per query. In the 64 MoE layers, each text token uses four of 384 routed experts and one shared expert.",
+    "AA Intelligence Index v5.0.2": "46.7",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 53.5 · Coding 42.2 · Science 45.6 · General 45.5",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/minimax-m4.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MoE",
+    "GQA",
+    "QK-Norm",
+    "RoPE",
+    "SiLU"
+   ],
+   "sources": [
+    [
+     "Technical report",
+     "https://github.com/MiniMax-AI/MiniMax-M4/blob/main/docs/MiniMax_M4_Technical_Report.pdf"
+    ],
+    [
+     "Estimate memory for MiniMax M4 2.74T-A66B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=minimax-m4-2-74t-a66b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "mistral-large-3": {
+   "title": "Mistral Large 3 Architecture",
+   "summary": "Mistral's new flagship effectively adopts the DeepSeek architecture and retunes the expert sizes.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Mistral AI",
+    "Release date": "2025-12-02",
+    "Scale": "673B total, 41B active (6.1% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA",
+    "Layer mix": "61 MLA",
+    "Context window": "262,144",
+    "KV cache / token (bf16)": "68.6 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Near-clone of DeepSeek V3 with larger experts, fewer routed experts, and multimodal support.",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 0.5 · Coding N/A · Science N/A · General N/A",
+    "AA Intelligence Index v4.3.2": "9.3",
+    "AA Intelligence Profile v4.3.2": "General 17.1 · Scientific 2.1 · Coding 18.3 · Agents 0.2",
+    "AA Progress Index v1": "197.2 ([Mistral Large 3](https://artificialanalysis.ai/models/mistral-large-3))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/mistral-3-large-673-billion.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "MoE",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A717-mistral-3"
+    ],
+    [
+     "Model configuration (mistralai/Mistral-Large-3-675B-Instruct-2512)",
+     "https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512/blob/main/params.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512/blob/main/README.md"
+    ],
+    [
+     "Estimate memory for Mistral Large 3",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=mistral-large-3"
+    ]
+   ],
+   "arxiv": []
+  },
+  "mistral-large-4": {
+   "title": "Mistral Large 4 Architecture",
+   "summary": "Mistral's trillion-parameter multimodal MoE combines MLA with sparse token selection and cross-layer KV sharing.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Mistral AI",
+    "Release date": "2026-10-29",
+    "Scale": "1T total, 52B active (5.2% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "MLA with modified DeepSeek Sparse Attention, index reuse, and KV sharing",
+    "Layer mix": "72 MLA/DSA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "204,800",
+    "KV cache / token (bf16)": "80.75 KiB",
+    "License": "Mistral Ecosystem Open-Weight License",
+    "Distinctive highlight": "Selects the top 2,048 tokens, reuses sparse indices across layers, and alternates three LeRoPE layers with one NoPE layer.",
+    "AA Intelligence Index v5.0.2": "26.1",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 40.5 · Coding 18.9 · Science 13.4 · General 31.7",
+    "AA Progress Index v1": "310.9 ([Mistral Large 4 (High)](https://artificialanalysis.ai/models/mistral-large-4))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/mistral-large-4.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "DSA",
+    "IndexShare",
+    "KV Sharing",
+    "MoE",
+    "RoPE",
+    "NoPE",
+    "SiLU"
+   ],
+   "sources": [
+    [
+     "Model configuration (mistralai/Mistral-Large-4-1T-A52B)",
+     "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Mistral Large 4",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=mistral-large-4"
+    ]
+   ],
+   "arxiv": []
+  },
+  "muse-spark-open-816b-a42b": {
+   "title": "Muse Spark Open 816B-A42B Architecture",
+   "summary": "Meta's multimodal MoE model combines 62 latent-expert blocks with gated GQA, local-only RoPE, global NoPE, and learned residual gates; the figure focuses on the text decoder.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Meta",
+    "Release date": "2026-10-15",
+    "Scale": "816B total, 42B active (5.1% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Gated GQA with scaleless QK-Norm, local-only RoPE, global NoPE, and 3:1 sliding-window/global attention",
+    "Layer mix": "46 sliding-window + 16 global gated GQA",
+    "Context window": "1,048,576",
+    "Vocabulary size": "202,048 (~202k)",
+    "KV cache / token (bf16)": "248 KiB",
+    "License": "Muse Model License",
+    "Distinctive highlight": "Selects 8 of 256 experts, compresses the expert path from 8,192 to 4,096 dimensions, normalizes each expert output before combining, and uses no shared expert.",
+    "AA Intelligence Index v5.0.2": "24.9",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 37.1 · Coding 7.8 · Science 12.9 · General 41.7",
+    "AA Intelligence Index v4.3.2": "38.9",
+    "AA Intelligence Profile v4.3.2": "General 45.0 · Scientific 29.4 · Coding 33.3 · Agents 42.8",
+    "AA Progress Index v1": "307.7 ([Muse Spark Open (Xhigh)](https://artificialanalysis.ai/models/muse-spark-open))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/muse-spark-open.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MoE",
+    "LatentMoE",
+    "GQA",
+    "Gated Attention",
+    "SWA",
+    "QK-Norm",
+    "RoPE",
+    "NoPE",
+    "SiLU"
+   ],
+   "sources": [
+    [
+     "Model configuration (meta-models/Muse-Spark-Open-816B-A42B)",
+     "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/LICENSE.md"
+    ],
+    [
+     "Estimate memory for Muse Spark Open 816B-A42B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=muse-spark-open-816b-a42b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "nemotron-3-5-super-vl-120b-a12b": {
+   "title": "Nemotron 3.5 Super VL 120B-A12B Architecture",
+   "summary": "NVIDIA's vision-language model extends the Nemotron 3 Super backbone with C-RADIO vision encoding and shared-weight multi-token prediction. The figure shows the language backbone, with the vision encoder and MTP omitted.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "NVIDIA",
+    "Release date": "2026-10-15",
+    "Scale": "120B total, 12B active (10% active)",
+    "Decoder type": "Hybrid MoE",
+    "Attention": "Mostly Mamba-2 with eight GQA layers using NoPE",
+    "Layer mix": "8 GQA + 40 Mamba-2 + 40 LatentMoE; GQA + MoE MTP predictor",
+    "Context window": "1,048,576",
+    "Vocabulary size": "131,072",
+    "KV cache / token (bf16)": "8 KiB",
+    "License": "OpenMDW 1.1",
+    "Distinctive highlight": "Routes each token to 22 of 512 experts in a 1,024-dimensional latent space, alongside one shared expert at the full 4,096-dimensional width.",
+    "AA Intelligence Index v5.0.2": "13.6",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 19.5 · Coding 3.7 · Science 5.4 · General 25.9",
+    "AA Intelligence Index v4.3.2": "26.5",
+    "AA Intelligence Profile v4.3.2": "General 32.6 · Scientific 20.6 · Coding 23.9 · Agents 26.0",
+    "AA Progress Index v1": "282.1 ([Nemotron 3.5 Super VL](https://artificialanalysis.ai/models/nemotron-3-5-super-vl))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/nemotron-3-5-super-vl-120b-a12b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "MoE",
+    "LatentMoE",
+    "Hybrid Attention",
+    "MTP",
+    "NoPE"
+   ],
+   "sources": [
+    [
+     "Model configuration (nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4)",
+     "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3.5-Super-and-Lightning-Technical-Report.pdf"
+    ],
+    [
+     "Model license",
+     "https://openmdw.ai/license/1-1/"
+    ],
+    [
+     "Estimate memory for Nemotron 3.5 Super VL 120B-A12B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=nemotron-3-5-super-vl-120b-a12b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "nemotron-3-ultra-550b-a55b": {
+   "title": "Nemotron 3 Ultra 550B-A55B Architecture",
+   "summary": "NVIDIA's Ultra model scales the Nemotron 3 hybrid stack to 550B total parameters while keeping 55B active per token.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "NVIDIA",
+    "Release date": "2026-06-04",
+    "Scale": "550B total, 55B active (10% active)",
+    "Decoder type": "Hybrid MoE",
+    "Attention": "Mostly Mamba-2 with a few GQA layers using NoPE",
+    "Layer mix": "12 GQA + 48 Mamba-2 + 48 MoE",
+    "Context window": "1,000,000",
+    "KV cache / token (bf16)": "12 KiB",
+    "License": "NVIDIA Nemotron Open Model License",
+    "Distinctive highlight": "Scales the latent-MoE hybrid to 108 layers with 48 Mamba-2, 48 latent MoE, and 12 GQA layers. Its MTP module pairs attention with an MoE block.",
+    "AA Intelligence Index v5.0.2": "11.8",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 13.0 · Coding 0.9 · Science 6.0 · General 27.4",
+    "AA Intelligence Index v4.3.2": "22.9",
+    "AA Intelligence Profile v4.3.2": "General 34.1 · Scientific 15.8 · Coding 20.4 · Agents 18.5",
+    "AA Progress Index v1": "270.4 ([Nemotron 3 Ultra 550B A55B (Reasoning)](https://artificialanalysis.ai/models/nvidia-nemotron-3-ultra-550b-a55b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/nemotron-3-ultra-550b-a55b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "NoPE",
+    "GQA",
+    "MoE",
+    "Hybrid Attention",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Model configuration (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4)",
+     "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Ultra-Technical-Report.pdf"
+    ],
+    [
+     "Model license",
+     "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/"
+    ],
+    [
+     "Estimate memory for Nemotron 3 Ultra 550B-A55B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=nemotron-3-ultra-550b-a55b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "olmo-3-32b": {
+   "title": "OLMo 3 32B Architecture",
+   "summary": "Scaled-up OLMo 3 keeps the same block design but moves to grouped-query attention.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Ai2",
+    "Release date": "2025-11-20",
+    "Scale": "32B parameters",
+    "Decoder type": "Dense",
+    "Attention": "GQA with QK-Norm and 3:1 sliding-window/global attention",
+    "Layer mix": "48 sliding-window + 16 global",
+    "Context window": "65,536",
+    "KV cache / token (bf16)": "256 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Keeps post-norm while scaling width and applying YaRN only on global layers.",
+    "AA Intelligence Index v4.3.2": "6.5",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 3.2 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "198.7 ([Olmo 3 32B Think](https://artificialanalysis.ai/models/olmo-3-32b-think))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/olmo-3-32b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "QK-Norm",
+    "GQA",
+    "SWA",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A715-olmo-3-thinking"
+    ],
+    [
+     "Model configuration (allenai/Olmo-3-32B-Think)",
+     "https://huggingface.co/allenai/Olmo-3-32B-Think/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2512.13961"
+    ],
+    [
+     "From-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/13_olmo3"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/allenai/Olmo-3-1125-32B/blob/main/README.md"
+    ],
+    [
+     "Estimate memory for OLMo 3 32B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=olmo-3-32b"
+    ]
+   ],
+   "arxiv": [
+    "2512.13961"
+   ]
+  },
+  "qwen3-235b-a22b": {
+   "title": "Qwen3 235B-A22B Architecture",
+   "summary": "Large sparse Qwen variant that stays very close to DeepSeek V3 while removing the shared expert.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Alibaba Cloud",
+    "Release date": "2025-04-28",
+    "Scale": "235B total, 22B active (9.4% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "GQA with QK-Norm",
+    "Layer mix": "94 GQA",
+    "Context window": "32,768 native (131,072 with YaRN)",
+    "KV cache / token (bf16)": "188 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "High-capacity MoE design optimized for serving efficiency without a shared expert.",
+    "AA Intelligence Index v4.3.2": "8.3",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 2.1 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "209.3 ([Qwen3 235B A22B (Reasoning)](https://artificialanalysis.ai/models/qwen3-235b-a22b-instruct-reasoning))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/qwen3-235b-a22b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "QK-Norm",
+    "GQA",
+    "MoE",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A762-qwen3-moe"
+    ],
+    [
+     "Model configuration (Qwen/Qwen3-235B-A22B)",
+     "https://huggingface.co/Qwen/Qwen3-235B-A22B/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://arxiv.org/pdf/2505.09388"
+    ],
+    [
+     "From-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/11_qwen3"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/Qwen/Qwen3-235B-A22B/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Qwen3 235B-A22B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=qwen3-235b-a22b"
+    ]
+   ],
+   "arxiv": [
+    "2505.09388"
+   ]
+  },
+  "qwen3-5-397b": {
+   "title": "Qwen3.5 397B Architecture",
+   "summary": "Mainline Qwen refresh that brings the Next-style hybrid attention into the flagship series.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Alibaba Cloud",
+    "Release date": "2026-02-16",
+    "Scale": "397B total, 17B active (4.3% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "3:1 Gated DeltaNet and gated attention with GQA",
+    "Layer mix": "15 gated attention + 45 DeltaNet",
+    "Context window": "262,144 native (1,010,000 with YaRN)",
+    "KV cache / token (bf16)": "30 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Turns the former Qwen3-Next side branch into the new core design with 512 experts and 17B active parameters. The checkpoint includes one MTP layer for speculative decoding.",
+    "AA Intelligence Index v4.3.2": "21.4",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 10.3 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "271.5 ([Qwen3.5 397B A17B (Reasoning)](https://artificialanalysis.ai/models/qwen3-5-397b-a17b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/qwen3-5-397b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MoE",
+    "GQA",
+    "Gated Attention",
+    "Hybrid Attention",
+    "RoPE",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/a-dream-of-spring-for-open-weight#%C2%A78-qwen35-and-the-continuation-of-hybrid-attention"
+    ],
+    [
+     "Model configuration (Qwen/Qwen3.5-397B-A17B)",
+     "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/main/config.json"
+    ],
+    [
+     "From-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/16_qwen3.5"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Qwen3.5 397B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=qwen3-5-397b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "qwen3-next-80b-a3b": {
+   "title": "Qwen3 Next 80B-A3B Architecture",
+   "summary": "Efficiency-focused Qwen refresh that swaps standard attention for a DeltaNet-attention hybrid.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Alibaba Cloud",
+    "Release date": "2025-09-09",
+    "Scale": "80B total, 3B active (3.8% active)",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "3:1 Gated DeltaNet and gated attention with GQA",
+    "Layer mix": "12 gated attention + 36 DeltaNet",
+    "Context window": "262,144 native (1,010,000 with YaRN)",
+    "KV cache / token (bf16)": "24 KiB",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Adds many more experts, a shared expert, native 262k context, and MTP for speculative decoding.",
+    "AA Intelligence Index v4.3.2": "9.6",
+    "AA Intelligence Profile v4.3.2": "General N/A · Scientific 3.8 · Coding N/A · Agents N/A",
+    "AA Progress Index v1": "211.5 ([Qwen3 Next 80B A3B Instruct](https://artificialanalysis.ai/models/qwen3-next-80b-a3b-instruct))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/qwen3-next-80b-a3b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MoE",
+    "GQA",
+    "Gated Attention",
+    "Hybrid Attention",
+    "MTP",
+    "RoPE"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison#%C2%A7121-expert-size-and-number"
+    ],
+    [
+     "Model configuration (Qwen/Qwen3-Next-80B-A3B-Instruct)",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Qwen3 Next 80B-A3B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=qwen3-next-80b-a3b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "qwen4-35b-a3b": {
+   "title": "Qwen4 35B-A3B Architecture",
+   "summary": "Qwen4 is a vision-language MoE. Its text decoder repeats three Gated DeltaNet layers followed by one Qwen Sparse Attention layer ten times. Each layer uses 8 of 256 routed experts and one shared expert per token.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Alibaba Cloud",
+    "Release date": "2026-12-03",
+    "Scale": "35B core, 3B active (8.6% active), plus 20B n-gram embeddings and 2B MTP",
+    "Decoder type": "Sparse hybrid",
+    "Attention": "3:1 Gated DeltaNet and Qwen Sparse Attention (QSA). QSA uses 16 query heads and 2 KV heads.",
+    "Layer mix": "30 Gated DeltaNet + 10 QSA",
+    "Context window": "1,048,576 native",
+    "Vocabulary size": "248,320 (padded)",
+    "KV cache / token (bf16)": "20.625 KiB",
+    "KV cache scope": "main keys and values plus pooled indexer keys",
+    "License": "Apache License 2.0",
+    "Distinctive highlight": "Each gated residual read applies RMSNorm to the four residual branches before mixing them. At layer 2, bigram and trigram embeddings add information about nearby tokens.",
+    "AA Intelligence Index v5.0.2": "24.7",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 44.3 · Coding 18.1 · Science 8.5 · General 27.9",
+    "AA Progress Index v1": "299.7 ([Qwen4 35B A3B (Xhigh)](https://artificialanalysis.ai/models/qwen4-35b-a3b))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/qwen4-35b-a3b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "Hybrid Attention",
+    "Qwen Sparse Attention",
+    "Gated Residuals",
+    "GQA",
+    "Gated Attention",
+    "PLE",
+    "MoE",
+    "QK-Norm",
+    "RoPE",
+    "SiLU",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Architecture source article",
+     "https://huggingface.co/Qwen/Qwen4-35B-A3B#model-overview"
+    ],
+    [
+     "Model configuration (Qwen/Qwen4-35B-A3B)",
+     "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Qwen4 35B-A3B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=qwen4-35b-a3b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "step-5-preview-600b": {
+   "title": "Step-5 Preview 600B Architecture",
+   "summary": "StepFun's 92-layer MoE pairs 512-token sliding-window attention with sparse GQA for a 1M-token context window; the figure shows the text decoder.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "StepFun",
+    "Release date": "2026-09-20",
+    "Scale": "600B total, 27B active (4.5% active)",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Gated GQA with QK-Norm and 3:1 sliding-window/sparse attention",
+    "Layer mix": "69 sliding-window + 23 sparse GQA + 3 MTP layers",
+    "Context window": "1,048,576",
+    "Vocabulary size": "128,896 (~129k)",
+    "License": "N/A",
+    "Distinctive highlight": "Uses top-512 sparse indexing with block size 8, 352 routed experts with 8 active plus one shared expert, and MTP-3. The first three and final backbone layers use dense FFNs with intermediate size 13,824.",
+    "AA Intelligence Index v5.0.2": "28.5",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 40.8 · Coding 20.5 · Science 14.4 · General 38.0",
+    "AA Intelligence Index v4.3.2": "43.7",
+    "AA Intelligence Profile v4.3.2": "General 43.0 · Scientific 33.7 · Coding 46.1 · Agents 49.7",
+    "AA Progress Index v1": "316.1 ([Step 5 Preview](https://artificialanalysis.ai/models/step-5-preview))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/step-5.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "SWA",
+    "QK-Norm",
+    "Gated Attention",
+    "MoE",
+    "RoPE",
+    "SiLU",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Model configuration (SHSLab/Step-5-Preview-BF16)",
+     "https://huggingface.co/SHSLab/Step-5-Preview-BF16/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://www.stepfun.com/step-5-preview"
+    ],
+    [
+     "Estimate memory for Step-5 Preview 600B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=step-5-preview-600b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "tencent-hy4-770b-a49b": {
+   "title": "Tencent Hy4 770B-A49B Architecture",
+   "summary": "Tencent Hy4 770B-A49B combines gated DeepSeek Sparse Attention with four-stream identity Hyper-Connections (iHC). After one dense layer, each of the next 77 layers activates 8 of 256 routed experts and one shared expert per token.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Tencent",
+    "Release date": "2026-11-20",
+    "Scale": "770B backbone, 49B active (6.4% active), plus a 3.3B DFly2 drafter",
+    "Decoder type": "Sparse MoE",
+    "Attention": "Gated MLA with DeepSeek Sparse Attention and cross-layer index reuse (IndexCache)",
+    "Layer mix": "78 gated MLA/DSA layers (1 dense FFN + 77 MoE)",
+    "Context window": "1,048,576",
+    "Vocabulary size": "120,832 (~121k)",
+    "KV cache / token (bf16)": "93 KiB",
+    "License": "Tencent Hy License 1.0",
+    "Distinctive highlight": "The five-layer DFly2 drafter reuses both the backbone's KV cache and the token positions selected by its top-2,048 sparse attention indexer.",
+    "AA Intelligence Index v5.0.2": "34.6",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 45.8 · Coding 33.9 · Science 23.3 · General 35.3",
+    "AA Progress Index v1": "325.7 ([Tencent Hy4](https://artificialanalysis.ai/models/tencent-hy4))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/tencent-hy4-770b-a49b.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "MLA",
+    "DSA",
+    "IndexShare",
+    "Gated Attention",
+    "MoE"
+   ],
+   "sources": [
+    [
+     "Model configuration (tencent/Hy4)",
+     "https://huggingface.co/tencent/Hy4/blob/main/config.json"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/tencent/Hy4/blob/main/LICENSE"
+    ],
+    [
+     "Estimate memory for Tencent Hy4 770B-A49B",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=tencent-hy4-770b-a49b"
+    ]
+   ],
+   "arxiv": []
+  },
+  "xiaomi-mimo-v2-6-pro-rl-1-02t": {
+   "title": "Xiaomi MiMo-V2.6-Pro-RL 1.02T Architecture",
+   "summary": "Omnimodal sparse MoE model with the MiMo-V2.5-Pro text backbone and mixed-domain reinforcement learning. The release includes three native MTP layers and a separate five-layer DFlash drafter.",
+   "spec": {
+    "Field": "Value",
+    "---": "---",
+    "Organization": "Xiaomi",
+    "Release date": "2026-09-21",
+    "Scale": "1.02T total, 42B active (4.1% active)",
+    "Decoder type": "Sparse omnimodal MoE",
+    "Attention": "GQA with 6:1 sliding-window/global attention",
+    "Layer mix": "60 sliding-window + 10 global",
+    "Context window": "1,048,576",
+    "Vocabulary size": "152,576 (~152k)",
+    "KV cache / token (bf16)": "350 KiB",
+    "License": "MIT License",
+    "Distinctive highlight": "Uses 384 routed experts with top-8 routing, one dense prefix layer, no shared experts, and a 128-token sliding window.",
+    "Implementation note": "Both sliding-window and global attention multiply the projected values by 0.612 before caching them. [GitHub issue #1140](https://github.com/rasbt/LLMs-from-scratch/issues/1140)",
+    "AA Intelligence Index v5.0.2": "29.9",
+    "AA Intelligence Profile v5.0.2": "Knowledge Work 45.9 · Coding 28.5 · Science 17.0 · General 28.0",
+    "AA Intelligence Index v4.3.2": "46.3",
+    "AA Intelligence Profile v4.3.2": "General 42.3 · Scientific 38.0 · Coding 47.9 · Agents 54.9",
+    "AA Progress Index v1": "318.3 ([MiMo-V2.6-Pro](https://artificialanalysis.ai/models/mimo-v2-6-pro))",
+    "Architecture diagram": "https://sebastianraschka.com/llm-architecture-gallery/images/architectures/mimo-2.6-pro.webp"
+   },
+   "related": [
+    "RMSNorm",
+    "GQA",
+    "SWA",
+    "MoE",
+    "RoPE",
+    "SiLU",
+    "MTP"
+   ],
+   "sources": [
+    [
+     "Model configuration (XiaomiMiMo/MiMo-V2.6-Pro-RL)",
+     "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/config.json"
+    ],
+    [
+     "Technical report",
+     "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/resolve/main/MiMo_V2_6_technical_report.pdf"
+    ],
+    [
+     "Model license",
+     "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/README.md"
+    ],
+    [
+     "Estimate memory for Xiaomi MiMo-V2.6-Pro-RL 1.02T",
+     "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator/?model=xiaomi-mimo-v2-6-pro-rl-1-02t"
+    ]
+   ],
+   "arxiv": []
+  }
+ },
+ "concepts": {
+  "attention-mechanism-distribution": {
+   "title": "DOCTYPE html>",
+   "arxiv": {},
+   "other": []
+  },
+  "attention-residuals": {
+   "title": "Attention Residuals (AttnRes)",
+   "arxiv": {
+    "2603.15031": "Attention Residuals paper",
+    "2510.26692": "Kimi Linear paper"
+   },
+   "other": [
+    [
+     "Official repository",
+     "https://github.com/MoonshotAI/Attention-Residuals"
+    ],
+    [
+     "Moonshot AI Attention Residuals repository",
+     "https://github.com/MoonshotAI/Attention-Residuals"
+    ],
+    [
+     "Released decoder",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/modeling_kimi.py#L767"
+    ],
+    [
+     "Experimental comparison",
+     "https://github.com/MoonshotAI/Attention-Residuals#downstream-performance-kimi-linear-48b--3b-activated-14t-tokens"
+    ],
+    [
+     "Official implementation and figures",
+     "https://github.com/MoonshotAI/Attention-Residuals"
+    ]
+   ]
+  },
+  "csa-hca": {
+   "title": "CSA and HCA",
+   "arxiv": {
+    "2606.19348": "DeepSeek V4"
+   },
+   "other": []
+  },
+  "deepseek-sparse-attention": {
+   "title": "DeepSeek Sparse Attention",
+   "arxiv": {
+    "2512.02556": "DeepSeek V3.2 paper",
+    "2602.15763": "GLM-5 paper"
+   },
+   "other": [
+    [
+     "NaiveAI release",
+     "https://naive.ai/en/research/"
+    ],
+    [
+     "released model code",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/model.py#L90"
+    ]
+   ]
+  },
+  "gated-attention": {
+   "title": "Gated Attention",
+   "arxiv": {
+    "2505.06708": "original gated-attention study",
+    "2602.17004": "Trinity Large"
+   },
+   "other": [
+    [
+     "Qwen3.5 from-scratch Nb",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/16_qwen3.5/qwen3.5.ipynb"
+    ],
+    [
+     "Qwen3-Next 80B-A3B",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "Qwen3-Next implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_next/modular_qwen3_next.py"
+    ],
+    [
+     "Qwen3-Next model card",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "Qwen3-Next implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_next/modular_qwen3_next.py"
+    ],
+    [
+     "Qwen3.5 implementation notes",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/16_qwen3.5/qwen3.5.ipynb"
+    ]
+   ]
+  },
+  "gated-residuals": {
+   "title": "Gated Residuals (GR)",
+   "arxiv": {
+    "2512.24880": "mHC paper"
+   },
+   "other": [
+    [
+     "Model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "released configuration",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json"
+    ],
+    [
+     "implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py#L920-L947"
+    ],
+    [
+     "Qwen3.8-Flash-Next model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "Qwen3.8-Flash-Next configuration",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json"
+    ],
+    [
+     "Qwen3.8-Flash-Next technical report",
+     "https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf"
+    ],
+    [
+     "Transformers GR implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py#L920-L947"
+    ]
+   ]
+  },
+  "gqa": {
+   "title": "Grouped-Query Attention (GQA)",
+   "arxiv": {
+    "2305.13245": "*GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints*",
+    "2307.09288": "Llama 2 paper",
+    "2405.04434": "DeepSeek-V2 paper"
+   },
+   "other": [
+    [
+     "From-scratch code",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/04_gqa"
+    ],
+    [
+     "GPT-2 to Llama 3 conversion guide",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/07_gpt_to_llama/converting-llama2-to-llama3.ipynb"
+    ],
+    [
+     "here",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/llama3.py"
+    ],
+    [
+     "LLMs-from-scratch GQA materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/04_gqa"
+    ],
+    [
+     "LLMs-from-scratch GQA materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/04_gqa"
+    ]
+   ]
+  },
+  "hybrid-attention": {
+   "title": "Hybrid Attention",
+   "arxiv": {
+    "2412.06464": "Gated DeltaNet",
+    "2405.21060": "Mamba-2",
+    "2505.06708": "Gated Attention",
+    "2510.26692": "Kimi Linear",
+    "2604.12374": "Nemotron 3 Super"
+   },
+   "other": [
+    [
+     "From-scratch chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/08_deltanet"
+    ],
+    [
+     "Qwen3-Next 80B-A3B",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "LLMs-from-scratch DeltaNet materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/08_deltanet"
+    ],
+    [
+     "Released MLA implementation",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/modeling_kimi.py#L250"
+    ],
+    [
+     "Ling 2.5",
+     "https://huggingface.co/inclusionAI/Ling-2.5-1T"
+    ],
+    [
+     "Ling 2.5 model hub page",
+     "https://huggingface.co/inclusionAI/Ling-2.5-1T"
+    ],
+    [
+     "Qwen3-Next model card",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "Ling 2.5 model card",
+     "https://huggingface.co/inclusionAI/Ling-2.5-1T"
+    ],
+    [
+     "Ling 3.0 Flash model card",
+     "https://huggingface.co/inclusionAI/Ling-3.0-flash"
+    ],
+    [
+     "Nemotron 3 Nano model card",
+     "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16"
+    ],
+    [
+     "LLMs-from-scratch DeltaNet chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/08_deltanet"
+    ]
+   ]
+  },
+  "indexshare": {
+   "title": "IndexShare",
+   "arxiv": {
+    "2603.12201": "IndexCache paper"
+   },
+   "other": [
+    [
+     "Z.ai release post",
+     "https://huggingface.co/blog/zai-org/glm-52-blog"
+    ],
+    [
+     "DeepSeek model code",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/model.py#L90"
+    ],
+    [
+     "Z.ai reports",
+     "https://huggingface.co/blog/zai-org/glm-52-blog"
+    ],
+    [
+     "GLM-5.2 release post",
+     "https://huggingface.co/blog/zai-org/glm-52-blog"
+    ],
+    [
+     "GLM-5.2 configuration",
+     "https://huggingface.co/zai-org/GLM-5.2/blob/main/config.json"
+    ]
+   ]
+  },
+  "kv-sharing": {
+   "title": "Cross-Layer KV Sharing",
+   "arxiv": {
+    "2405.12981": "*Reducing Transformer Key-Value Cache Size with Cross-Layer Attention*"
+   },
+   "other": [
+    [
+     "From-scratch code",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing"
+    ],
+    [
+     "LLMs-from-scratch KV-sharing materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing"
+    ],
+    [
+     "LLMs-from-scratch KV-sharing materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing"
+    ],
+    [
+     "LLMs-from-scratch KV-sharing materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing"
+    ],
+    [
+     "LLMs-from-scratch KV-sharing materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing"
+    ],
+    [
+     "Gemma 4 model card",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ]
+   ]
+  },
+  "latent-moe": {
+   "title": "Latent MoE",
+   "arxiv": {},
+   "other": [
+    [
+     "MoE from-scratch materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe"
+    ],
+    [
+     "Muse Spark Open",
+     "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B"
+    ],
+    [
+     "reference implementation",
+     "https://github.com/NVIDIA-NeMo/Automodel/blob/17e49554c8a6ce5225489548de269b10f3870e32/nemo_automodel/components/models/muse_spark/layers.py"
+    ],
+    [
+     "LLMs-from-scratch MoE chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe"
+    ],
+    [
+     "Kimi K3 technical report",
+     "https://github.com/MoonshotAI/Kimi-K3/blob/main/k3_tech_report.pdf"
+    ],
+    [
+     "Marin Mochi architecture",
+     "https://marin.community/blog/2026/11/09/marin-535b-architecture/"
+    ]
+   ]
+  },
+  "looped-depth-sharing": {
+   "title": "Looped Transformer",
+   "arxiv": {
+    "1807.03819": "Universal Transformers paper",
+    "2510.25741": "Ouro paper",
+    "2502.05171": "Recurrent Depth paper",
+    "2507.10524": "Mixture-of-Recursions paper"
+   },
+   "other": [
+    [
+     "Nanbeige 4.2 technical report",
+     "https://huggingface.co/Nanbeige/Nanbeige4.2-3B/blob/main/Nanbeige42_report.pdf"
+    ],
+    [
+     "Hugging Face implementation",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/modeling_ouro.py"
+    ],
+    [
+     "model card",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking"
+    ],
+    [
+     "`config.json`",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/config.json"
+    ],
+    [
+     "released configuration",
+     "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/main/config.json"
+    ],
+    [
+     "Thinking Machines Lab release",
+     "https://thinkingmachines.ai/news/inkling-2-mini/"
+    ],
+    [
+     "Z.ai release",
+     "https://z.ai/blog/glm-5.4"
+    ],
+    [
+     "Nanbeige 4.2 technical report",
+     "https://huggingface.co/Nanbeige/Nanbeige4.2-3B/blob/main/Nanbeige42_report.pdf"
+    ],
+    [
+     "Nanbeige 4.2 configuration",
+     "https://huggingface.co/Nanbeige/Nanbeige4.2-3B/blob/main/config.json"
+    ],
+    [
+     "Ouro-2.6B-Thinking model card",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking"
+    ],
+    [
+     "Ouro-2.6B-Thinking configuration",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/config.json"
+    ],
+    [
+     "Ouro-2.6B-Thinking implementation",
+     "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/modeling_ouro.py"
+    ]
+   ]
+  },
+  "mha": {
+   "title": "Multi-Head Attention (MHA)",
+   "arxiv": {
+    "1409.0473": "Neural Machine Translation by Jointly Learning to Align and Translate",
+    "1706.03762": "Attention Is All You Need"
+   },
+   "other": [
+    [
+     "LLMs-from-scratch",
+     "https://github.com/rasbt/LLMs-from-scratch"
+    ],
+    [
+     "LLMs-from-scratch",
+     "https://github.com/rasbt/LLMs-from-scratch"
+    ],
+    [
+     "LLMs-from-scratch",
+     "https://github.com/rasbt/LLMs-from-scratch"
+    ]
+   ]
+  },
+  "mhc": {
+   "title": "Manifold-constrained hyper-connections",
+   "arxiv": {
+    "2512.24880": "research paper",
+    "2409.19606": "Hyper-connections paper"
+   },
+   "other": [
+    [
+     "V4 implementation",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/model.py"
+    ],
+    [
+     "video on residual neural networks",
+     "https://www.youtube.com/watch?v=q_IlqYlYhlo"
+    ],
+    [
+     "V4-Pro",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json"
+    ],
+    [
+     "V4-Flash",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json"
+    ],
+    [
+     "V4 implementation",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/model.py"
+    ],
+    [
+     "Single-Pass mHC",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf"
+    ],
+    [
+     "released implementation",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py"
+    ],
+    [
+     "DeepSeek V4 technical report",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/DeepSeek_V4.pdf"
+    ],
+    [
+     "DeepSeek V4-Pro config.json",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json"
+    ],
+    [
+     "DeepSeek V4-Flash config.json",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json"
+    ],
+    [
+     "DeepSeek V4 mHC implementation",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/model.py"
+    ],
+    [
+     "DeepSeek V4.1 technical report",
+     "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf"
+    ]
+   ]
+  },
+  "mla": {
+   "title": "Multi-Head Latent Attention (MLA)",
+   "arxiv": {
+    "2405.04434": "DeepSeek-V2"
+   },
+   "other": [
+    [
+     "From-scratch chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/05_mla"
+    ],
+    [
+     "LLMs-from-scratch MLA chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/05_mla"
+    ],
+    [
+     "LLMs-from-scratch MLA chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/05_mla"
+    ]
+   ]
+  },
+  "moe": {
+   "title": "Mixture of experts (MoE)",
+   "arxiv": {
+    "2401.06066": "DeepSeek 2024 MoE",
+    "2201.05596": "2022 DeepSpeedMoE"
+   },
+   "other": [
+    [
+     "From-scratch chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe"
+    ],
+    [
+     "LLMs-from-scratch MoE materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe"
+    ],
+    [
+     "LLMs-from-scratch MoE chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe"
+    ]
+   ]
+  },
+  "mtp": {
+   "title": "Multi-Token Prediction (MTP)",
+   "arxiv": {
+    "2404.19737": "MTP paper",
+    "2412.19437": "DeepSeek V3",
+    "2602.10604": "Step 3.5 Flash technical report"
+   },
+   "other": [
+    [
+     "MiMo-V2.6-Flash-RL release files",
+     "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/tree/main"
+    ],
+    [
+     "MiMo-V2.6-Pro-RL release files",
+     "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/tree/main"
+    ],
+    [
+     "Qwen3-Next",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "Nemotron 3 Super",
+     "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf"
+    ],
+    [
+     "Qwen3-Next model card",
+     "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+    ],
+    [
+     "Nemotron 3 Super technical report",
+     "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf"
+    ]
+   ]
+  },
+  "nope": {
+   "title": "No Positional Embeddings (NoPE)",
+   "arxiv": {
+    "2305.19466": "2023 NoPE paper"
+   },
+   "other": [
+    [
+     "Tiny Aya from-scratch Nb",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/15_tiny-aya/standalone-tiny-aya.ipynb"
+    ],
+    [
+     "Tiny Aya implementation notes",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/15_tiny-aya/README.md"
+    ]
+   ]
+  },
+  "per-layer-embeddings": {
+   "title": "Per-Layer Embeddings (PLE)",
+   "arxiv": {},
+   "other": [
+    [
+     "From-scratch code",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/17_gemma4"
+    ],
+    [
+     "here",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/17_gemma4"
+    ],
+    [
+     "Gemma 4 model card",
+     "https://ai.google.dev/gemma/docs/core/model_card_4"
+    ],
+    [
+     "LLMs-from-scratch Gemma 4 materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/17_gemma4"
+    ],
+    [
+     "Embedding layers vs. linear layers notebook",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/03_bonus_embedding-vs-matmul/embeddings-and-linear-layers.ipynb"
+    ]
+   ]
+  },
+  "qk-norm": {
+   "title": "QK-Norm",
+   "arxiv": {
+    "2501.00656": "OLMo 2 paper"
+   },
+   "other": [
+    [
+     "Qwen3 from-scratch Nb",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/11_qwen3/standalone-qwen3.ipynb"
+    ],
+    [
+     "OLMo 3 from-scratch Nb",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/13_olmo3/standalone-olmo3.ipynb"
+    ],
+    [
+     "Qwen3 from-scratch implementation",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/11_qwen3/standalone-qwen3.ipynb"
+    ],
+    [
+     "MiniMax M2 implementation",
+     "https://huggingface.co/MiniMaxAI/MiniMax-M2/blob/main/modeling_minimax_m2.py#L254"
+    ],
+    [
+     "Qwen3 implementation notes",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/11_qwen3/standalone-qwen3.ipynb"
+    ],
+    [
+     "OLMo 3 implementation notes",
+     "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/13_olmo3/standalone-olmo3.ipynb"
+    ]
+   ]
+  },
+  "qwen-sparse-attention": {
+   "title": "Qwen Sparse Attention",
+   "arxiv": {},
+   "other": [
+    [
+     "Model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "Technical report",
+     "https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf"
+    ],
+    [
+     "model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "released configuration",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json"
+    ],
+    [
+     "Qwen3.8-Flash-Next model card",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+    ],
+    [
+     "Qwen3.8-Flash-Next configuration",
+     "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json"
+    ],
+    [
+     "Qwen3.8-Flash-Next technical report",
+     "https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf"
+    ],
+    [
+     "Transformers QSA implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py#L622-L718"
+    ]
+   ]
+  },
+  "shortconv": {
+   "title": "Short Convolution (ShortConv)",
+   "arxiv": {
+    "2510.26692": "Kimi Linear paper",
+    "2412.06464": "Gated Delta Networks: Improving Mamba2 with Delta Rule",
+    "1409.0473": "Neural Machine Translation by Jointly Learning to Align and Translate"
+   },
+   "other": [
+    [
+     "Inkling release post",
+     "https://thinkingmachines.ai/news/introducing-inkling/"
+    ],
+    [
+     "Kimi Linear implementation",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/modeling_kimi.py#L250"
+    ],
+    [
+     "Thinking Machines Lab",
+     "https://thinkingmachines.ai/news/introducing-inkling/"
+    ],
+    [
+     "LLMs-from-scratch",
+     "https://github.com/rasbt/LLMs-from-scratch"
+    ],
+    [
+     "Kimi Linear configuration",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/config.json"
+    ],
+    [
+     "Kimi Linear implementation",
+     "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/blob/main/modeling_kimi.py"
+    ],
+    [
+     "Inkling release post",
+     "https://thinkingmachines.ai/news/introducing-inkling/"
+    ],
+    [
+     "Inkling configuration",
+     "https://huggingface.co/thinkingmachines/Inkling/blob/main/config.json"
+    ],
+    [
+     "Inkling Transformers implementation",
+     "https://github.com/huggingface/transformers/blob/main/src/transformers/models/inkling/modular_inkling.py"
+    ]
+   ]
+  },
+  "swa": {
+   "title": "Sliding Window Attention (SWA)",
+   "arxiv": {
+    "2503.19786": "Gemma 3 article"
+   },
+   "other": [
+    [
+     "From-scratch chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/06_swa"
+    ],
+    [
+     "LLMs-from-scratch SWA materials",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/06_swa"
+    ],
+    [
+     "LLMs-from-scratch SWA chapter",
+     "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/06_swa"
+    ]
+   ]
+  }
+ }
+}
