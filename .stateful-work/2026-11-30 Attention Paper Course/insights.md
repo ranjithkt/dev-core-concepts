@@ -103,5 +103,13 @@
 - Write for a reader who has NOT read the paper: introduce every paper setting or result as the authors' choice or measurement (what it controls, why that value or a shrug, where explained) at its first mention; the ch02 callout 'How this course talks about the paper' explains base/big, § and Table/Figure.
 - Kit merge 2026-12-04 added prose caps (p 1180px, notes 880px) and limits (steps <= 8, sections <= 12). Course overrides the caps in course.css (owner wants full-width text); ch22 regrouped, index steps merged.
 
+## Skill locations (#17, verified 2026-12-10)
+- Claude Code official docs: skills load from ~/.claude/skills, project .claude/skills (and parents up to repo root), nested .claude/skills, --add-dir, plugins, managed settings, claude.ai synced; no ~/.agents/skills. A skill folder entry may be a symlink; the owner's junctions work.
+- ~/.agents is not a git repo; ~/.agents/skills holds plain folders.
+- Windows C:\Users\ranji\.claude\skills is itself a Junction to C:\Users\ranji\.cursor\skills-cursor (Cursor built-ins + one junction per ~/.agents skill; multi-model-review a SymbolicLink). WSL same: ~/.claude/skills -> ~/.cursor/skills-cursor, symlinks per skill. So one link per skill per OS serves Claude Code and Cursor.
+- WSL ~/.agents/skills holds its own copies (byte-equal hashes with Windows); only book-capture-llm is Windows-only (also not linked for Claude). Nothing propagates Windows -> WSL automatically.
+- Discovery per harness: Codex, dsh, Qwen, agy CLI scan ~/.agents/skills natively; T3 Antigravity instances get config/skills.json (folder entry) from sync-harness-rules; Gemini CLI 0.1.5 gets a name: description index in bindings/gemini.md via sync-harness-rules; Claude Code + Cursor need the per-skill link.
+- agent-artifacts verdict: artifact-sync backs up and restores (both OS, separate snapshot trees) and records links in *.links.yaml; it never creates links for a new skill, never copies Windows skills to WSL, and has no Antigravity recipe (#19 correct for backup; skills discovery for Antigravity is fine). ~/.agents/bin has only agy-hook.mjs, bu.py, stateful-base, sync-harness-rules: no link-creation script.
+
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.

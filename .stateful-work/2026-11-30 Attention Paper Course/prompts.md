@@ -71,3 +71,19 @@ model
 512
  numbers." directly, mention something like "In the paper, for whatever example they have chosen, it turned out to be 512 dimensions, or they have chosen that many parameters for the model and then it will need that many numbers to represent that one point". That way it does not feel sudden assuming I have already read the paper. Assume i did not read the paper and then form the sentences in that context and then introduce the details of the paper and explanations in that tone, of course still jokes and sarcatic tone included. So, I want you to go through all sections starting from this section and update every section according to this clarity. Not exactly as I have put in those quotes here as example, but just mentioned that as what clarity I am looking for. Also, the format of the page for this chapter is messed up now. All texts display only upto half way. [Image: image.png; ref=image_233fb709-f258-4ebc-a5f2-72d9e002b31c] [Image: image.png; ref=image_3a8bbbe7-f6a5-4f0c-9166-62b56592c01d]
 (attachments: screenshots of Chapter 02's Vectors and dot-product sections where prose wraps at about half the page width while tables span the full width; saved at C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-8752cfc5-9402-4cf2-94c5-ebab500ef860.png and ...-1e9e7d48-c59a-44cb-8e20-e7e64d7a8938.png)
+
+## [#17] 2026-12-10 time unknown
+Ok so go through all prompts I provided and how you ultimately moulded the course with the explanations I needed, and then create a skill for writing any course in this way, so that if I ask for a topic or another research paper, then that LLM should be able to write a course in this same fashion. Create at user level and for all agents, may be in .agents folder and then any junction files for claude code or other harnesses who do not look in .agents folder. But I heard recently even claude code is looking for skills in .agents folder, but not sure, you confirm yourself through official claude documentation. Confirm with me on what you understood.
+
+## [#18] 2026-12-10 time unknown
+You already know my background, so provide all the background you already know for the LLM to get a base understanding of me. Then may be additional things if needed from me. Also, for AI stuff yes Rust and Python/PyTorch is good, but for any non AI code, Rust first, and then it can propose any language which is suitable for the topic I ask it to write course for. 
+
+Choices
+1. Name the skill as "write-course"
+2. agent-artifacts repo already has code to sync any skills under all harnesses already. So, you do not have to write any special code. But if this is not correct, then let me know at the end. But write the skill in .agents and then junctions of any other things needed for those other harnesses which do not look in .agents folder.
+
+And of course do not forget to use dense language, the skill is for LLM, not for humans to understand.
+Go.
+
+## [#19] 2026-12-10 time unknown
+May be antigravity harness is not onboarded, you check.
