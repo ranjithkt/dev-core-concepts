@@ -30,3 +30,6 @@
 - Headless Edge: --dump-dom gave 0 bytes; screenshots work with Start-Process --headless=new --user-data-dir=<scratch> --screenshot; a 26000px window shows tile artifacts and does not reach page end; crop with the attention course .venv Pillow.
 - Content decisions: "every open model" (not "every model") since closed models are undisclosed; a dash cell = not listed in sources read, not proof of absence; Nemotron layer count 108 counts Mamba, attention and MoE layers separately (caption says so).
 - Best secondary index: Sebastian Raschka's LLM Architecture Gallery (sebastianraschka.com/llm-architecture-gallery/, llms.txt dated 2026-11-30, 135 fact sheets). Use it for coverage, then confirm key facts in configs, model cards and papers.
+
+## Close (2026-12-11)
+- Delivered: reports/llm-architecture-papers/index.html (87 papers, 85 arXiv-verified; 21 open models + 6 closed families), commit ff3bcf4 pushed to main. No independent review run (owner did not ask); offered.

@@ -21,5 +21,5 @@
 
 ## Phase 3: close
 - [x] Add report row to repo README + report README
-- [ ] Commit + push (pull --no-rebase first) including .stateful-work
-- [ ] Completion summary to owner
+- [x] Commit + push: ff3bcf4 on main (pulled first, already up to date)
+- [x] Completion summary to owner
