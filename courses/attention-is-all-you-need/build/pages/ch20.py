@@ -77,6 +77,7 @@ def build(N) -> dict:
     sections = [
         section(
             "growth", "🚀 From 65 million to hundreds of billions", "The same architecture, scaled up by a factor of thousands",
+            p("We just compared the parts inside two models. Now imagine scaling up the same design. A parameter count tells you how many numbers you need to store. It can't tell you how often training will use them. Follow both the model size and the amount of text through the table."),
             p("The paper's larger model (the one it calls “big”, behind its best results) had 213 million parameters and trained for 3.5 days on 8 GPUs. Three years later GPT-3 had 175 billion. The architecture barely changed (Chapter 19); what changed was scale: parameters, data and compute, all growing together."),
             table(
                 ["Model", "Parameters", "Training tokens", "Tokens per parameter", "Training compute ≈ 6ND (FLOPs)"],
@@ -113,6 +114,7 @@ def build(N) -> dict:
         ),
         section(
             "laws", "📉 Scaling laws", "Loss falls smoothly and predictably with scale",
+            p("The last calculation left a choice open. If two runs cost roughly the same, should we train a larger model on less text or a smaller one on more? To decide, we need some evidence about how much each choice reduces prediction error. That's what the curves called **scaling laws** try to capture."),
             p(
                 "Kaplan et al. (OpenAI, 2020) trained many Transformer language models of different sizes and found that test loss falls as a **power law** in model size, data and compute, over many orders of magnitude: double the compute, get a predictable improvement. That turned model building from guesswork into budgeting. 📈",
                 "Hoffmann et al. (DeepMind, 2022, the “Chinchilla” paper) refined it: for a fixed compute budget, parameters and data should grow together, roughly **20 training tokens per parameter**. Many earlier giant models (GPT-3 included, 1.7 tokens per parameter) had been under-trained. Chinchilla (70B parameters, 1.4T tokens) beat much larger models with the same compute.",
@@ -131,7 +133,8 @@ def build(N) -> dict:
             callout("🧠 Why many newer small models break the rule", "The 20:1 rule minimises **training** cost for a given quality. If a model will serve billions of requests, a smaller model trained on far more data (LLaMA 3 8B: about 15 trillion tokens, roughly 1,900 per parameter) is cheaper to **run**. Training compute is paid once; inference compute is paid forever."),
         ),
         section(
-            "moe", "🧑‍🔬 Mixture of experts", "More parameters without more compute per token",
+            "moe", "🧑‍🔬 Mixture of experts", "Can a token use just part of a larger model?",
+            p("The training estimate assumed that most weights work on every token. What if the network had several feed-forward blocks to choose from but ran only a few for each token? Think of a dispatcher selecting handlers for one request. Count the handlers you installed separately from the ones you actually called."),
             figure(moe_fig(), "An MoE layer replaces the single FFN with many expert FFNs and a small router. Each token visits only the top-k experts, and the output is their sum weighted by the router's gate values gᵢ."),
             p("**How the router chooses**, for one token (illustrative scores): it scores all 8 experts, softmaxes the scores (Chapter 04), keeps the top 2 and rescales their two probabilities to sum to 1. Those are the gates gᵢ:"),
             table(
@@ -146,6 +149,7 @@ def build(N) -> dict:
         ),
         section(
             "parallel", "🖥️🖥️🖥️ Training on thousands of GPUs", "How one model is spread over a datacenter",
+            p("Splitting the arithmetic among experts still leaves us with the problem of storing all their weights. Even a dense model can exceed a single GPU's memory before it processes a sentence. If you had more GPUs, would you divide up the input examples, the matrices or the stack of layers? The diagram shows what each choice makes the GPUs exchange."),
             figure(parallel_fig(), "Big runs combine all three, plus sharding the optimizer state (ZeRO / FSDP) and training in 16-bit (bf16) arithmetic."),
             p(f"**Why one GPU cannot hold it.** A common accounting for training with Adam in mixed precision is about {bytes_per} bytes per parameter: 2 for the 16-bit weights, 2 for their gradients, and 12 for Adam's 32-bit master weights and two running averages. For a {big_n / 1e9:.0f}B-parameter model that is {big_n * bytes_per / 1e12:.2f} TB before a single activation is stored; an 80 GB GPU holds {80e9 / bytes_per / 1e9:.0f}B parameters' worth at most, so the state alone must be spread over at least {math.ceil(big_n * bytes_per / 80e9)} GPUs. (A standard estimate from the ZeRO paper, 2019; exact numbers vary by setup.)"),
             p(
@@ -154,6 +158,7 @@ def build(N) -> dict:
         ),
         section(
             "post-training", "🎓 From pretrained model to assistant", "Pretraining, fine-tuning, preference training",
+            p("Ask a text completion model “How do I reverse a list?” A plausible continuation is another question from a programming forum. You wanted an answer, preferably one that compiles. 😅 How do we teach a model that already predicts text to respond as a helpful assistant? Follow what counts as a good prediction at each stage."),
             steps(
                 ("1. Pretraining", "Next-token prediction (Chapter 19) on trillions of tokens of web text, books and code. The model learns language, facts and reasoning patterns, but it only continues text; it is not yet a helpful assistant."),
                 ("2. Supervised fine-tuning (SFT)", "Continue training on curated examples of prompts and good responses. Same loss (cross-entropy, Chapter 04), different data."),
@@ -164,6 +169,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "What to scale, and how to post-train",
+            p("A larger model and a better-behaved assistant are different goals. The first table compares ways of spending a training budget. The second asks what kind of feedback can teach the behaviour you want."),
             menu([
                 ("Parameters", "Wider and deeper stacks.", "From 65M (this paper) to hundreds of billions.", "65M / 213M"),
                 ("Data", "More training tokens.", "From billions to tens of trillions.", "~2.5B to 7.5B target tokens"),
