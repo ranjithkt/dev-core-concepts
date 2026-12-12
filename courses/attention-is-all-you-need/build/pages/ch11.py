@@ -119,7 +119,8 @@ def build(N) -> dict:
     sections = [
         section(
             "ffn", "🧱 The feed-forward network", "Equation 2: a little two-layer network for each token",
-            p("Attention is only half of each Transformer layer. The other half is a small, plain neural network (Chapter 03) that every token goes through separately. The paper calls it the **position-wise feed-forward network**, FFN for short, and writes it as its equation 2:"),
+            p("Attention has delivered a mix of clues to each position. Now what? Imagine a feature that should fire only when a word looks like a pronoun **and** its context suggests an animal. We need a way to combine features within a token now that attention has moved information between tokens. Chapter 03's little network can do that."),
+            p("Every token goes through the same small neural network within a layer. The paper calls it the **position-wise feed-forward network**, FFN for short, and writes it as its equation 2:"),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)"),
             p(
                 r"After attention has let tokens exchange information, every token goes through the same small neural network **on its own**. $W_1$ widens each token's 512 numbers to 2,048 (another of the authors' dials, which they call $d_{ff}$; four times the token width is a common rule of thumb, and their Table 3 also tries 1,024 and 4,096), ReLU zeroes the negatives (Chapter 03), $W_2$ shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️",
@@ -139,6 +140,7 @@ def build(N) -> dict:
         ),
         section(
             "residual", "↪️ Residual connections", "Let information skip around each sub-layer",
+            p("Suppose a row already carries a useful clue about “cat” and the next block has nothing to add to it. Should the block have to learn to copy that clue through every calculation? Give the original row a route around the block, and the block can focus on what needs to change. Follow the two paths to the plus sign."),
             figure(residual_fig(), "Each sub-layer's output is added to its own input: the residual connection of He et al. (2016, reference [11]). How to read it: the teal arc is the skip path; the sub-layer only contributes what it adds at the + sign."),
             p(
                 "Deep networks used to get **worse** as you added layers: signals and gradients had to squeeze through every transformation, fading on the way (Chapter 06's problem, vertically this time). Residual connections, invented for image networks in 2015 and 2016, fix it with an addition: the input skips around the sub-layer, which only has to learn a **change** to its input. Gradients flow back through the addition without having to pass through the sub-layer. (In the paper's Post-LN layout they still pass through each LayerNorm; the Pre-LN layout of later models, Chapter 19, gives a completely uninterrupted path.) A Transformer layer stack is a highway with on-ramps, not a series of tunnels. 🛣️",
@@ -172,7 +174,8 @@ def build(N) -> dict:
             p("**At the paper's scale** the mean and variance are taken over each token's 512 features, and γ and β are 512 learned numbers each, so every LayerNorm adds 1,024 parameters: tiny next to the 1 to 2 million of the sub-layers it wraps."),
         ),
         section(
-            "addnorm", "➕📏 Add & Norm", "The box that appears six times on each side of Figure 1",
+            "addnorm", "➕📏 Add & Norm", "What goes into the paper's Add & Norm box?",
+            p("We have two operations and the order matters. If the input takes a shortcut, does it also bypass normalisation? Trace a row through the paper's version and watch which numbers go into the mean."),
             p("Put the two together and you get the box labelled “Add & Norm” in the paper's Figure 1, its one big diagram of the whole model (Chapter 13 assembles it). On the running example with a made-up sub-layer output, every step:"),
             table(
                 ["Token", "x", "Sublayer(x)", "Add: x + Sublayer(x)", "Norm: statistics of the sum", "LayerNorm(x + Sublayer(x))"],
@@ -190,6 +193,7 @@ def build(N) -> dict:
         ),
         section(
             "dropout", "🎲 Dropout", "Randomly switching off parts of the network while training",
+            p("Suppose the network relies on one convenient clue in the training sentences. What happens when a new sentence lacks it? We can occasionally hide parts of the signal during training so the network gets practice making a prediction without them. 🎲"),
             p(
                 "**Dropout** (an idea from Srivastava et al. 2014, which the paper cites as reference [33]) zeroes each number with a small probability during training. The paper calls that probability $P_{drop}$ and uses 0.1 for the base model: each number has a 1-in-10 chance of being switched off. It does this only during training, and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off. Think of a team where any member may be off sick on any given day: everyone has to understand enough of the others' work to cover.",
                 f"**Worked.** With $P_{{drop}} = 0.1$ on ten 1s, the crate's seeded run zeroes {d01.count(0.0)} of them and scales the other {len(d01) - d01.count(0.0)} to 1/0.9 ≈ {1 / 0.9:.3f}: {', '.join(f'{v:.3g}' for v in d01)}. Their total is {sum(d01):.4g}, the same as before. "
@@ -207,6 +211,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Normalisation, its placement, and feed-forward variants",
+            p("When comparing two Transformer diagrams, separate three decisions. How is a row rescaled? Does that happen before or after the shortcut rejoins? What operation transforms the features inside the row?"),
             menu([
                 ("BatchNorm", "Normalise each feature across the batch.", "Image CNNs (2015).", "awkward for variable-length text"),
                 ("LayerNorm", "Normalise each token across its features.", "This paper; BERT; GPT-2.", True),
@@ -238,7 +243,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "11-ffn-residual-norm",
         paint="the plumbing around attention",
-        lede="Attention gets the fame, but every encoder layer also has a feed-forward network, two residual connections and two LayerNorms (decoder layers have three of each), plus some dropout. They are what lets you stack six layers (or ninety-six) without the whole thing falling over. 🧱",
+        lede="After attention moves clues between words, each position needs to use them and keep useful information for the next layer. We'll follow a token through the feed-forward network, the shortcut and normalisation, then see what changes during training. 🧱",
         learn=[
             "explain equation 2 and why the FFN holds most of each layer's parameters",
             "explain residual connections and LayerNorm, and compute LayerNorm by hand",
