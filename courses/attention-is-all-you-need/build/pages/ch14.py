@@ -102,9 +102,10 @@ def build(N) -> dict:
         ),
         section(
             "numbers", "🔢 Plug in real numbers", "Where self-attention wins, and where it loses",
+            p("A table of growth rates tells us what happens as sentences get longer. It doesn't yet tell us what to choose for a translation job. Imagine fixing the model width and gradually increasing the sentence length. **At what point does comparing every pair of tokens cost more than updating a running summary?**"),
             p(f"A typical 2017 translation sentence has a few dozen BPE tokens. Plug $n = 50$ and the paper's $d = 512$ (the numbers per token of its base model, Chapter 02) into Table 1's leading-order formulas (they describe how cost **scales**, not exact operation counts): self-attention ~{n50['self_attention']:,.0f}, a recurrent layer ~{n50['recurrent']:,.0f} ({n50['recurrent'] / n50['self_attention']:.0f}× more), a kernel-3 convolution ~{n50['convolution_k3']:,.0f}. By these measures self-attention is the cheapest **and** the most parallel **and** has the shortest paths. That is the paper's whole argument in one line. (A full multi-head layer also pays for its projections; the table further down counts everything.)"),
             quote("§4", "In terms of computational complexity, self-attention layers are faster than recurrent layers when the sequence length n is smaller than the representation dimensionality d, which is most often the case with sentence representations used by state-of-the-art models in machine translations."),
-            p(r"**Where the crossover sits.** Self-attention costs $n^2 d$ and recurrence $n d^2$. Divide both by $n d$: the comparison becomes $n$ against $d$. So self-attention is cheaper exactly when the sentence is shorter than the model is wide. With $d = 512$: at $n = 50$ the ratio $d/n$ is about 10, the factor above; at $n = 512$ the two tie; at $n = 4{,}096$ recurrence is 8 times cheaper, at least by these leading terms."),
+            p(r"**Where the crossover sits.** Self-attention costs $n^2 d$ and recurrence $n d^2$. Divide both by $n d$: the comparison becomes $n$ against $d$. By these leading terms, self-attention is cheaper when the sentence is shorter than the model is wide. With $d = 512$: at $n = 50$ the ratio $d/n$ is about 10, the factor above; at $n = 512$ the two tie; at $n = 4{,}096$ recurrence is 8 times cheaper, at least by these leading terms."),
             figure(line_chart([
                 {"label": "self-attention n²d", "points": [(r["n"], r["self_attention"]) for r in ser], "color": "teal", "markers": True},
                 {"label": "recurrent nd²", "points": [(r["n"], r["recurrent"]) for r in ser], "color": "coral", "markers": True},
@@ -122,6 +123,7 @@ def build(N) -> dict:
         ),
         section(
             "conv", "🧱 Convolutions and restricted attention", "The fine print of §4",
+            p("Once the sentence is long enough, the expensive part is letting every position reach every other one. Could we save work by reading just a neighbourhood? Try passing a clue from the first word to the last under that rule. Each layer is cheaper, but the clue may need several hops. The window sizes below tell us what we pay for each saving."),
             bullets(
                 r"A convolution with kernel width $k < n$ connects only nearby positions; linking all pairs needs $O(n/k)$ stacked layers (contiguous kernels) or $O(\log_k n)$ (dilated kernels, as in ByteNet).",
                 r"Convolutions cost about $k$ times a recurrent layer. **Separable** convolutions cut that to $O(k \cdot n \cdot d + n \cdot d^2)$, and the paper notes that even with $k = n$ this equals the cost of a self-attention layer plus a feed-forward layer: “the approach we take in our model”.",
@@ -132,6 +134,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to make attention cheaper for long sequences",
+            p("A full score grid can be expensive both to compute and to keep in memory. Which problem is your program hitting? Skipping pairs saves arithmetic. Computing every pair in smaller blocks can save memory while preserving the same attention calculation."),
             menu([
                 ("Full (dense) attention", "Every pair: O(n²) compute and memory.", "This paper; most models up to a few thousand tokens.", True),
                 ("Restricted / sliding window", "Attend to the r nearest tokens.", "§4 proposal; Longformer, Mistral 7B.", "proposed as future work"),
@@ -155,7 +158,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "14-why-self-attention",
         paint="Table 1 in Big-O",
-        lede="Section 4 is the paper's engineering argument: compare layer types on compute, parallelism and path length. Self-attention wins two outright and the third whenever sentences are shorter than the model is wide, which in 2017 they always were. 📊",
+        lede="Which layer would you choose for a short translation? Would you choose the same one for a whole book? Section 4 compares the arithmetic, the steps that have to wait and the distance a clue has to travel. 📊",
         learn=[
             "read every cell of Table 1 and explain it in plain words",
             "compute where self-attention beats recurrence (n < d) and why",
