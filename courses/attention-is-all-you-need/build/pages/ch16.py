@@ -115,27 +115,29 @@ def build(N) -> dict:
         ),
         section(
             "greedy", "🏃 Greedy search", "Always take the best next token",
+            p("If searching every complete sentence is impossible, try the cheapest shortcut. Whenever the tree forks, keep only the most likely branch. Follow “the” down the tree and keep an eye on the branch that starts with “a”. We're about to delete it. 🙈"),
             p("Greedy search takes the single most likely token at each step and never looks back. Step by step on the tree (each candidate shows its whole-path probability):"),
             table(
                 ["Step", "Candidates (extensions of what we kept)", "Kept", "Finished"],
                 traces[1][0],
                 note=f"How to read it: at each step only one sentence survives. Result: **{c['greedy']['words']}** with probability {c['greedy']['prob']:.3f}, re-derived here and checked against the crate.",
             ),
-            p(f"But look at the tree: “a” was slightly less likely at step 1, yet “a cat” is very likely (0.9), and **{c['beam2']['words']}** has probability {c['beam2']['prob']:.3f}, much better. Greedy made a locally best choice that was globally worse. Every engineer has done this with a deadline. ⏰"),
+            p(f"But look at the tree: “a” was slightly less likely at step 1, yet after “a” the next word “cat” is very likely (0.9), and **{c['beam2']['words']}** has probability {c['beam2']['prob']:.3f}, much better. Greedy made a locally best choice that was globally worse. Every engineer has done this with a deadline. ⏰"),
         ),
         section(
             "beam", "🔦 Beam search", "Keep the k best partial sentences",
+            p("Greedy search kept “the” and discarded “a”. What would it have cost to keep “a” alive for just one more step? We'd have had to try continuations for two prefixes instead of one. **Beam search** gives each round a fixed number of slots for promising candidates. Now replay the same tree and see when the early runner-up takes the lead."),
             bullets(
-                "Keep a **beam** of the k most probable partial sentences (k = beam size).",
-                "Extend each by every possible next token; score each extension by its total log-probability.",
-                "Keep the k best extensions overall. Those ending in `<eos>` are finished and set aside.",
+                "Start with an empty prefix. The **beam size** k is the most candidates we'll keep from each round.",
+                "Extend each live prefix by every possible next token and rank the extensions by total log-probability.",
+                "Keep the best k extensions overall. Then move any that end in `<eos>` to the finished list. Each one used a slot in this round, so fewer prefixes may go into the next round.",
                 "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence. (If nothing has finished by the limit, our functions return nothing; real systems usually fall back to the best unfinished hypothesis.)",
             ),
             p("The same tree with k = 2, every step:"),
             table(
                 ["Step", "Candidates (all extensions of the beam)", "Kept (the 2 best)", "Finished so far"],
                 traces[2][0],
-                note=f"How to read it: at step 2, “a cat” (0.36) overtakes “the cat”, the very path greedy threw away at step 1. A finished sentence takes up a beam slot, which is why step 4 has only one hypothesis left to extend. The best finished sentence is **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}); with k = 4 the search also finds {c['beam4']['words']}. Checked against the crate.",
+                note=f"How to read it: at step 2, “a cat” (0.36) overtakes “the cat”. It was the prefix “a” that greedy threw away at step 1. A sentence finished in step 3 after winning a slot, so step 4 starts with just one prefix to extend. The best finished sentence is **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}); with k = 4 the search also finds {c['beam4']['words']}. Checked against the crate.",
             ),
             p("Greedy is just beam search with k = 1. The paper used k = 4: four times the work of greedy per step, in exchange for not being fooled by one tempting early word."),
             code_pair("decoding.rs", "beam_search", "decoding.py", "beam_search",
@@ -143,6 +145,7 @@ def build(N) -> dict:
         ),
         section(
             "penalty", "📏 The length penalty", "Stopping beam search from loving short answers",
+            p("Keeping several candidates fixed the early mistake with “a”. It also gave the search another choice. When should it stop writing? Compare ending a translation now with adding a perfectly reasonable extra word and ending it later. Even a good extra word has a price."),
             p("Extending a hypothesis multiplies in another probability below 1, so any continuation of a prefix scores lower than the prefix itself. Unchecked, beam search therefore tends to prefer translations that stop early. The fix the paper borrowed from Google's GNMT translator (the RNN system of Chapter 06, the paper's reference [38]): divide the log-probability by a length penalty."),
             eq(r"\text{score}(Y) = \frac{\log P(Y \mid X)}{lp(Y)}, \qquad lp(Y) = \frac{(5 + |Y|)^{\alpha}}{(5 + 1)^{\alpha}}", None,
                r"$\alpha = 0$: no penalty. Larger $\alpha$: long outputs are forgiven more. The paper uses $\alpha = 0.6$."),
@@ -181,6 +184,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to turn a model into text",
+            p("If an agent runs the same prompt twice, would you prefer the same output or a different idea each time? The model can hand us the same probabilities in both cases. What we do with them determines how much of that variety survives."),
             menu([
                 ("Greedy", "Take the argmax every step.", "Fast baselines; deterministic chat settings (temperature 0).", "beam size 1"),
                 ("Beam search", "Keep the k best partial outputs.", "This paper (k = 4); translation and speech systems.", True),
