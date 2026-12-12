@@ -88,7 +88,8 @@ def build(N) -> dict:
     sections = [
         section(
             "equation", "⚖️ Equation 1", "Every symbol, named",
-            p("This is the formula the paper is famous for. The authors call it **scaled dot-product attention** and number it equation 1, in their section 3.2.1. If you followed Chapter 07, you already know all of it except one small division, which is what this whole chapter is about:"),
+            p("In Chapter 07, “the” gave more weight to “cat” than to “sat”. A wider model adds up more terms in each dot product. **Should adding coordinates make attention more certain, even before the model has learned anything useful?** If the gaps between scores grow, softmax can give almost the entire mix to one word. Look for the division just before softmax that keeps this effect in check."),
+            p("The authors call this operation **scaled dot-product attention** and number it equation 1, in their section 3.2.1. If you followed Chapter 07, you already know all of it except one small division, which is what this whole chapter is about:"),
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
             p("Read it from the inside out, the way the computer runs it: multiply $Q$ by $K^T$, divide every entry by $\\sqrt{d_k}$, softmax each row, multiply by $V$. In type-signature terms it is `fn attention(q: [n_q × d_k], k: [n_k × d_k], v: [n_k × d_v]) -> [n_q × d_v]`: one output row per query, as wide as a value."),
             table(
@@ -109,6 +110,7 @@ def build(N) -> dict:
         ),
         section(
             "running", "🔢 The running example, scaled", "Same numbers as Chapter 07, plus one division",
+            p("Keep the queries, keys and values fixed. Change just the division. Before looking at the new weights, make two predictions about the row for “the”. Will “cat” still win? Will it win by as much? 🐈"),
             p(r"Here $d_k = 2$, so every raw score is divided by $\sqrt{2} \approx 1.414$ before the softmax. All three rows, with the unscaled weights from Chapter 07 for comparison:"),
             table(
                 ["Query", "Raw scores Q Kᵀ", "÷ √2", "Weights without scaling (Ch 07)", "Weights with scaling (equation 1)"],
@@ -126,14 +128,15 @@ def build(N) -> dict:
                       note="The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in `F.scaled_dot_product_attention` returns only the output, and on a GPU it may dispatch to fused kernels such as FlashAttention, depending on device, data type and shapes (Chapter 21). The cross-check confirms all three agree here."),
         ),
         section(
-            "footnote4", "🔍 Footnote 4", "Why dot products grow with the dimension",
-            p("Why divide by $\\sqrt{d_k}$ at all, and why that number? The paper justifies it in a single footnote, its footnote 4, attached to the sentence about scaling. Let us unpack it slowly, because it is the only piece of probability in the whole architecture."),
+            "footnote4", "🔍 Footnote 4", "Why wider random vectors give more spread in the scores",
+            p("Why divide by $\\sqrt{d_k}$ at all, and why that number? Try a little experiment before looking at a trained model. Fill two vectors with independent random numbers. Repeat the comparison many times, then make the vectors wider. Does the **average** score move, or do the individual scores spread further apart? The authors' footnote 4 separates those questions."),
             quote("Footnote 4", "To illustrate why the dot products get large, assume that the components of q and k are independent random variables with mean 0 and variance 1. Then their dot product, q · k = Σ qi ki, has mean 0 and variance dk."),
             p("**The intuition first: a random walk.** Flip a coin 64 times and take a step forward for heads, back for tails. On average you end where you started, but you are rarely exactly there: the typical distance from the start is √64 = 8 steps. A dot product of random vectors is the same walk: 64 terms $q_i k_i$, each randomly positive or negative, adding up. The more terms, the further the sum typically wanders, growing like the square root of the count."),
-            p("**Why assume mean 0 and variance 1?** Because that is roughly where vectors sit at the start of training: weights are initialised that way, and the normalisation layers of Chapter 11 keep activations near that scale. The footnote describes the model on day one, which is exactly when a frozen softmax would do the most damage."),
+            p("**How do we measure that wandering?** The mean tells us where the scores are centred. Positive and negative misses can cancel, so we square each distance from the mean before averaging. That average is the **variance**. Its square root, the **standard deviation**, puts the spread back in the original units. Read $E$ as the average over repeated draws."),
+            p("The authors give each input coordinate mean zero and variance one to isolate what changes with the width. Independence lets us do the arithmetic below. Learned queries and keys need not obey those assumptions exactly."),
             bullets(
                 r"**Mean.** Each term $q_i k_i$ has mean $E[q_i]\,E[k_i] = 0 \times 0 = 0$ (independence lets us multiply means). A sum of zero-mean terms has mean 0.",
-                r"**Variance of one term.** $\text{Var}(q_i k_i) = E[q_i^2 k_i^2] - (E[q_i k_i])^2 = E[q_i^2]\,E[k_i^2] - 0 = 1 \times 1 = 1$.",
+                r"**Variance of one term.** For any number drawn at random, the variance is the mean of its square minus the square of its mean. Here $\text{Var}(q_i k_i) = E[q_i^2 k_i^2] - (E[q_i k_i])^2$. The last term is zero. Independence lets us split the first term into $E[q_i^2]\,E[k_i^2]$. Each coordinate has mean zero, so its mean square equals its variance. That gives $1 \times 1 = 1$.",
                 r"**Variance of the sum.** Independent terms: variances add. $d_k$ terms of variance 1 give variance $d_k$, so the typical size (standard deviation) of $q \cdot k$ is $\sqrt{d_k}$.",
                 r"**The fix.** Dividing by $\sqrt{d_k}$ divides the variance by $d_k$, back to 1, whatever the dimension. With $d_k = 64$ the paper divides by 8.",
             ),
@@ -148,12 +151,12 @@ def build(N) -> dict:
                 {"label": "variance of q·k", "points": [(r["d_k"], r["variance"]) for r in var], "color": "coral", "markers": True},
                 {"label": "after ÷ √d_k", "points": [(r["d_k"], r["scaled_variance"]) for r in var], "color": "teal", "markers": True},
             ], "Variance of dot products versus dimension", x_label="d_k (log scale)", y_label="variance (log scale)", x_log=True, y_log=True, legend="top-left"),
-                "Unscaled scores spread out like √d_k; scaled scores stay put. How to read it: both axes are logarithmic, so the coral line climbing at 45 degrees means “variance proportional to d_k”."),
+                "Both axes are logarithmic. Follow the coral line as the width doubles. The variance roughly doubles too, so the standard deviation grows like √d_k. The teal line shows the variance after scaling staying near one."),
         ),
         section(
-            "saturation", "🧊 Why big scores are bad", "Softmax saturates and gradients vanish",
+            "saturation", "🧊 When one score pulls too far ahead", "Softmax saturates and gradients vanish",
             p(
-                "So scores get big. Why care? Because softmax exaggerates gaps (Chapter 04). With large scores, one weight goes to almost exactly 1 and the rest to almost 0: the softmax **saturates**. In that regime, wiggling a score barely changes the output, so the gradient (Chapter 03) is almost zero, and learning stalls.",
+                "In exact arithmetic, adding the same constant to every score leaves softmax unchanged (Chapter 04). The danger is a **gap**. When one score pulls far ahead, one weight goes to almost exactly 1 and the rest to almost 0. The softmax **saturates**. In that regime, wiggling a score barely changes the output, so the gradient (Chapter 03) is almost zero, and learning stalls.",
                 r"For two options with score gap $g$, the winner's probability is $p = 1/(1 + e^{-g})$ and its slope with respect to $g$ is $p(1 - p)$. Step by step:",
             ),
             table(
@@ -182,6 +185,7 @@ def build(N) -> dict:
         ),
         section(
             "additive", "🥊 Dot versus additive", "Why the paper did not just use Bahdanau's attention",
+            p("Chapter 06 gave us another scoring rule, a small neural network. If dot products need this special handling, why bother with them? Look for the words **without scaling** in the authors' comparison. They change which versions of the two methods are being compared."),
             quote("§3.2.1", "While for small values of dk the two mechanisms perform similarly, additive attention outperforms dot product attention without scaling for larger values of dk [3]."),
             p(
                 "Reference [3] (Britz et al. 2017) had found that unscaled dot-product attention fell behind additive attention at large dimensions. The saturation story explains why. Additive scores pass through tanh (Chapter 06), so each score is a sum of numbers between −1 and 1: bounded no matter how wide the vectors are (in Chapter 06's example they all landed between 1 and 2). Dot products have no such cap and grow like √d_k. The paper's fix gives dot products the same good behaviour with one division, and keeps their speed (one matmul).",
@@ -195,6 +199,7 @@ def build(N) -> dict:
         ),
         section(
             "matrix", "🧮 All queries at once", "Why this is fast, and what it costs",
+            p("Can a GPU start working on the last query while it's still working on the first? Count the independent dot products, then look for the point where one operation really does need another one's result."),
             p(
                 r"For a sentence of $n$ tokens, $QK^T$ is $n \times n$: $n^2$ dot products of length $d_k$, so about $n^2 d_k$ multiply-adds; weights $\times V$ costs about $n^2 d_v$ more. Within each of the two stages the entries are independent, so a GPU computes them in parallel (the second stage waits for the first stage's softmax). That $n^2$ is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).",
                 f"**Worked for one sentence.** A 25-token sentence in one base-model head: $QK^T$ is 25 × 25 × 64 = {25 * 25 * 64:,} multiply-adds, and weights × V the same again. Over 8 heads that is {2 * 25 * 25 * 64 * 8:,} per attention layer. The weight grid itself is just {25 * 25} numbers per head.",
@@ -207,6 +212,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to keep attention scores well-behaved",
+            p("Our division left the winner in each row alone and changed the size of its lead. Some alternatives change the vectors going in. Others change how scores become weights. Look for where each method intervenes."),
             menu([
                 ("No scaling", "Plain dot product.", "Luong et al. 2015.", "rejected: saturates at large d_k"),
                 ("÷ √d_k", "Divide by the expected size of a random dot product.", "This paper; nearly every Transformer since.", True),
@@ -229,7 +235,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "08-scaled-dot-product",
         paint="and the √d_k mystery",
-        lede="Equation 1 is Chapter 07 plus one division. That division has a footnote, and the footnote is a neat bit of probability: dot products grow like √d_k, big scores freeze softmax, frozen softmax stops learning. We will prove it on paper and then by experiment. ⚖️",
+        lede="Equation 1 is Chapter 07 plus one division. That division has a footnote, and the footnote is a neat bit of probability: under the paper's assumptions the spread of the scores grows like √d_k. Large gaps can make softmax so certain that almost no learning signal gets through. We will prove it on paper and then by experiment. ⚖️",
         learn=[
             "read equation 1 symbol by symbol with shapes",
             "derive footnote 4's variance result and check it numerically",
