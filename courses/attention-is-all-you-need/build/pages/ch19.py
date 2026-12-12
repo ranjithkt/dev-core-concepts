@@ -159,7 +159,11 @@ def build(N) -> dict:
             ),
         ),
         section(
-            "norms", "📏 RMSNorm", "LayerNorm minus the mean",
+            "norms", "📏 RMSNorm", "Can we rescale a row without centring it?",
+            p(
+                f"Take Chapter 11's row {vec(r_row)}. LayerNorm first subtracts the average, so the smaller entries become negative. What if the next layer just needs the numbers kept at a manageable scale? **Can we keep every positive entry positive while we rescale the row?**",
+                "RMSNorm does that by measuring the size of the entries relative to zero. Square the entries, average those squares and take the square root. That's the **root mean square** (RMS). Divide the row by that size, with a tiny adjustment for safety, then apply a learned multiplier to each feature. We'll use multipliers of one so you can see what the division does.",
+            ),
             eq(r"\text{RMSNorm}(x) = \gamma \odot \frac{x}{\sqrt{\frac{1}{d}\sum_i x_i^2 + \epsilon}}", None,
                "Divide by the root-mean-square, scale by γ. No mean subtraction, no β."),
             p(f"**Worked**, on the row {vec(r_row)} that Chapter 11 fed to LayerNorm: square every entry {vec(r_sq)}, average them ({g(r_ms)}), take the square root ({r_rms:.4f}), divide: {vec(r_out, lambda v: f'{v:.3f}')}. LayerNorm would first have subtracted the mean 5; RMSNorm skips that step, so the output keeps the row's sign pattern and is not centred on 0."),
