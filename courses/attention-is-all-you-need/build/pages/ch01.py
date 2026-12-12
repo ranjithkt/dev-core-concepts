@@ -224,7 +224,7 @@ def build(N) -> dict:
             "job", "🧳 The job", "Sequence in, sequence out",
             p(
                 "Before any attention, a question: what is the machine for? The paper calls it **sequence transduction**: turn one sequence of symbols into another. English sentence in, German sentence out. The output can be longer or shorter than the input, and word order can change (“the black cat” is “le chat noir” in French: the adjective jumps behind the noun). 🐈‍⬛",
-                "In code terms, the model is a function `fn translate(source: &[Token]) -> Vec<Token>`, except nobody writes its body by hand. It is learned from millions of example pairs. The paper's second task, **constituency parsing** (§6.3), uses the very same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols. For “The cat sat” the target looks roughly like `(S (NP DT NN) (VP VBD))`: a sentence made of a noun phrase (determiner + noun) and a verb phrase (a past-tense verb).",
+                "In code terms, the model is a function `fn translate(source: &[Token]) -> Vec<Token>`, except nobody writes its body by hand. It is learned from millions of example pairs. Once we have that interface, we can try a different job. Can the writer describe the grammar of the source sentence? The authors tested this too. Their second task, **constituency parsing** (section 6.3), uses the same function shape: sentence in, bracketed parse tree out, written as a sequence of symbols. For “The cat sat” the target looks roughly like `(S (NP DT NN) (VP VBD))`: a sentence made of a noun phrase (determiner + noun) and a verb phrase (a past-tense verb).",
             ),
             p("**How the machine is split.** Think of a human interpreter. First they listen to the whole English sentence and form an understanding of it, word by word but with the whole sentence in mind: that is the **encoder**. Then they speak German one word at a time, at every word glancing back at their understanding of the source and at what they have already said: that is the **decoder**. Chapters 07 to 13 build both halves; this chapter is about the symbols that go in and come out."),
             quote("§3 Model Architecture", r"Here, the encoder maps an input sequence of symbol representations (x1, ..., xn) to a sequence of continuous representations z = (z1, ..., zn). Given z, the decoder then generates an output sequence (y1, ..., ym) of symbols one element at a time."),
@@ -233,7 +233,7 @@ def build(N) -> dict:
                 ["Symbol", "What it is", "In the example"],
                 [
                     [r"$x_1, \dots, x_n$", "the source tokens, all known up front", "`The` `cat` `sat`, so $n = 3$"],
-                    [r"$z_1, \dots, z_n$", "the encoder's output: one vector (a list of numbers, Chapter 02) per source token, each describing that word **in the context of the whole sentence**", "3 vectors of 512 numbers each in the paper's base model: a 3 × 512 matrix"],
+                    [r"$z_1, \dots, z_n$", "the encoder's output: one vector (a list of numbers, Chapter 02) per source token, each describing that word **in the context of the whole sentence**", "The authors chose 512 numbers per token for their main model, called the base model. Here that gives 3 rows of 512 numbers. Chapter 02 explains why we use rows."],
                     [r"$y_1, \dots, y_m$", "the output tokens, produced one at a time", "`Die` `Katze` `saß` `<eos>`, so $m = 4$ (the last token means “done”)"],
                 ],
                 note=r"Nothing forces $m = n$. “Thank you very much” (4 words) becomes “Vielen Dank” (2 words). The decoder simply keeps going until it produces `<eos>`.",
@@ -241,9 +241,9 @@ def build(N) -> dict:
             p("**Where the function body comes from.** From examples: about 4.5 million pairs of (English sentence, German translation). Training nudges the model's numbers until, for each pair, the model gives the real translation a high probability. Chapter 03 shows how that nudging works and Chapter 04 how “high probability” is measured. Nobody ever tells the model a grammar rule."),
         ),
         section(
-            "tokens", "🔤 Tokens", "The model never sees letters or words, it sees tokens",
+            "tokens", "🔤 Tokens", "What belongs in the translator's vocabulary?",
             p(
-                "Computers need a finite menu of symbols. Three obvious choices, each with a problem:",
+                "What goes in the `Token` slot of our translation function? Take “The cats are unbelievably fluffy”. If our dictionary knows “believe” but has never seen “unbelievably”, we still want to read the word. A **token** is one piece the model can look up by ID. It could be a letter, a word or part of a word. Watch what happens to the same sentence under each choice.",
             ),
             figure(three_ways(), "Characters make sequences very long. Words make the vocabulary enormous and break on any word never seen in training. **Subwords** split rare words into frequent pieces (the ▁ marks “starts a new word”; this split is illustrative, not from a real tokenizer)."),
             p("**Two costs pull in opposite directions.** Every entry in the vocabulary needs its own row in the model's embedding table (Chapter 05): 512 learned numbers per entry in the paper's base model. And every token in a sentence is one more position that attention compares with every other position (Chapter 14), so that work grows with the square of the sentence length. The same example sentence under each choice:"),
@@ -265,7 +265,7 @@ def build(N) -> dict:
         section(
             "bpe", "🧪 Byte-pair encoding", "How a subword vocabulary is learned",
             p(
-                "We want a vocabulary of reusable **pieces**: whole words when they are common, smaller chunks when they are rare. The paper used **byte-pair encoding** (BPE, Sennrich et al. 2015) to learn those pieces from data, for English-German. The whole idea in one sentence: **start from single letters, and keep gluing together the two neighbouring pieces that appear side by side most often in the training text.** Every glue step creates one new piece. Do it 37,000 times and you have the paper's vocabulary. 🧩",
+                "We want a vocabulary of reusable **pieces**: whole words when they are common, smaller chunks when they are rare. The paper used **byte-pair encoding** (BPE, Sennrich et al. 2015) to learn those pieces from data, for English-German. The whole idea in one sentence: **start from single letters, and keep gluing together the two neighbouring pieces that appear side by side most often in the training text.** Every glue step creates one new piece. The authors report about 37,000 vocabulary entries for English and German together. That count includes the starting pieces as well as pieces made by merging. 🧩",
                 "Think of a phone keyboard that learns your habits: if you type “th” constantly, it would make sense to give “th” its own key. Then maybe “the”. BPE does exactly that, automatically, by counting. Below is the full process on a tiny example, every number computed by the Rust crate (and re-counted by Python).",
             ),
             p(pr(f"**Step 1: the training text.** Real training uses millions of sentences. To keep it small, the BPE paper's example "
@@ -310,7 +310,7 @@ def build(N) -> dict:
                 ids_rows(c),
                 note="Tokenizing is now complete: text in, a list of ids out. Chapter 05 turns each id into a vector of numbers, and everything after that is arithmetic.",
             ),
-            callout("📏 From toy to the paper", "Same algorithm, bigger numbers: the paper ran it on about 4.5 million sentence pairs (English and German together) until it had about 37,000 pieces. Frequent words (“the”, “Haus”) become one token; rare ones (“unbelievably”) become a few. The model only ever sees the resulting token ids."),
+            callout("📏 From toy to the paper", "Same algorithm, bigger numbers: the paper ran it on about 4.5 million sentence pairs (English and German together) until it had about 37,000 pieces. A frequent word can become a single piece, while a rarer one can still be spelled with several pieces. The model only ever sees the resulting token ids."),
             p("The same algorithm as code. Training (count pairs, merge the most frequent, record the rule, repeat):"),
             code_pair("bpe.rs", "learn_merges", "tokenize_bpe.py", "learn_merges"),
             p("And tokenizing (split into letters, then replay the rules in the order they were learned):"),
@@ -319,6 +319,7 @@ def build(N) -> dict:
         ),
         section(
             "paper-data", "📦 What the paper fed it", "Datasets and vocabularies (§5.1)",
+            p("Our tiny vocabulary depended on which words we counted. Change the text and a different pair might win the very first merge. **What text did the authors actually have, and which sentences did they keep away from the model to test it later?** That distinction matters as much as the choice of tokenizer."),
             p("**WMT** is the yearly Workshop (now Conference) on Machine Translation. Its shared task hands every research group the same training data and the same held-out test sentences, so that scores from different papers can be compared: a standardized exam. One training example is simply a sentence and its human translation, such as “The cat sat on the mat.” and “Die Katze saß auf der Matte.”. The paper reports its final scores on the 2014 test set (newstest2014) and tunes its design choices on the 2013 one (newstest2013, Table 3)."),
             table(
                 ["Task", "Training data", "Tokenizer", "Vocabulary"],
@@ -338,13 +339,14 @@ def build(N) -> dict:
         ),
         section(
             "autoregressive", "🔁 One token at a time", "Autoregressive generation",
+            p("We now have a way to turn a finished sentence into IDs. At translation time there's a small inconvenience. The German sentence doesn't exist yet. 😅 Start with the English source and a special start symbol. Ask for the next token, append it to the German prefix and ask again. Watch how “Die” moves from the output of one step to the input of the next."),
             figure(generation_loop(), "The decoder writes the translation one token per step. Each new token is appended to its own input. Generation stops when it emits the special end-of-sentence token."),
             p(
                 "The paper's decoder is **auto-regressive**: “consuming the previously generated symbols as additional input when generating the next” (§3). Probability-wise, the model breaks the whole output into a chain of next-token guesses:",
             ),
             eq(r"P(y_1, \dots, y_m \mid x) = \prod_{t=1}^{m} P(y_t \mid y_1, \dots, y_{t-1}, x)", None,
                r"Read it as: the probability of the whole translation is the product of the probabilities of each token, given the source $x$ and all tokens before it. The $\prod$ is just multiplication in a loop, like `.product()`."),
-            p("**The chain, worked by hand.** A real model has about 37,000 possible next tokens, so here is a toy model with six (`<eos>`, `the`, `a`, `cat`, `dog`, `sat`), the same one Chapter 16 uses for beam search. At each step it gives every possible next token a probability; we pick one, multiply its probability into the running total, append it, and ask again:"),
+            p("**The chain, worked by hand.** The paper's English-German model has about 37,000 possible next tokens, so here is a toy model with six (`<eos>`, `the`, `a`, `cat`, `dog`, `sat`), the same one Chapter 16 uses for beam search. At each step it gives every possible next token a probability; we pick one, multiply its probability into the running total, append it, and ask again:"),
             table(
                 ["Step", "Tokens so far", "The model's next-token probabilities", "Chosen", "P(chosen)", "Running product"],
                 chain_rows(N)[0],
@@ -366,6 +368,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Tokenizers, and ways to generate",
+            p("You can change what counts as a piece of text without changing how the translator writes its answer. The first comparison changes the pieces. The second changes whether the writer waits for its previous choice."),
             menu([
                 ("Characters", "One token per character (or byte).", "Some research models; robust to typos.", False),
                 ("Words", "One token per whitespace word, plus `<unk>` for unknowns.", "Pre-2015 translation systems.", False),
