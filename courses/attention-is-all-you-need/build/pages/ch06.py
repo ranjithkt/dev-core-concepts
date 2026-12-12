@@ -136,6 +136,7 @@ def build(N) -> dict:
     sections = [
         section(
             "rnn", "🔁 Recurrent networks", "Reading one token at a time, with a running summary",
+            p("A lookup gives “bank” the same starting vector in “river bank” and “bank account”. A translator needs the neighbouring words to change how it reads that token. Before looking at the Transformer's solution, try the simplest implementation you might write, a loop that updates a running summary as each word arrives."),
             p(
                 "Before 2017, the go-to architecture for sequences was the **recurrent neural network** (RNN). It walks along the sentence and keeps a **hidden state** $h_t$, a vector that summarises everything read so far. Each step mixes the new token into the summary using the same weights:",
             ),
@@ -174,6 +175,7 @@ def build(N) -> dict:
         ),
         section(
             "lstm", "🛤️ LSTMs and GRUs", "Gates as a partial fix",
+            p("Suppose the first word tells us that the subject is plural. We may need that fact much later when choosing a verb. Rewriting the whole summary at every step puts it at risk. **Can we leave one item alone until we have a reason to change it?** Follow the horizontal memory path and look for the switches that decide what stays, what gets written and what gets read."),
             figure(lstm(), "Long short-term memory (Hochreiter and Schmidhuber 1997, the paper's reference [13]) adds a memory “conveyor belt” whose updates are mostly additive, so gradients survive many more steps. The GRU (reference [7]) is a lighter two-gate cousin."),
             p(r"The LSTM keeps a second vector, the **cell state** $c_t$, and updates it with two element-wise multiplications ($\odot$, multiply matching entries) and an addition:"),
             eq(r"c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t \qquad h_t = o_t \odot \tanh(c_t)", None,
@@ -187,6 +189,7 @@ def build(N) -> dict:
         ),
         section(
             "seq2seq", "🍾 Encoder-decoder and attention", "seq2seq (2014) and Bahdanau attention (2014)",
+            p("Keeping a useful memory while reading is only half the interpreter's job. When the German writer reaches a name near the start of a long English sentence, what can it consult? Compare handing the writer one final summary with letting it look back at the notes for each word. That second option is where attention enters the story."),
             figure(seq2seq(), "Top: the 2014 sequence-to-sequence model squeezes the whole source sentence into one vector. Bottom: attention lets the decoder take a weighted look at every source position at every step."),
             p(
                 "**Seq2seq** (Sutskever et al. 2014 and Cho et al. 2014, references [35] and [5]) introduced the encoder-decoder shape the Transformer keeps: one network reads the source, another writes the target. Early versions passed only the encoder's final state to the decoder, one fixed-size vector for the whole sentence. Long sentences did not fit through that keyhole. 🔑 Think of summarising a 50-word sentence into a single 1,000-number note and then translating from the note alone, never seeing the original again.",
@@ -208,6 +211,7 @@ def build(N) -> dict:
         ),
         section(
             "cnn", "🧱 The convolution detour", "Parallel, but far-away words need many layers",
+            p("Letting the writer look back helps it find a detail. The reader still has to finish one recurrent step before starting the next. Could we process all the words at once if each word initially looked only at its immediate neighbours?"),
             p(
                 "In 2016 and 2017, ByteNet (reference [18]) and ConvS2S (Facebook, reference [9]) replaced recurrence with **convolutions**: each layer looks at a small window of neighbours, so all positions compute in parallel. The catch: to connect word 1 with word 50, the signal must climb through enough layers for the windows to overlap. That takes $O(n/k)$ layers for kernel width $k$, or $O(\\log_k n)$ with dilated (gappy) kernels.",
                 "Picture a game of telephone. With a window of 3, layer 1 lets each word hear its immediate neighbours, layer 2 lets it hear neighbours of neighbours, and so on: the reach grows by a fixed amount per layer. Dilated kernels skip ahead (taps 1 apart, then 2 apart, then 4 apart, doubling per layer as in ByteNet), so the reach multiplies instead of adding.",
@@ -228,6 +232,7 @@ def build(N) -> dict:
         ),
         section(
             "timeline", "🕰️ Timeline", "How we got to June 2017",
+            p("The dates matter because attention was already helping translators before the Transformer arrived. As you scan the timeline, look for the change from **adding attention to a recurrent network** to **letting attention itself connect the words**."),
             {"type": "timeline", "items": [
                 {"when": "1997", "text": "LSTM (Hochreiter and Schmidhuber): gates to keep gradients alive. Reference [13]."},
                 {"when": "2013", "text": "word2vec: learned word embeddings with arithmetic like king − man + woman ≈ queen (Chapter 05)."},
@@ -240,6 +245,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Recurrent cells and attention scoring functions",
+            p("Separate two questions that the timeline puts side by side. How do we carry a memory from one step to the next? If we can look back at several memories, how do we score them against what we need now?"),
             menu([
                 ("Vanilla RNN", "One tanh layer per step.", "Textbooks; this chapter's demo.", False),
                 ("LSTM", "Memory cell with forget, input and output gates.", "GNMT (2016), most 2014 to 2017 translation.", "the main rival"),
