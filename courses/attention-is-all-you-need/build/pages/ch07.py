@@ -141,6 +141,7 @@ def build(N) -> dict:
     sections = [
         section(
             "lookup", "🗝️ A dictionary, but fuzzy", "Attention is a soft hash-map lookup",
+            p("The writer in Chapter 06 could look back at the reader's notes. Let's build that lookup. If you're translating “it”, where do you look for the clue that the cat was tired? A dictionary entry for “it” can't tell you. We need a lookup that uses **this sentence** and can draw on more than one word."),
             p(
                 "You use dictionaries every day: `map.get(&key)` compares your key with stored keys and returns the value of the exact match, or nothing. Attention is the same idea made **soft**: compare the query with **every** key, turn the similarities into weights, and return a **weighted average of all the values**. No exact match needed, nothing ever “not found”, and (this is the important part) the whole thing is differentiable, so it can be learned with gradient descent (Chapter 03). 🌫️",
             ),
@@ -162,6 +163,7 @@ def build(N) -> dict:
         ),
         section(
             "roles", "🎭 Three roles per token", "Where Q, K and V come from",
+            p("In “the cat sat”, imagine “the” asking “which noun follows me?” The label that helps find “cat” and the information we want to take from “cat” can be quite different. Think of a search box, an index and the record you fetch. Those are the jobs of the **query**, **key** and **value**. The model learns numbers for these jobs. Nobody types the English question into it."),
             p(
                 "In **self-attention**, every token is at once a querier, a key and a value. Three learned matrices (Chapter 02's projections) produce the three roles from the same token vector:",
             ),
@@ -207,6 +209,7 @@ def build(N) -> dict:
         ),
         section(
             "weights", "⚖️ Step 2: scores become weights", "Softmax along each row",
+            p("The row for “the” tells us that “cat” outranks “sat”. It doesn't yet tell us how to mix them. Raw scores can be negative and needn't add up to a whole. **How much of the mix should each word get?** This is the other job for Chapter 04's softmax."),
             p("Each row goes through softmax (Chapter 04): positive weights that sum to 1. (For now we skip the paper's $\\sqrt{d_k}$ scaling; Chapter 08 adds it and explains why it is needed.) All three rows, step by step:"),
             table(
                 ["Query row", "Scores", "e^score", "Row total", "Weights = e^score ÷ total"],
@@ -220,6 +223,7 @@ def build(N) -> dict:
         ),
         section(
             "output", "🥣 Step 3: blend the values", "A weighted average of the value vectors",
+            p("Try handing the row of weights to the next layer. It tells us where “the” looked, but it contains none of the features we went looking for. Now we fetch the **values**. Multiply each value vector by its share, then add the contributions one coordinate at a time."),
             p(r"Finally each token's output is the weighted sum of all value vectors, using its row of weights: output $=$ weights $\times V$, a $(n \times n)(n \times d_v) = n \times d_v$ matmul."),
             figure(blend(N), "Row “the” worked out. Same recipe for every row, all rows in one matrix multiplication."),
             p("All three rows, with every term:"),
@@ -237,6 +241,7 @@ def build(N) -> dict:
         ),
         section(
             "self-cross", "🪞 Self and cross", "Where queries, keys and values come from",
+            p("We've let “the” look at words in its own English sentence. What changes when a German decoder that has written “Die” needs to consult the English word “cat”? We can reuse the scoring code. Change which sequence supplies the question and which supplies the records."),
             table(
                 ["Kind", "Queries from", "Keys and values from", "Used in the paper"],
                 [
@@ -259,6 +264,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Flavours of attention",
+            p("When someone names a type of attention, listen for three decisions. Where do the candidates come from? Which ones can the query see? Do we blend their values or pick a single one? Several labels can apply to the same operation."),
             menu([
                 ("Soft attention", "Weighted average over all positions; differentiable.", "Bahdanau 2014; this paper; all Transformers.", True),
                 ("Hard attention", "Pick one position (sampled); not differentiable, trained with reinforcement-learning tricks.", "Image captioning (Xu et al. 2015).", False),
