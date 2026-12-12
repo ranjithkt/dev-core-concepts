@@ -118,6 +118,7 @@ def build(N) -> dict:
         ),
         section(
             "onehot", "1️⃣ Lookup is a matrix multiply", "One-hot vectors, and why nobody actually builds them",
+            p("In Rust you'd fetch the row for “apple” with an index. Why would a maths paper describe the same lookup as a matrix multiplication? Try making a row of switches with only the “apple” switch on. Watching every other row disappear explains the notation, and why the code takes a shortcut. 🦀"),
             p(r"Mathematically, a lookup is a matrix product: write the token as a **one-hot** row vector (all zeros, a single 1 at its id) and multiply by the table $E$. The 1 selects exactly one row. For id 5 (“apple”) in our 7-word table:"),
             eq(r"\underbrace{[" + ",".join(f"{v:g}" for v in c["one_hot_5"][0]) + r"]}_{\text{one-hot}(5)} \; E = E_{5} = [" + ", ".join(f"{v:g}" for v in c["lookup_5"][0]) + "]"),
             p("Why it works, column by column: entry $j$ of the result is the one-hot vector dotted with column $j$ of $E$. Six of the seven products are 0 × something, so only row 5 survives:"),
@@ -133,6 +134,7 @@ def build(N) -> dict:
         ),
         section(
             "geometry", "🗺️ Meaning as geometry", "A hand-made embedding to build intuition",
+            p("A lookup gives us a row of numbers. How could we tell whether those numbers capture anything useful? In this toy vocabulary we'll ask whether we can change one property of a word while keeping another. Can we start from “king”, keep the royalty and land near “queen”?"),
             p("Real embeddings have hundreds of unnamed features. To see the idea, here is a toy table with 4 named features: royalty, masculine, feminine, fruit."),
             figures(
                 (heatmap(c["table"], words, ["royal", "masc", "fem", "fruit"], "Toy embedding table", cell=58, hi="purple"), "The toy table: 7 words × 4 features. How to read it: one row per word, darker = more of that feature."),
@@ -150,6 +152,7 @@ def build(N) -> dict:
         ),
         section(
             "paper", "📄 Embeddings in the paper", "§3.4: learned, shared three ways, and multiplied by √d_model",
+            p("So far we've used one table to read words. A translator has to read the English input, read the German prefix and score the next German piece. Would you allocate a separate table for each job? Watch for the word **share** in the authors' answer."),
             quote("§3.4 Embeddings and Softmax", r"Similarly to other sequence transduction models, we use learned embeddings to convert the input tokens and output tokens to vectors of dimension dmodel. ... In our model, we share the same weight matrix between the two embedding layers and the pre-softmax linear transformation, similar to [30]. In the embedding layers, we multiply those weights by √dmodel."),
             p("Three facts packed into that paragraph:"),
             table(
@@ -164,8 +167,9 @@ def build(N) -> dict:
         ),
         section(
             "tying", "🔗 Weight tying", "Using the embedding table backwards to score the next token",
+            p("Looking up an ID answers “what vector goes with this token?” At output time we have the reverse problem. **Given the decoder's vector, which vocabulary rows are good matches?** Chapter 02 already gave us the comparison. We can score every row with a dot product."),
             p(
-                r"At the very top of the decoder (the half of the model that writes the translation) sits a vector $h$ of 512 numbers: the model's final description of what the next token should be. To turn it into a score for every vocabulary entry, the paper's authors multiply it by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The token with the largest dot product wins**: mostly the one pointing in $h$'s direction, though a longer embedding also scores higher. Input and output speak the same geometric language.",
+                r"At the very top of the decoder (the half of the model that writes the translation) sits a vector $h$ of 512 numbers: the model's final description of what the next token should be. To turn it into a score for every vocabulary entry, the paper's authors multiply it by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The largest dot product gives the highest next-token probability.** For a fixed $h$, the direction and length of each vocabulary vector both matter. Chapter 16 shows why a decoder might still explore other choices. Input and output speak the same geometric language.",
             ),
             eq(r"\text{logits} = h\,E^{T} \in \mathbb{R}^{1 \times V} \qquad P(\text{next token}) = \text{softmax}(h\,E^{T})"),
             p(f"Worked on the toy table with a final decoder vector h = {vec(c['tied_h'][0])}: a lot of royalty, a lot of feminine. Every word's logit is the dot product of h with that word's row, then softmax (Chapter 04) turns the logits into probabilities:"),
@@ -204,6 +208,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to represent a token, and whether to tie",
+            p("There are two decisions here. How should a token get its starting vector? And once we've paid to store those vectors, which parts of the model should reuse them? Read the alternatives with the cost of a second vocabulary table in mind."),
             menu([
                 ("One-hot", "A 1 at the token's id, zeros elsewhere; no notion of similarity.", "Textbooks; mathematically inside every lookup.", False),
                 ("Count-based (TF-IDF, co-occurrence + SVD)", "Vectors from word-count statistics.", "Classic search and topic models.", False),
