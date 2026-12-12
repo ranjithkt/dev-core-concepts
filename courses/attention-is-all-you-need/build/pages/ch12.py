@@ -147,6 +147,7 @@ def build(N) -> dict:
     sections = [
         section(
             "problem", "🔀 Attention cannot count", "Self-attention treats a sentence as a bag of words",
+            p("“Dog bites man.” “Man bites dog.” Same vocabulary, very different afternoon. 🐕 We gave each word a vector, let the words exchange information and updated each row. **Which step told the encoder who bit whom?**"),
             p(
                 "Look back at the paper's attention formula (its equation 1, Chapter 08): every token is compared with every other by a dot product, and the results are summed. Nothing in it knows that “dog” came first and “man” came last. Shuffle the input rows and the output rows shuffle the same way, with exactly the same values (mathematicians call this **permutation equivariance**; it holds for self-attention with no mask and no position information, which is the situation here). For an RNN, order was built in (it reads left to right); for the Transformer, order must be injected. 🧩",
             ),
@@ -188,6 +189,7 @@ def build(N) -> dict:
         ),
         section(
             "relative", "🔄 Relative positions for free", "Why sines and cosines, and not just the position number",
+            p("Insert “Yesterday” at the start of the sentence. Every word moves, but “dog” is still one place before “bites”. We'd like the model to recognise that relationship wherever the pair lands. Watch for the authors' word **hypothesized**. Proving a property of the numbers leaves open how a trained head will use it."),
             quote("§3.5", "We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions, since for any fixed offset k, PEpos+k can be represented as a linear function of PEpos."),
             p(r"The proof is high-school trigonometry. Take one pair with frequency $\omega_i$. Moving from $pos$ to $pos + k$ adds the angle $k\omega_i$, and the angle-addition formulas say:"),
             eq(r"\begin{pmatrix} \sin(\omega(p+k)) \\ \cos(\omega(p+k)) \end{pmatrix} = \begin{pmatrix} \cos(\omega k) & \sin(\omega k) \\ -\sin(\omega k) & \cos(\omega k) \end{pmatrix} \begin{pmatrix} \sin(\omega p) \\ \cos(\omega p) \end{pmatrix}"),
@@ -207,8 +209,9 @@ def build(N) -> dict:
             p(f"**Why that curve has that shape.** Multiply out the dot product pair by pair: sin a sin b + cos a cos b = cos(a − b), so $PE_p \\cdot PE_{{p+k}} = \\sum_i \\cos(k\\omega_i)$. The position $p$ cancels out completely: the similarity depends only on the offset $k$, which is why the curve is symmetric and would look the same around any position. At $k = 0$ every term is cos 0 = 1, giving {sim_at[40]:g} = the 32 pairs of $d_{{\\text{{model}}}} = 64$; at $k = 1$ the sum is {sim_at[41]:.4f}, exactly the chart's value (checked)."),
         ),
         section(
-            "learned", "🎓 Learned or fixed?", "Table 3 row (E)",
-            p(f"The authors also tried **learned** positional embeddings (a trainable table, one row per position, like the token embeddings). Result: perplexity {row_e[2]} and BLEU {row_e[3]}, against {base[2]} and {base[3]} for sinusoids. A tie. They kept the sinusoids for one reason:"),
+            "learned", "🎓 Learned or fixed?", "Could the model learn its own position table?",
+            p("Chapter 05 stored a vector for every token ID. Why not do the same for position IDs and let training fill the rows? The authors tested that shortcut. In group (E) of Table 3, lower perplexity means better next-token prediction and higher BLEU means a closer match to human translations. Chapter 17 explains the scoring. Compare the two results here, then ask what happens at a position the model never saw in training."),
+            p(f"The authors also tried **learned** positional embeddings (a trainable table, one row per position, like the token embeddings). Result: perplexity {row_e[2]} and BLEU {row_e[3]}, against {base[2]} and {base[3]} for sinusoids. Their scores were close. Here's the advantage the authors hoped for when they kept the sinusoids."),
             quote("§3.5", "We chose the sinusoidal version because it may allow the model to extrapolate to sequence lengths longer than the ones encountered during training."),
             table(
                 ["", "Sinusoidal (the paper)", "Learned table (Table 3 row E)"],
@@ -225,6 +228,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to tell a Transformer where things are",
+            p("Some designs give a token its own address. Others tell a pair of tokens how far apart they are. Look for where the position information enters, in the input row or during the comparison."),
             menu([
                 ("Sinusoidal absolute", "Fixed sin/cos vectors added to the input.", "This paper.", True),
                 ("Learned absolute", "A trainable table of position vectors.", "Tested in Table 3 (E); BERT, GPT-2.", "tested: same quality"),
