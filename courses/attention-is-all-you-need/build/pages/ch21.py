@@ -152,9 +152,14 @@ def build(N) -> dict:
             ),
         ),
         section(
-            "kv-memory", "💾 The price: memory", "Why GQA and MQA exist",
+            "kv-memory", "💾 The price: memory", "How much GPU memory does a longer chat need?",
+            p(
+                "The cache saved us from recomputing old keys and values. Now we have to keep them somewhere. **If the model already fits on the GPU, why might a longer conversation still run out of memory?** Each new token adds another key and value for every head that stores its own pair, in every layer.",
+                f"Start with one token in one layer. A single key and value each have {d_head} numbers in our example. At {fp16} bytes per number, the pair takes **{2 * d_head * fp16:,} bytes**. Multiply by the number of pairs each layer stores per token (the **KV heads**), then by the layers and the tokens. That gives the cache size for one conversation.",
+            ),
             eq(r"\text{KV bytes} = 2 \times \text{layers} \times \text{KV heads} \times d_{\text{head}} \times \text{tokens} \times \text{bytes per number}"),
-            p(f"**Worked for 4,096 tokens with 32 KV heads**: 2 (a key and a value) × {layers} layers × {heads} heads × {d_head} numbers × 4,096 tokens × {fp16} bytes = {2 * layers * heads * d_head * 4096 * fp16:,} bytes = {2 * layers * heads * d_head * 4096 * fp16 / 2 ** 30:g} GiB. Grouped-query attention keeps 8 KV heads instead of 32, a quarter of that; multi-query keeps 1, a thirty-second."),
+            p(f"**For 4,096 tokens with {heads} KV heads**, that gives 2 (a key and a value) × {layers} layers × {heads} heads × {d_head} numbers × 4,096 tokens × {fp16} bytes = {2 * layers * heads * d_head * 4096 * fp16:,} bytes = {2 * layers * heads * d_head * 4096 * fp16 / 2 ** 30:g} GiB.",
+              "Can we keep all the queries and store fewer pairs? **Grouped-query attention (GQA)** lets a group of query heads share one key and value per token. In the example below that cuts the cache to a quarter of its original size. **Multi-query attention (MQA)** has all the query heads share a single pair per token in each layer."),
             table(
                 ["Context length", "MHA: 32 KV heads", "GQA: 8 KV heads", "MQA: 1 KV head"],
                 [[f"{r['tokens']:,.0f} tokens", f"{r['mha_32_heads_gib']:g} GiB", f"{r['gqa_8_heads_gib']:g} GiB", f"{r['mqa_1_head_gib']:g} GiB"] for r in kv],
