@@ -132,18 +132,20 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 
 ## #22 and #23
 - [x] Recover the full scope and locate transitions in all 23 chapters, including grouped capstone readings.
-- [ ] Connect the welcome, task, vector and learning examples so the reader knows which problem each step solves.
-- [ ] Trace the same thread through the Transformer, experiments, modern models and paper read-along. Check home and reference entry points.
-- [ ] Regenerate in a private copy, check data and links, compare preserved material, inspect layouts and publish verified pages.
+- [x] Connect the welcome, task, vector and learning examples so the reader knows which problem each step solves.
+- [x] Trace the same thread through the Transformer, experiments, modern models and paper read-along. Check home and reference entry points.
+- [x] Regenerate in a private copy, check data and links, compare preserved material, inspect layouts and publish verified pages.
 
 - [x] Home and Chapter 00 to 06 first pass built without warnings. Added the missing purposes before the pictures, choices, definitions and equations, including the first vocabulary and vector examples.
 
 - [x] Motivate the query/key/value split, blending, score scaling, multiple heads, masks, feed-forward layers and positioning. Carry the reader into the forward pass of the toy model.
 
 - [x] Added reasons and concrete examples to the evidence, inference and modern model sections. All 12 capstone passages now open with a reading question. Home and lookup guides revised.
-- [ ] Validate examples, original quoted material, navigation and desktop/mobile rendering across all pages. Resolve teaching conflicts found in the comparison.
+- [x] Validate examples, original quoted material, navigation and desktop/mobile rendering across all pages. Resolve teaching conflicts found in the comparison.
 
 - [x] Cross-checked beam search against both companion implementations. All original content counts preserved, all 27 built successfully.
-- [ ] Resolve Chapter 08 phone overflow, the only failure among 54 page-width combinations. Repeat layout and delivery checks.
+- [x] Resolve Chapter 08 phone overflow, the only failure among 54 page-width combinations. Repeat layout and delivery checks.
 
 - [x] Fixed the already-present phone overflow in the variance derivation by explaining it in smaller steps. Final full build passed, including wide and phone checks. Verify copied files before staging.
+
+- [x] Verified installed copies against the private build, cleaned scratch, pushed 23 chapter commits with front matter and references. No outstanding course edits.

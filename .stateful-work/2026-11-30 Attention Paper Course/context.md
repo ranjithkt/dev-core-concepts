@@ -82,3 +82,5 @@ All page sources drafted. Private full build clean. Checking continuity and reta
 First browser sweep found a phone-only overflow in Chapter 08. Resolve in course content if supported and repeat verification.
 
 Final #22/#23 revision covers 134 of 210 section bodies plus page leads. All 23 chapters and home, notation, glossary and paper map rebuilt. Work-summary kit 2026-12-11.2. No local port.
+
+Status #22/#23 complete. All 27 pages installed, checked and pushed to main through 19b963a. Shared write-course lesson on Windows and WSL now covers introductions to prose, diagrams, comparisons and quotations.
