@@ -117,6 +117,7 @@ def build(N) -> dict:
     sections = [
         section(
             "tree", "🧬 What happened next", "One paper, three families",
+            p("So far we've built a translator with a reader and a writer. For sentiment analysis we might need only a verdict after reading a review. To autocomplete code we need a writer that can continue a prefix. Which half of the translator would you keep for each? That choice explains the branches below. 🌳"),
             figure(family_tree(), "How to read it: top to bottom is time and lineage; each column is one family with famous members. Within two years the architecture split three ways. Each family keeps the core you learned (attention, FFN, residuals, norms) and drops or keeps the encoder and decoder halves."),
             p(
                 "**Encoder-only** models (BERT, 2018) keep just the left half of the paper's Figure 1, the encoder (Chapter 13): bidirectional self-attention over the whole input, trained by hiding words and predicting them. Great for understanding text (search, classification, embeddings), not for writing it.",
@@ -126,6 +127,7 @@ def build(N) -> dict:
         ),
         section(
             "decoder-only", "➡️ Decoder-only", "Prompt and answer are one sequence",
+            p("Here's the apparent paradox. We took away the reader, yet a chatbot still has to read your prompt. **Where does the prompt go?** Try putting the user's message and the assistant's reply in one buffer. At the point where the reply starts, all the prompt tokens are already to its left."),
             p(
                 "Without an encoder there is nothing to cross-attend to, so the middle sub-layer of the decoder disappears. The prompt and the reply become **one** token sequence, processed with the causal mask of Chapter 10. The model's only job: predict the next token. Translation becomes “here is a German sentence: … English:” and the model continues the text.",
                 "Why did this branch win for chat models? One simple objective (next-token prediction) works on any text the internet has to offer, with no labelled pairs needed. Every task can be phrased as a continuation (GPT-3, 2020, showed that big enough models learn tasks from a few examples in the prompt). And one stack of layers is simpler to scale and to serve (Chapter 21).",
@@ -145,6 +147,7 @@ def build(N) -> dict:
         ),
         section(
             "block", "🔧 The modern block", "Six swaps since 2017",
+            p("Removing the separate reader explains why cross-attention disappears. It doesn't explain the other differences you'll see in modern model code. Put a finger on the bottom of each stack and follow one token upward. Notice whether it meets normalisation before or after attention. That's the first of several changes we can make independently."),
             figure(blocks(), "How to read it: data flows from the bottom up in both stacks. Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts."),
             table(
                 ["Part", "2017 paper", "Typical 2024 open LLM", "Why it changed"],
@@ -176,6 +179,7 @@ def build(N) -> dict:
         ),
         section(
             "activations", "〰️ Smoother activations and SwiGLU", "From ReLU to gates",
+            p("In Chapter 11, a detector just below zero went completely silent. Two slightly different negative inputs gave exactly the same output. **What would change if we let a small signal through?** Follow the curves just to the left of zero. Then we'll use one of those curves to control how much of a second signal gets through."),
             figure(line_chart([
                 {"label": "ReLU (2017 paper)", "points": [(a[0], a[1]) for a in act], "color": "coral"},
                 {"label": "GELU (BERT, GPT-2)", "points": [(a[0], a[2]) for a in act], "color": "purple", "dash": "6 4"},
@@ -187,6 +191,7 @@ def build(N) -> dict:
                 act_rows(c),
                 note="How to read it: for big positive inputs all three pass the input through; for big negative ones all three give about 0. The difference is near 0, where ReLU has a hard corner and the other two bend smoothly, and even dip slightly below 0. Values from the crate; ReLU and SiLU re-derived here.",
             ),
+            p("Now give each hidden feature a volume control. One projection proposes a feature value. A second projection of the same input, passed through SiLU, supplies a multiplier for it. This is a **gate**. Unlike a simple on/off switch, the multiplier can even reverse the sign. Follow the two branches until they meet at the element-by-element multiplication."),
             eq(r"\text{SwiGLU}(x) = \big(\text{SiLU}(x W_{\text{gate}}) \odot x W_{\text{up}}\big)\, W_{\text{down}}", None,
                r"Two parallel projections; one, passed through SiLU, gates the other element by element. Three matrices instead of two, so the hidden width is shrunk to about $\tfrac{8}{3}d$ to keep the parameter count equal."),
             p(f"Parameter check at $d = 4096$: a ReLU FFN with $d_{{ff}} = 4d$ has $2 \\cdot d \\cdot 4d$ = {c['ffn_params_relu_d4096']:,.0f} weights; SwiGLU with $d_{{ff}} = \\tfrac{{8}}{{3}}d$ has $3 \\cdot d \\cdot \\tfrac{{8}}{{3}}d$ = {c['ffn_params_swiglu_d4096']:,.0f}. The same budget, spent on a gate. That is the ideal: $\\tfrac{{8}}{{3}} \\times 4096$ is not a whole number, so real models round, for example LLaMA 7B's hidden width of 11,008 gives {3 * 4096 * 11008:,} weights, slightly more."),
@@ -200,6 +205,7 @@ def build(N) -> dict:
         ),
         section(
             "rope", "🌀 RoPE", "Rotary position embeddings: Chapter 12's rotation, moved inside attention",
+            p("“Dog bites man” still needs word order after all these changes. Could we tell attention how far apart two words are right when it compares them? A useful test is to move both words forward by the same amount. Their separation should stay the same."),
             p(
                 r"Remember Chapter 12's discovery: shifting a sinusoidal encoding by $k$ positions is a rotation. **RoPE** (Su et al. 2021) uses that directly. Instead of adding a position vector to the input, it rotates each (pair of) query and key coordinates by an angle proportional to the token's position, just before the dot product. A rotation preserves length, and the dot product of two rotated vectors depends on their positions only through the **difference** of their rotation angles (it still depends on what the query and key contain, of course). So attention scores see relative positions, automatically.",
             ),
@@ -241,6 +247,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Architectures and their training objectives",
+            p("Two models can use nearly identical blocks and still be trained for very different jobs. Try hiding a word in the middle of a sentence, then try cutting the sentence off at that word. What information can the model use in each case?"),
             menu([
                 ("Encoder-decoder, translation pairs", "Supervised source → target.", "This paper.", True),
                 ("Encoder-only, masked language modelling", "Select 15% of tokens to predict (most replaced by [MASK], some by random tokens, some left as they are).", "BERT, RoBERTa.", "came later"),
@@ -262,7 +269,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "19-decoder-only-and-modern-blocks",
         paint="decoder-only, and six swaps",
-        lede="Beyond the paper, part 1: how the 2017 encoder-decoder became the decoder-only LLM behind every chatbot. Drop the encoder, keep the causal decoder, then swap six parts: Pre-LN, RMSNorm, SwiGLU, RoPE, grouped-query attention, fewer biases. All of it is built from things you already know. 🧬",
+        lede="The original Transformer translated a sentence. A chat model can translate, explain a compiler error or continue a story with the same operation. We'll follow the changes that let one stack of layers read a prompt and write a reply. 🧬",
         learn=[
             "explain encoder-only, encoder-decoder and decoder-only models and what each is for",
             "list the six block-level changes since 2017 and the reason for each",
