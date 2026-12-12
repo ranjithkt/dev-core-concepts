@@ -120,7 +120,7 @@ def build(N) -> dict:
         section(
             "scores", "🎲 From scores to probabilities", "The model outputs scores; we want a probability distribution",
             p(
-                "At the very end of the Transformer, the half that writes the translation (the **decoder**) produces one raw score for every entry in its vocabulary. The paper's English-German vocabulary has about 37,000 pieces (Chapter 01's byte-pair encoding chose them), so that is 37,000 numbers every time it picks a word. They are called **logits**. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a **probability distribution**: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟",
+                "The XOR exercise had a single yes-or-no answer. A translator has to assign odds across a whole vocabulary. How can we do that when the network gives us only scores? At the very end of the Transformer, the half that writes the translation (the **decoder**) produces one raw score for every entry in its vocabulary. The paper's English-German vocabulary has about 37,000 pieces (Chapter 01's byte-pair encoding chose them), so that is 37,000 numbers every time it picks a word. They are called **logits**. They can be any real numbers: negative, huge, whatever. To pick the next token (and to train), we want a **probability distribution**: every value between 0 and 1, all adding up to 1. Enter softmax, the single most common function in deep learning. 🌟",
                 "Why not just divide each score by the total? Because scores can be negative, and a negative “probability” is nonsense; and because the total of (1, −1) is 0, and nobody wants to divide by that. The fix is to make every score positive first, in a way that keeps the order.",
             ),
             eq(r"\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}", None,
@@ -162,7 +162,8 @@ def build(N) -> dict:
         ),
         section(
             "temperature", "🌡️ Temperature", "Dividing the logits to sharpen or flatten",
-            p(r"Divide the logits by a **temperature** $T$ before softmax. $T < 1$ sharpens (the favourite gets even more), $T > 1$ flattens toward uniform. The paper does not use temperature, but your chatbot's “creativity” slider does (Chapter 21), and the paper does use one in disguise: inside attention it divides every score by a fixed number, $\sqrt{d_k}$, which is a temperature by another name (Chapter 08)."),
+            p("Keep the scores fixed. Sometimes you want the favourite to win almost every draw. Sometimes you want plausible alternatives to get a real chance. **Can you change those odds without retraining the model or changing which token ranks first?** 🌡️"),
+            p(r"Divide the logits by a positive number called the **temperature** $T$ before softmax. $T < 1$ sharpens (the favourite gets even more), $T > 1$ flattens toward uniform. You may have met temperature as a sampling setting in a chatbot (Chapter 21). The paper uses the same mathematical trick for another purpose. Inside attention it divides every score by a fixed number, $\sqrt{d_k}$, which is a temperature by another name (Chapter 08)."),
             p("Why it works: dividing by $T$ stretches or squeezes the **gaps** between logits, and the previous section showed that gaps become probability ratios. Our three logits at four temperatures:"),
             table(
                 ["T", "Logits ÷ T", "Probabilities (cat, dog, car)", "How many times likelier cat is than dog"],
@@ -175,7 +176,8 @@ def build(N) -> dict:
         ),
         section(
             "cross-entropy", "🎯 Cross-entropy", "How wrong is a probability distribution?",
-            p(r"Training needs a loss (Chapter 03). For “predict the next token”, the standard is **cross-entropy**: the negative log of the probability the model gave to the correct token."),
+            p("Imagine the correct next word is “Katze”. Two translators both rank it first. One is almost certain, while the other barely prefers it to “Hund”. Giving both a tick for the right answer throws away that difference. We need a training signal that rewards the model for assigning more probability to the correct word."),
+            p(r"Chapter 03 called this penalty a **loss**. For a single correct next token, the usual choice is **cross-entropy**: the negative log of the probability the model gave to the correct token."),
             eq(r"L = -\log p_{\text{correct}}", None, r"If the right answer got probability 1: loss 0. If it got 0.5: loss $\ln 2 \approx 0.693$. If it got 0.01: loss 4.6. Confidently wrong is punished hard."),
             p(
                 "Why a log? Two reasons. First, the probability of a whole sentence is a product of per-token probabilities (Chapter 01), and the log turns that product into a sum, so the loss of a sentence is just the sum of its tokens' losses. Second, the curve below: it barely cares about the difference between 0.9 and 0.99, but goes through the roof as the probability of the right answer approaches 0.",
@@ -199,7 +201,8 @@ def build(N) -> dict:
         ),
         section(
             "perplexity", "😵‍💫 Perplexity", "The number in Table 3's “PPL” column",
-            p("Cross-entropy is in nats, which nobody can picture. The paper reports a friendlier version of the same number for every model variant it tried: **perplexity**, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:"),
+            p("Suppose a translator faced a choice between two equally likely words at every step. You could describe its uncertainty in plain English. Real predictions give different odds to different words. Can we still express the average difficulty as an equivalent number of equally likely choices?"),
+            p("When we use natural logarithms, the unit of cross-entropy is called a **nat**. The paper reports a friendlier version of the same number for every model variant it tried: **perplexity**, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:"),
             eq(r"\text{PPL} = \exp\!\Big(\frac{1}{T}\sum_{t=1}^{T} -\log p(y_t)\Big)", None,
                r"The exponential of the average cross-entropy over $T$ tokens."),
             p(f"**Worked on a whole sentence.** The toy model from Chapter 01 wrote “{' '.join(words)}” with these per-token probabilities. Take the loss of each token, average, exponentiate:"),
@@ -218,6 +221,7 @@ def build(N) -> dict:
         ),
         section(
             "paper", "📄 Where softmax lives in the paper", "Two very different jobs",
+            p("You've now seen scores in two places. In Chapter 02 a word such as “it” scored other positions in the sentence. Here the decoder scored possible next tokens. The same softmax loop works for both. Before reading each row, ask **what gets a share of the total**."),
             table(
                 ["Where", "Over what", "Purpose"],
                 [
@@ -230,6 +234,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to turn scores into a distribution",
+            p("When you have a score for every option, ordinary softmax is easy to use. What if you want some options to receive exactly zero weight, or the vocabulary is too large to score cheaply? The alternatives below solve different versions of that problem."),
             menu([
                 ("Softmax", "exp then normalise; dense (every option gets some probability).", "Attention weights and the output layer of this paper; nearly everywhere.", True),
                 ("Sigmoid per class", "Each score squashed independently; outputs need not sum to 1.", "Multi-label classification.", False),
