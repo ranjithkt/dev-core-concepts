@@ -44,6 +44,7 @@ def build(N) -> dict:
     sections = [
         section(
             "fig3", "🔬 Figure 3: a long-distance dependency", "Encoder self-attention, layer 5 of 6",
+            p("A translation score tells us how well the finished system performed. It can't tell us whether a word actually used a clue from the far end of a sentence. Chapter 07 gave us a grid of weights. Let's pick one row from a trained model and look for a strong connection that skips several words."),
             p("At the very end of the paper, after the references, the authors added three figures that show what some attention heads ended up doing once training was over. Each one draws the attention weights of Chapter 07 for one English sentence, taken from the fifth of the encoder's six layers. Nobody told the heads to do any of this, which is exactly why the pictures are fun. 🔬 First, Figure 3:"),
             figure(arcs(FIG3, mk, [([more, diff], 3.2), ([diff], 2.2), ([more, diff], 1.6), ([mk + 1, diff], 1.2)],
                         "Several heads attend from 'making' to the distant 'more difficult'",
@@ -54,7 +55,8 @@ def build(N) -> dict:
             p("**Reading the paper's own plots.** The appendix draws the sentence twice, one copy above the other. Each line runs from a word in the top copy (the query, the word doing the looking) to a word in the bottom copy (the key it looks at); each head has its own colour, and a stronger line means a bigger attention weight. Our redraws keep only the lines from one word, as arcs over a single copy, so they stay readable."),
         ),
         section(
-            "fig4", "🎯 Figure 4: who is “its”?", "Two heads doing anaphora resolution",
+            "fig4", "🎯 Figure 4: who is “its”?", "Which noun does the pronoun point back to?",
+            p("Back to our tired cat. You knew what “it” referred to even with another noun in the way. In the authors' example, try the same exercise with “its application”. **Whose application?** Predict the word you'd look back at before following the lines. Working out what a pronoun refers to is called **anaphora resolution**."),
             p("Figure 4 zooms in on two heads of the same layer, and on a single word of a new sentence, the pronoun “its”:"),
             figure(arcs(FIG4, its, [([law], 4.5), ([law, app], 2.4)], "From 'its', one head attends sharply to 'Law'; another splits between 'Law' and 'application'",
                         ["#b83d50", "#006f69"], "From “its”: heads 5 and 6 of layer 5 (schematic)"),
@@ -69,10 +71,11 @@ def build(N) -> dict:
                 ],
                 note="How to read it: the English word “its” is identical in every row, but the German word depends on what “its” points back to. A translator that does not resolve the pronoun has to guess. (The ending “-e” in both comes from Anwendung, which is feminine.)",
             ),
-            p("**Anaphora resolution**: working out what a pronoun refers to. Nobody programmed this. A plausible reason it emerged: resolving “its” helps the translation (in German the possessive's stem follows the possessor, “sein-” for das Gesetz, while its ending follows the noun it modifies). The figure shows the pattern, though, not proof of why it was learned or whether the model needs it. Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp. 🎯"),
+            p("The training examples supplied translations without marking those pronoun links. A plausible reason it emerged: resolving “its” helps the translation (in German the possessive's stem follows the possessor, “sein-” for das Gesetz, while its ending follows the noun it modifies). The figure shows the pattern, though, not proof of why it was learned or whether the model needs it. Remember Chapter 08: the √d_k scaling makes attention start soft, but training can still make it this sharp. 🎯"),
         ),
         section(
             "fig5", "🌳 Figure 5: heads with different jobs", "Structure without supervision",
+            p("One head seemed to pick out a pronoun's partner. Does every head in that layer do the same thing? Hold the sentence and layer fixed, change just the head and compare which groups of words get linked."),
             p("Figure 5 shows two more heads from that layer, side by side on the same sentence, attending in clearly different patterns. The authors' caption says it best:"),
             quote("Figure 5 caption", "Many of the attention heads exhibit behaviour that seems related to the structure of the sentence. We give two such examples above, from two different heads from the encoder self-attention at layer 5 of 6. The heads clearly learned to perform different tasks."),
             table(
@@ -90,6 +93,7 @@ def build(N) -> dict:
         ),
         section(
             "caveats", "⚠️ How much to trust attention pictures", "Pretty is not the same as explained",
+            p("If we erased the strongest line in a plot, would the translation change? A thick line tells us how much weight a head assigned. To infer its effect, we'd also need to know what travelled down that line and what the rest of the network did with it."),
             bullets(
                 "Attention weights show where one head, in one layer, pulled information from. The residual stream (Chapter 11) and the FFNs also move and transform information, so a single heat map is only part of the story.",
                 "Later research argued both ways: Jain and Wallace (2019), “Attention is not Explanation”; Wiegreffe and Pinter (2019), “Attention is not not Explanation”. Best summary: attention maps are evidence about a mechanism, not a full explanation of a prediction.",
@@ -101,7 +105,8 @@ def build(N) -> dict:
         ),
         section(
             "bugs", "🐞 Spot the bug", "Three slips (and one puzzle) found by reading the paper closely",
-            p("Even a paper this famous ships with slips. Finding them is a great test of having really read it. All of these are in version 7 (August 2023) on arXiv:"),
+            p("We just checked what the pictures can support. Let's apply the same standard to the prose. When a sentence says a model beat the competition, find its row in the results table and check every score above it. The authors left us a surprisingly good code-review exercise. 🐞"),
+            p("Here are the passages to compare in version 7 of the paper (August 2023)."),
             table(
                 ["Where", "What it says", "What is off"],
                 [
@@ -116,6 +121,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to look inside a Transformer",
+            p("Choose the question before choosing a tool. Drawing the weights can tell you where a head looked. If you want to know whether that head mattered to a prediction, look for a method that changes something and runs the model again."),
             menu([
                 ("Attention visualisation", "Plot one head's weights as arcs or a heat map.", "This paper's appendix; BertViz.", True),
                 ("Probing classifiers", "Train a small model to read a property (say, part of speech) from hidden vectors.", "Adi et al. 2016; applied to Transformers in “BERTology” from 2019.", False),
