@@ -90,6 +90,10 @@ def build(N) -> dict:
         ),
         section(
             "six-nd", "🧮 The 6ND rule", "How to estimate a training bill on a napkin",
+            p(
+                "Where did the last column of that table come from? Suppose you're comparing two proposed training runs. One uses twice as many parameters but trains on half as many tokens. **Which run needs more arithmetic?** You'd like an estimate before someone books a datacentre. 🧾",
+                "In a dense model, most weights do work for every token. Doubling the weights roughly doubles that work per token. Halving the tokens cancels the increase, so these runs come out about even. To estimate the total, multiply the number of weights by the number of tokens and the work one weight does for one token during training.",
+            ),
             eq(r"C \approx 6 \cdot N \cdot D", None, r"$C$ = training FLOPs, $N$ = parameters, $D$ = training tokens."),
             p(
                 r"Why 6? For a decoder-only model, every parameter takes part in one multiply-add per token in the forward pass: 2 FLOPs per parameter per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
