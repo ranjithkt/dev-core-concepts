@@ -8,3 +8,18 @@ go
 
 ## [#03] 2026-12-11 12:57
 Tool loaded.
+
+## [#04] 2026-12-11 19:25
+Some of the texts in the html file stop halfway, can you check if the template is not good or you did something wrong. If template kit itself is not good, then adjust accordingly the template. If you did the mistake then correct it in the html file you have generated.
+
+[Attached image: screenshot of a kit "The goal" custom card; paragraph text wraps at about 40% of the card width, right half empty]
+
+## [#05] 2026-12-11 19:27
+continue
+
+## [#06] 2026-12-11 19:30
+continue
+
+## Prompt 07 (resumed after provider handoff)
+
+continue

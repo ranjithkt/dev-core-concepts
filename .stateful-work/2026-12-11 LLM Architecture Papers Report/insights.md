@@ -33,3 +33,43 @@
 
 ## Close (2026-12-11)
 - Delivered: reports/llm-architecture-papers/index.html (87 papers, 85 arXiv-verified; 21 open models + 6 closed families), commit ff3bcf4 pushed to main. No independent review run (owner did not ask); offered.
+
+## Owner #04: half-width text (2026-12-11 19:30)
+- Screenshot = ensemble tracker page (trader-news run registry), section type html; tracker lives in ~/Rust/ensemble-tracker (Windows link C:\Users\ranji\.agents\ensemble-tracker), repo github ranjithkt/Rust.
+- Cause: single-card rows switch to CSS columns (3 x >= 340px) so field lists flow; every direct card child has break-inside: avoid; html control wraps all agent HTML in one div.free → one unbreakable block stays in column 1 (text ends at about one third of card width).
+- Work-summary kit has a similar pattern only in decision-grid.stack .facts (columns 300px 3, each fact avoid-break); this report uses no decision cards.
+- Edge headless --dump-dom gives 0 bytes; measuring via CDP (node 22 global WebSocket + fetch) on port 8090 works.
+
+## #07 pre-edit assessment after handoff
+- Scope and evidence: #04 describes early wrapping. The saved measurements show 408 of 1289 px used in example section 10. The affected registry section 2 is type html with a 1,063-character HTML body. The report is a separate renderer. Its bounded intro text is deliberate, so check actual clipping before changing anything there.
+- Callers: make_tracker.py new/refresh embeds controls. On page load render builds cards for both forms of html input, then balance sets the card count across on load and resize. Fields, grid tables, prose and custom content have different break constraints.
+- States: a narrow card naturally fits a single column. A wide card with one unbreakable content wrapper can leave two empty columns. Previous attempt adds height measurements in a resize loop, including unrelated large grids. Prefer a rule based on content type if the same case is fixed without forcing per-card layout.
+- Failure and restart: copying an old scratch version back would lose concurrent updates. Refresh the latest registry using the official helper and verify data before/after. Reopening a standalone page must retain the correction. Never touch trading services, business logic or working data. Other staged code must stay intact.
+- Test table:
+
+| Case | Independent expected result |
+| --- | --- |
+| Original then refreshed The goal and short example | Reproduce wasted space on desktop, then use the available card width |
+| Multiple items, custom tone, long text, resize and reload | Text retained in reading order, no horizontally clipped paragraphs or unexpected page scroll |
+| Structured fields and grid | Preserve layout, table scroll and accessible text |
+| Report on desktop and mobile | No clipped text or SVG labels |
+| Same page refreshed twice | Identical bytes on second run and original embedded data intact |
+
+- Python Playwright absent. Existing Node/Edge layout check is usable. Scratch contains temporary browser profile files and private copies, which must be removed before staging.
+
+## Baseline evidence and approach
+- Edge Node pipe transport timed out on Windows (Target.createTarget). The test now uses the first available reserved loopback port from Get-NetTCPConnection, 8090 this run. It checks hidden and offscreen text, SVG bounds, JSON-to-DOM text and custom card widths rather than counting the header circles as clipped text.
+- Live The goal = 408 of 1287 usable pixels at 1400, 440/911 at 1024, 762/2350 at 2560. All 1,021 characters present. Early attempt spreads the same text into narrow newspaper columns and measures every card on resize. Its wide bounding rectangle hid the split in the prior checker. Avoid it by allowing internal columns only for multiple independent fields. A whole paragraph, plain or custom, needs the available width.
+- Exact report = 2,115 rendered text nodes at 320/380/768/1024/1400/2560 and back to 1400. Zero clipping, offscreen or SVG findings. No report or work-summary kit change justified.
+- Concurrent Rust worktree has 45 unrelated staged files, plus state updates. Keep non-state staging intact and out of the commit. Check deployment status and repository hooks before landing.
+
+## Applied and verified
+- Single CSS selector in ensemble-tracker/controls.css restricts internal columns to multiple sibling fields. No JS change needed. make_tracker.py refresh applied to the current registry and example. Their embedded JSON SHA-256 prefixes before and after matched (1d251a1e60c0fe4b and 31da9f14ee5dcab8). A second refresh produces identical bytes.
+- Validated exact standalone pages with Edge at 1400, 380, 768, 1024, 2560, 320 and 1400 again. The goal used 1287/1287, 303/303, 655/655, 911/911, 2350/2350 and 243/243 usable pixels. All 1,021 characters intact. The example, LLM report and a fixture with custom-tone item lists, prose, fields and a scrollable table passed. Inspected actual desktop and mobile captures. The script checks text bounds without counting overflowing decorative circles.
+- node --check and make_tracker.py check passed. Warnings: existing custom scoreboard in sample and older log stamp on run page. No data or operational status changes. Scanned 60 tracker colors and 109 report colors, zero forbidden colors or em dashes. Private copies, superseded test helpers and disposable Edge profiles removed, port 8090 free. Re-run via node scratch/layout_check.mjs <absolute tracker path> <absolute example path> <absolute report path> with Windows Node 22 and Edge.
+- Repo rule requires all state folders on every commit. Rust has updates at root and trader-hub. The one staged state log is contained in its working copy. Keep the staged 44 product files separate using a path-limited commit and verify identical staged trader-news diff SHA-256 d677debc86e5f2c8363ad93c35fc112924b4f182d536aae4686387c4597ac02b. No deploy or install active.
+
+## Completion Summary
+- Fixed the tracker template and refreshed its example and the actual registry. Rust master equals origin/master at f08b0433eb. The owner's all-state rule included 709 root and nested state records. Verified that only controls.css and example.html changed outside state folders and the staged product diff hash stayed identical after push.
+- The early wrapping came from applying field columns to prose. The report itself needs no changes. Tracker log age and sample custom control warnings predate this correction. Other saved copies of this standalone tracker would require their own refresh.
+- New verification command in this task folder: node scratch/layout_check.mjs <tracker> <example> <report>. Node syntax and desktop, tablet, phone, resize and color tests passed. No open layout issue on the supplied case. A tab loaded before refresh needs a reload.

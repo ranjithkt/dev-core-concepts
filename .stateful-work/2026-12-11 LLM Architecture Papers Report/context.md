@@ -19,7 +19,7 @@ Harness:     Claude Code (under T3 Code)
 Created:     2026-12-11 08:30
 Fingerprint: "List me all the research papers on which the core architecture of all latest LLM models are based on"
 
-## Goal (status: awaiting owner confirmation of the task template)
+## Goal (status: delivered, follow-up on layout)
 Research, then deliver one HTML report (work-summary kit) that:
 - lists the research papers the core architecture of today's LLMs rests on (Attention Is All You Need level: the papers whose ideas sit inside the model), each with a plain basic explanation of what it introduced and how an LLM uses it;
 - maps current models (as of 2026-12-11) to the architecture pieces they use, with a source per claim.
@@ -37,3 +37,9 @@ Research, then deliver one HTML report (work-summary kit) that:
 - work-summary kit: C:\Users\ranji\.agents\work-summary-kit (README, sensitive/README.md, example.json templates)
 - dataviz skill if a chart is drawn
 - Memory: course-style-preferences, attention-course-lessons (kit gotchas: no single-asterisk italics, flag emoji, math needs uv latex2mathml, phone-width check in 380px iframe)
+
+## Layout follow-up (#04 to #07)
+- Owner asks to correct text that wraps early in the screenshot. Source: ~/Rust/ensemble-tracker/controls.css and controls.js, inlined into example.html and ~/Rust/.stateful-work/2026-11-20 Trader News Bot Build/registry.html (The goal, #sec-2). Only presentation is in scope. Preserve embedded data and concurrent work.
+- Separate LLM report: reports/llm-architecture-papers/index.html. Change only on a demonstrated defect. Tracker uses its own template.
+- Evidence: tracker README, repo AGENTS and NORTH-STAR, Edge checks via port 8090 (task-only temporary profile). Skills also include powershell-syntax-gotchas. Resumed in Codex under T3.
+- Complete: CSS and refreshed output pushed on Rust master, f08b0433eb. Verified live file and report in Edge at six widths. No report content or trading changes. This repository keeps the checker and task records on main.

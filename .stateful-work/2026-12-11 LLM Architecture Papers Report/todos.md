@@ -23,3 +23,13 @@
 - [x] Add report row to repo README + report README
 - [x] Commit + push: ff3bcf4 on main (pulled first, already up to date)
 - [x] Completion summary to owner
+
+## Phase 4: owner #04 "texts stop halfway" (screenshot)
+- [x] Identify screenshot source: ensemble tracker (~/Rust/ensemble-tracker, controls.js html control, intro "A custom card. The agent got creative"), not the work-summary kit or this report
+- [x] Root cause: tracker controls.css `.cards[data-cols="1"] > .card { columns: 3 340px }` + `.card > * { break-inside: avoid }`; html card has one child div.free → all text in column 1, columns 2-3 empty
+
+### Verification and delivery
+- [x] Recover saved measurements for the old tracker example and initial fix at 1400, 2560 and 380 px. Verify report and exact live input separately below.
+- [x] Check The goal before the change at six widths and on resize. Confirm the LLM report reads correctly.
+- [x] Fix the cause in shared tracker controls, refresh template outputs and the exact page without changing JSON. Validate rendering, colors and reproducibility.
+- [x] Deliver the CSS and tracker outputs on Rust master (f08b0433eb). Verify upstream and staged product diff unchanged. Include the checker and closeout records in the dev-core-concepts main commit.
