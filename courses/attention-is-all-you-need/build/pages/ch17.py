@@ -90,6 +90,7 @@ def build(N) -> dict:
     sections = [
         section(
             "bleu", "🏆 BLEU", "The score in Tables 2 and 3, explained",
+            p("Beam search picked the sentence our model preferred. **Would a human translator agree?** To compare systems on thousands of sentences we need a repeatable test. Start by looking for words and short phrases they share with a human translation. A machine that just repeats “the” should get caught, too. 🕵️"),
             p("**BLEU** (Papineni et al. 2002) compares a machine translation with a human reference by counting shared word sequences (n-grams). It is crude, fast and reproducible, which is why every translation paper of the era reports it. Four ingredients:"),
             bullets(
                 "**Modified n-gram precision** $p_n$ for $n = 1..4$: the fraction of the candidate's n-grams that also appear in the reference.",
@@ -124,6 +125,7 @@ def build(N) -> dict:
         ),
         section(
             "table2", "🥇 Table 2: the headline", "Better translations at a fraction of the cost",
+            p("Now we can ask whether the new architecture was worth training. Imagine choosing between two translators. One produces better text but costs far more to train. The interesting result would be a system that improves both numbers. Follow the English-German score and the training cost together."),
             p("Table 2 is the paper's headline result, the one that made people sit up. It puts the authors' two models (base and big) next to the best translation systems published before them, on the WMT 2014 test sentences for English-German and English-French, with two numbers each: quality (BLEU, the score just explained, higher is better) and how much computation the training took (FLOPs, lower is cheaper):"),
             table(
                 ["Model", "BLEU EN-DE", "BLEU EN-FR", "Training cost EN-DE (FLOPs)", "Training cost EN-FR (FLOPs)"],
@@ -143,7 +145,8 @@ def build(N) -> dict:
         ),
         section(
             "table3", "🧪 Table 3: the ablations", "What each design choice is worth",
-            p(f"**How to read one row**: the row (C) with $d_{{\\text{{model}}}} = 1024$ widens the model; since $h$ stays 8, it also sets $d_k = d_v = {wide[1]['d_k']}$. Everything else is the base model. Its perplexity falls from {t3[0][2]} to {wide[2]} and its BLEU rises from {t3[0][3]} to {wide[3]}, at {wide[4]} million parameters instead of {t3[0][4]}: wider helps, at a price. Every row below reads the same way, against the base row."),
+            p("Table 2 compared entire systems. That can't tell us whether using several heads actually helped. **What if we kept the same training setup and changed just the number of heads?** An experiment that removes or changes part of a system to measure its effect is called an **ablation**. Check which other settings have to change with it before you credit a single knob."),
+            p(f"**Try one row.** Row (C) with $d_{{\\text{{model}}}} = 1024$ widens the model; since $h$ stays 8, it also sets $d_k = d_v = {wide[1]['d_k']}$. Everything else is the base model. Its perplexity falls from {t3[0][2]} to {wide[2]} and its BLEU rises from {t3[0][3]} to {wide[3]}, at {wide[4]} million parameters instead of {t3[0][4]}: wider helps, at a price. Every row below reads the same way, against the base row."),
             p("Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
             table(
                 ["Group", "Change from base", "PPL (dev)", "BLEU (dev)", "Params (M)", "Lesson"],
@@ -176,6 +179,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "How translation quality is measured",
+            p("Suppose two translations use different words and both express the right idea. How much credit should the second one get? Look at what each metric actually compares. Some count shared pieces of text, some try to capture meaning, and the parsing experiment has a different target altogether."),
             menu([
                 ("BLEU", "n-gram precision with clipping and a brevity penalty.", "This paper; most MT papers until about 2020.", True),
                 ("chrF", "Character n-gram F-score; kinder to rich morphology.", "WMT shared tasks.", False),
