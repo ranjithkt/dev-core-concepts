@@ -110,7 +110,7 @@ def build(N) -> dict:
     blend = [0.5 * a + 0.5 * b for a, b in zip((1, 0), (0, 1))]
     sections = [
         section(
-            "why", "🐙 Why more than one head", "One softmax can only look one way at a time",
+            "why", "🐙 Why more than one head", "What gets lost when we blend several clues?",
             p(
                 "A single attention computes one set of weights per token, one weighted average. But a word has many relationships at once: “it” needs its antecedent (“the animal”), its verb (“was tired”), maybe a nearby adjective. Averaging all of that into one distribution blurs it. The paper's phrase: “With a single attention head, averaging inhibits this.” 🌀",
                 "The fix: run several attentions in parallel, each with its own learned projections, so each can specialise (syntax, coreference, nearby words, ...). Then glue their outputs together. Like a code review with several reviewers who each check something different: security, style, performance. 🕵️🕵️‍♀️🕵️‍♂️",
@@ -120,7 +120,8 @@ def build(N) -> dict:
         ),
         section(
             "equations", "📐 The equations", "Project, attend in parallel, concatenate, project again",
-            p("Where do the paper's 8 heads and 64 numbers come from? Two more of the authors' dials. They chose $h = 8$ heads and split each token's 512 numbers evenly between them: 512 ÷ 8 = 64 numbers per head, which is the $d_k = d_v = 64$ you met in Chapter 07. Why 8? They tried 1, 4, 16 and 32 as well and kept the one that did best (the last section of this chapter). Here are the two equations the paper writes for it (section 3.2.2):"),
+            p("If we ran the same attention function several times on the same inputs with the same weights, we'd get copies of the same answer. Each head needs its **own learned way of forming queries, keys and values**. How much room should we give each head before we join their answers?"),
+            p("Where do the paper's 8 heads and 64 numbers come from? Two more of the authors' dials. They chose $h = 8$ heads and divided the output width evenly among them. That gives 512 ÷ 8 = 64 numbers per head, the $d_k = d_v = 64$ you met in Chapter 07. **Every head can use all 512 input features** when it builds its own 64-number vectors. Why 8? They tried 1, 4, 16 and 32 as well and kept the one that did best (the last section of this chapter). Here are the two equations the paper writes for it (section 3.2.2):"),
             eq(r"\text{MultiHead}(Q, K, V) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\, W^{O}"),
             eq(r"\text{head}_i = \text{Attention}(Q W_i^{Q},\; K W_i^{K},\; V W_i^{V})"),
             table(
@@ -150,7 +151,8 @@ def build(N) -> dict:
             quote("§3.2.2", "In this work we employ h = 8 parallel attention layers, or heads. For each of these we use dk = dv = dmodel/h = 64. Due to the reduced dimension of each head, the total computational cost is similar to that of single-head attention with full dimensionality."),
         ),
         section(
-            "cost", "💰 Same price, more views", "Why 8 heads of 64 cost the same as 1 head of 512",
+            "cost", "💰 Same price, more views", "Why eight heads can fit the same projection budget",
+            p("Eight calls to a function sounds suspiciously like eight times the bill. 🧾 Count two things separately. How many learned weights do we store, and how many numbers do we multiply for each pair of tokens? The width of each head matters for both."),
             p(
                 r"Each head works in a 64-wide subspace instead of 512. Projection weights: one head of width 512 needs $W^Q$, $W^K$, $W^V$ of $512 \times 512$; eight heads of width 64 need eight $512 \times 64$ matrices each, which is again $512 \times 512$ in total. Plus $W^O$. The arithmetic, both ways:",
             ),
@@ -172,6 +174,7 @@ def build(N) -> dict:
         ),
         section(
             "example", "🔢 Two heads on “the cat sat”", "Different projections, different attention patterns",
+            p("Can different projections really change where a token looks? Keep “the cat sat” exactly as it was. In the two grids below, follow the row for “the” and find its largest entry each time. Only the feature recipes have changed."),
             p("Our running example with $h = 2$: head 1 uses the Chapter 07 projections; head 2 uses different hand-picked ones. $d_{\\text{model}} = 4$, each head is 2 wide, and $W^O$ is the identity so you can see the concatenated heads directly. In code the two heads live in one 4 × 4 matrix per role: columns 1-2 belong to head 1, columns 3-4 to head 2."),
             p("**Head 1** is exactly Chapter 08's computation, same weights to the last digit. **Head 2**, worked out: its queries, keys and values are the last two columns of $XW^Q$, $XW^K$, $XW^V$:"),
             table(
@@ -212,6 +215,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Variants of multi-head attention",
+            p("Our heads have separate queries, keys and values. Could several heads ask different questions about the same stored keys and values? The answer affects how much memory a long chat uses, as we'll see in Chapter 21."),
             menu([
                 ("Single-head", "One attention, full width.", "Bahdanau, Luong.", "tested in Table 3 (A): 0.9 BLEU worse"),
                 ("Multi-head (MHA)", "h heads, each with its own Q, K, V projections.", "This paper; BERT; GPT-2 and GPT-3.", True),
@@ -233,7 +237,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "09-multi-head",
         paint="eight small heads beat one big one",
-        lede="One attention gives each word one way of looking at the sentence. Multi-head attention gives it eight, for the same price. Here is how the projections are split, why the cost stays flat, and what Table 3 says about the right number of heads. 🐙",
+        lede="One head gives each word a single mix of clues. Can “it” keep track of both a noun and a verb without blending them together? The authors use eight heads in their base model. We'll check what each one sees and what the extra views cost. 🐙",
         learn=[
             "write the multi-head equations and give every shape",
             "explain why h heads of width d/h cost the same as one head of width d",
