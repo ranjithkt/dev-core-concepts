@@ -114,6 +114,8 @@ def build(N) -> dict:
     d01, d05 = c["dropout_p01"][0], c["dropout_p05"][0]
     places = 6 * 2 + 6 * 3 + 2
     slope, depth = 0.01, 12
+    first, second = c["ln_rows"][:2]
+    assert all(f"{a:.3f}" == f"{b:.3f}" for a, b in zip(*c["ln_out"][:2]))
     sections = [
         section(
             "ffn", "🧱 The feed-forward network", "Equation 2: a little two-layer network for each token",
@@ -148,6 +150,10 @@ def build(N) -> dict:
         ),
         section(
             "layernorm", "📏 Layer normalisation", "Rescale each token's vector to a standard size",
+            p(
+                f"The skip connection just added two vectors. The result still fits in the same array, but its numbers can get much bigger. Imagine the next layer receives {vec(first)} for one token and {vec(second)} for another. The features rise in exactly the same pattern. **Should the second row have a much bigger effect just because its numbers are larger?**",
+                "Remember how stretching the “cat” arrow changed its dot product in Chapter 02? Repeated additions can change the scale of the next layer's inputs, too. **LayerNorm** gives that layer a predictable starting point. Within each row, it asks how far each feature sits above or below the average, measured in units of that row's own spread. Then the model can learn how much to amplify or shift each feature.",
+            ),
             eq(r"\text{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta, \qquad \mu = \frac{1}{d}\sum_i x_i,\quad \sigma^2 = \frac{1}{d}\sum_i (x_i - \mu)^2", None,
                r"For **each token separately**: subtract the mean of its $d$ features, divide by their standard deviation, then apply a learned per-feature scale $\gamma$ and shift $\beta$. $\odot$ is element-wise multiplication; $\epsilon$ is a tiny constant against division by zero (the paper does not state it; we use PyTorch's $10^{-5}$)."),
             p("Three token vectors through it, every step (at the start of training $\\gamma$ is all 1s and $\\beta$ all 0s, so they change nothing yet):"),
@@ -160,7 +166,7 @@ def build(N) -> dict:
                 (heatmap(c["ln_rows"], ["row 1", "row 2", "row 3"], ["f1", "f2", "f3", "f4"], "Input rows", cell=58, digits=0, hi="orange"), "Three token vectors of very different sizes."),
                 (heatmap(c["ln_out"], ["row 1", "row 2", "row 3"], ["f1", "f2", "f3", "f4"], "After LayerNorm", cell=58, digits=3, hi="teal", scale="div"), "Each row now has mean 0 and variance just under 1 (the tiny ε). With learned γ and β, the final output can have any mean and scale the model wants."),
             ),
-            p("Notice rows 1 and 2: (2, 4, 6, 8) and (20, 40, 60, 80) give the **same** output, identical to six decimal places (the tiny ε makes them differ in the seventh). LayerNorm keeps the shape of the vector, not its scale. That keeps activations from drifting larger or smaller as they pass through many layers, which makes training much more stable. Row 3 shows the other job: one feature sticking out (the 5) is expressed as “how many standard deviations above this token's average”."),
+            p("Look back at our two rows. Their outputs **match at the precision shown in the table**. Scaling up the input also scaled up its spread, so the division cancelled almost all of the change. The tiny ε in the denominator explains the small remaining difference. In the last row, the standout feature now tells us how many standard deviations it sits above that token's average."),
             code_pair("layers.rs", "layer_norm", "layers.py", "layer_norm"),
             quote("§3.1", "We employ a residual connection [11] around each of the two sub-layers, followed by layer normalization [1]. That is, the output of each sub-layer is LayerNorm(x + Sublayer(x)), where Sublayer(x) is the function implemented by the sub-layer itself."),
             p("**At the paper's scale** the mean and variance are taken over each token's 512 features, and γ and β are 512 learned numbers each, so every LayerNorm adds 1,024 parameters: tiny next to the 1 to 2 million of the sub-layers it wraps."),

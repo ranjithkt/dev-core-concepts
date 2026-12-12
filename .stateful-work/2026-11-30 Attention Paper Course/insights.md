@@ -139,3 +139,9 @@
 - Preserved #dot and original sum, added a relative-score quiz question. Existing course build passed without warning. No change to Rust or PyTorch implementations. Kit also removes obsolete prose caps.
 - Lesson appended to write-course references/explanation-craft.md. Windows shared path, its Claude link and Debian file match (SHA256 eb4a5305b3c2a85b057be22f9ba1a3684626098180d5dc09165b0151dc50e058).
 - Git index tracks CRLF for Python files. Used the CR-at-EOL whitespace check for those files, with no change to git configuration. Unrelated .obsidian left alone.
+
+## #21 verification and delivery
+- Chapter 02 pushed in 0d63b86. Parsed the section immediately after each heading across the 23 chapter files (195 sections). No display equation remains as a section's first block. No quizzes, maps or other chapters needed a preamble for this failure.
+- Added reasons before LayerNorm (scale after addition), RMSNorm (what centring changes), 6ND (compare runs with the same compute budget), KV bytes (memory cost per cached pair). Fixed the LayerNorm statement about matching to six decimal places. Comparing the stored outputs produced -1.341639 and -1.341641 at six places. Table precision of three places is now asserted.
+- Built all 27 pages privately with build/build.py and scanned the delivered 27 files with build.scan. Both passes clean, including anchors and palette. Rechecked both cat scores using decimal arithmetic. Edge at 2000 and 380 px confirmed full-width text, no page overflow, first example fits, and all five openings give context before notation. The longer equations retain the course's horizontal scrolling at phone width.
+- No runtime or companion changes, new source quotations or dependencies. The existing numbers and in-page assertions cover these prose edits.

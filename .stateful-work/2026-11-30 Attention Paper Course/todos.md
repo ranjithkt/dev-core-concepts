@@ -120,10 +120,12 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 
 ## Follow-up #21 (2026-12-11)
 - [x] Locate the screenshot in the live chapter and identify the missing step between the vector picture and equation.
-- [ ] Carry the toy example through one comparison to the reason attention needs scores. Keep the formula, data checks, and #dot link working even if the learner jumps straight into the section.
-- [ ] Inspect other mechanism openings for the same omission and record the reusable lesson. Validate the generated pages and the reading order on wide and narrow screens.
+- [x] Carry the toy example through one comparison to the reason attention needs scores. Keep the formula, data checks, and #dot link working even if the learner jumps straight into the section.
+- [x] Inspect other mechanism openings for the same omission and record the reusable lesson. Validate the generated pages and the reading order on wide and narrow screens.
 
 - [x] #dot first build has the same picture, then the question, attention context and a checked two-row comparison before sigma. The scoring question continues into matrices, multiplication, projection and transpose.
-- [ ] Make small-screen scores visible at a glance, retest. Address the four other equation-first jumps and check affected chapter builds.
+- [x] Make small-screen scores visible at a glance, retest. Address the four other equation-first jumps and check affected chapter builds.
 
 - [x] First worked table fits the phone viewport, both scores visible. Updated the correction log for future courses on Windows and WSL. Remaining math-first sections have separate checks below.
+
+- [x] Follow-up #21 verified across all revised chapters. No changes required to the kit or companion examples.

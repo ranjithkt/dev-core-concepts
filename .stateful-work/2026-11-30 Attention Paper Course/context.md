@@ -67,3 +67,5 @@ Reader hit Chapter 02 #dot with no reason to learn the operation. Use the preced
 Status #21: Chapter 02 regenerated from private copy with work-summary kit 2026-12-11.1. Edge checks use file URLs at 2000 and 380 px. No server. Course-wide first-block scan identified the other four formula-first openings.
 
 Chapter 02 verified at both widths. Follow-up covers other equation-first sections only. write-course explanation-craft lesson appended on Windows and Debian.
+
+Status #21 complete. Built 27 pages without warnings in an isolated copy. Delivered only regenerated Chapters 02, 11, 19, 20 and 21. Teaching lesson synced to both shared skill installations.
