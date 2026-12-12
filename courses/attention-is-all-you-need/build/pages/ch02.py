@@ -174,7 +174,12 @@ def build(N) -> dict:
     c = N["ch02"]
     x, wq, q = c["x"], c["w_q"], c["q"]
     tok = ["the", "cat", "sat"]
-    pairs = c["pairs"]
+    vecs = {v["name"]: v["v"] for v in c["vectors"]}
+    cat = vecs["cat"]
+    matches = {p["b"] if p["a"] == "cat" else p["a"]: p
+               for p in c["pairs"] if "cat" in (p["a"], p["b"])}
+    kitten, car = matches["kitten"], matches["car"]
+    assert kitten["dot"] > car["dot"]
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
@@ -202,32 +207,50 @@ def build(N) -> dict:
             table(
                 ["Word", "Vector", "Length, worked", "Length"],
                 length_rows(N),
-                note="Cat and not-cat have exactly the same length but point in opposite directions, so length alone says nothing about meaning. Similarity in this course is almost always about **direction**, which is what the next section measures.",
+                note="Compare “cat” and “not-cat”. Their arrows have the same length and point in opposite directions. If we kept only the lengths, our program would have just lost the difference. 🙃",
             ),
             p(f"**At the paper's scale** only the count changes: a token is 512 numbers instead of 2, its length is the square root of a sum of 512 squares, and the arrow lives in a 512-dimensional space nobody can draw. Every rule in this chapter works the same in any number of dimensions, which is why we can learn them in 2. In memory a 512-vector of `f64` is {512 * 8:,} bytes; GPUs usually store `f32`, half that."),
         ),
         section(
-            "dot", "⚡ The dot product", "The single most important operation in this course",
+            "dot", "⚡ The dot product", "Which arrow is a better match for “cat”?",
+            p(
+                "In the drawing, “cat” and “kitten” point almost the same way. “Car” veers off. **How could a program compare those arrows using only their coordinates?** Imagine writing `score(cat, candidate)`. It takes two vectors and returns one number. We can call it for each candidate, even when there are far too many dimensions to draw. 📐",
+                "**Why would a translator need scores?** Read “The cat sat on the mat because it was tired.” To make sense of “it”, you'd probably look back at “cat”. The Transformer has a way to use context like that, called **attention**. It scores how well each word fits what “it” is looking for, then uses those scores to decide how much information to take from each word.",
+                f"Let's try the scoring part on our toy arrows. Start with “cat” ({g(cat[0])}, {g(cat[1])}) and “kitten” ({g(vecs['kitten'][0])}, {g(vecs['kitten'][1])}). **Multiply the first coordinates together, multiply the second coordinates together, then add the products.** The result is the **dot product**. The dot in “cat · kitten” stands for that whole operation.",
+            ),
+            table(
+                ["Pair", "Multiply, then add", "Score"],
+                [[f"cat · {name}", f"{dot_terms(cat, vecs[name])} = {ssum([a * b for a, b in zip(cat, vecs[name])])}",
+                  f"**{g(matches[name]['dot'])}**"]
+                 for name in ("kitten", "car")],
+                note="Keep “cat” fixed and read across each row. The first coordinate gives “kitten” a big lead. “Car” gains ground on the second coordinate, but can’t catch up.",
+            ) | {"minWidth": 320},
+            p(
+                f"**“Kitten” wins this comparison** because {g(kitten['dot'])} is larger than {g(car['dot'])}. Does that mean a {g(kitten['dot'] * 100)}% chance of kitten? 🐈 No. A score can be negative or greater than one. It only makes sense as a preference when you compare it with the other scores for the same question.",
+                "Back to the tired cat. “It” and “cat” can go together even though they mean different things. For this comparison, the model learns to make two kinds of vector. A **query** describes what a token is looking for. A **key** describes what a candidate offers. Attention takes the dot product of the query for “it” with the key for “cat”, then with the key for “mat”, and so on. Chapter 07 shows how it turns those scores into weights.",
+                r"**Now read the formula as a loop.** Call the two arrays $a$ and $b$. Both have $d$ entries. The index $i$ picks the same slot in each array. The big $\sum$ says “add up the products as $i$ runs from the first slot to the last”. That's the loop you just ran twice.",
+            ),
             eq(r"a \cdot b = \sum_{i=1}^{d} a_i b_i = a_1 b_1 + a_2 b_2 + \dots + a_d b_d", None,
-               rf"Multiply matching entries, add them up. For $a = (1, 2, 3)$ and $b = (4, 5, 6)$: $1 \times 4 + 2 \times 5 + 3 \times 6 = 4 + 10 + 18 = {c['dot_123_456']:g}$."),
+               rf"Try the same loop with one more slot. For $a = (1, 2, 3)$ and $b = (4, 5, 6)$, you get $1 \times 4 + 2 \times 5 + 3 \times 6 = 4 + 10 + 18 = {c['dot_123_456']:g}$."),
             p("**Why multiply, then add?** Look at one feature at a time. If both vectors are positive there, the product is positive: they agree. If both are negative, the product is positive again: they still agree. If one is positive and the other negative, the product is negative: they disagree. Big numbers make big products, so strong features count for more than weak ones. The sum then tallies the agreement over all features into one number."),
             p(
-                r"Geometrically, $a \cdot b = \lVert a \rVert \, \lVert b \rVert \cos\theta$, where $\theta$ is the angle between the arrows. Same direction: big and positive. Perpendicular: zero. Opposite: negative. Divide out the two lengths and you get the **cosine similarity**, a pure “same direction?” score between −1 and 1. Every pair of our four arrows, worked feature by feature:",
+                r"**What if we care only about direction?** A longer arrow can get a bigger score without turning at all. For two nonzero arrows the geometry is $a \cdot b = \lVert a \rVert \, \lVert b \rVert \cos\theta$. The first two factors are the lengths. The last one, the cosine of the angle between the arrows, is 1 for the same direction, 0 for a right angle and −1 for opposite directions. Divide the dot product by both lengths to keep just that last part. That's **cosine similarity**. Try it on all four arrows:",
             ),
             table(
                 ["Pair", "Dot product, feature by feature", "Cosine = dot ÷ (length × length)", "Cosine", "Reading"],
                 dot_rows(N),
-                note="How to read a row: the second column multiplies feature 1 with feature 1 and feature 2 with feature 2, then adds. Cat · not-cat disagrees on both features, so both products are negative and so is the sum. The lengths come from the table above. Computed by `matrix::dot` and `matrix::cosine_similarity` in the Rust crate, and re-derived here. Attention (Chapter 07) uses exactly this dot product to decide which words should listen to which.",
+                note="Read the first row across. Divide the score you just computed by the two lengths from the Vectors section. Now compare “cat · not-cat”. Both coordinates disagree in sign, so both products are negative. Swapping the two arrows in any pair leaves the products unchanged, which is why “car · cat” matches “cat · car” above. The Rust crate computes both scores and the page checks each one.",
             ),
-            p(f"**Length changes the dot product, not the cosine.** Double the cat arrow to ({g(2 * c['vectors'][0]['v'][0])}, {g(2 * c['vectors'][0]['v'][1])}): "
-              f"its dot product with kitten doubles from {g(c['pairs'][0]['dot'])} to {g(2 * c['pairs'][0]['dot'])}, while the cosine stays {c['pairs'][0]['cosine']:.3f}. "
-              f"Attention uses the raw dot product, so a long vector shouts louder than a short one; Chapter 08 shows why the paper's authors divide every attention score by a fixed number (the square root of how many numbers each query has) to keep the shouting under control."),
+            p(f"**Try stretching the arrow.** Double the cat arrow to ({g(2 * cat[0])}, {g(2 * cat[1])}). "
+              f"Its dot product with kitten doubles from {g(kitten['dot'])} to {g(2 * kitten['dot'])}, while the cosine stays {kitten['cosine']:.3f}. "
+              "The paper's attention keeps this length effect. The authors divide by a different number, the square root of how many entries each query has. Chapter 08 explains why."),
             p(f"**At the paper's scale** attention does not compare the full 512-number vectors. The authors first shrink each token to 64 numbers for the comparison (a size they call $d_k$; Chapter 09 explains why 64), so an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them for one round of comparisons, and the paper's model runs 8 rounds side by side (called “heads”, Chapter 09) in each of its 6 stacked encoder layers (Chapter 13): {25 * 25 * 8 * 6:,} dot products before the decoder, the half that writes the translation, even starts. Your laptop does not break a sweat. 😎"),
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
         ),
         section(
             "matrices", "🧮 Matrices", "A sentence is a matrix: one row per token",
             p(
+                "So far our scoring function has taken a pair of vectors. To score a whole sentence, we need to keep track of **which vector belongs to which token**. Stack the vectors in sentence order and the row number does that bookkeeping for us.",
                 "A **matrix** is a grid of numbers with a shape `rows × cols`. The paper's convention (and ours): **one row per token**. A sentence of $n$ tokens, each a $d_{\\text{model}}$-vector, is an $n \\times d_{\\text{model}}$ matrix. Our running example, used from here to Chapter 10, is the three-token sentence “the cat sat” with just 4 features per token:",
             ),
             figure(heatmap(x, tok, ["f1", "f2", "f3", "f4"], "X: the running example", cell=56, digits=0, hi="orange"),
@@ -239,10 +262,11 @@ def build(N) -> dict:
             callout("🦀 Shapes are types", "Treat shapes like types. `(3 × 4) @ (4 × 2)` type-checks; `(3 × 4) @ (2 × 2)` is a type error. Our Rust crate checks shapes at run time and returns an error naming both shapes:",
                     f"`{c['shape_error']}`",
                     "PyTorch does the same (`RuntimeError: mat1 and mat2 shapes cannot be multiplied`). In Rust you can even put shapes into the type itself with const generics, `Matrix<const R: usize, const C: usize>`, so the mismatch fails at compile time. We do not, because sentence lengths are only known at run time."),
-            p(f"**At the paper's scale** a 25-token sentence is a 25 × 512 matrix: {25 * 512:,} numbers. The model never handles one word at a time; every layer takes this whole matrix in and gives a matrix of the same shape back."),
+            p(f"**At the paper's scale** a 25-token sentence is a 25 × 512 matrix of {25 * 512:,} numbers. Each layer of the encoder, the part that reads the sentence, takes this matrix and gives back a matrix of the same shape."),
         ),
         section(
             "matmul", "✖️ Matrix multiplication", "Many dot products in one go",
+            p("Remember calling our scoring function once for “kitten” and again for “car”? Suppose we have a whole list of questions and a whole list of candidates. We want **one score for every pair**. Put each question in a row of A and each candidate in a column of B. Matrix multiplication fills in the whole grid. Follow the coloured row and column below to see where one score lands."),
             figure(matmul_figure(N), "Entry (i, j) of the product is the dot product of row i of the left matrix with column j of the right one. How to read it: the coral row of A and the teal column of B produce the purple cell. A 2 × 3 times a 3 × 2 gives a 2 × 2."),
             eq(r"(AB)_{ij} = \sum_{k=1}^{m} A_{ik} B_{kj} \qquad A \in \mathbb{R}^{n \times m},\; B \in \mathbb{R}^{m \times p},\; AB \in \mathbb{R}^{n \times p}", None,
                r"$\mathbb{R}^{n \times m}$ is math for “an $n$ by $m$ grid of real numbers”: read it as the type `Matrix<n, m>`. The sum over $k$ walks along row $i$ of $A$ and down column $j$ of $B$ at the same time."),
@@ -263,6 +287,7 @@ def build(N) -> dict:
         section(
             "projection", "🔦 Projections", "Multiplying by a weight matrix is a learned transformation",
             p(
+                "We said attention needs a query for “it” and a key for “cat”. So far we have just one vector per token. **How do we make different vectors for different jobs?** Use the same row-by-column operation again, this time with a column of instructions for building each new feature. That's a **projection**.",
                 "Multiplying the sentence matrix by a weight matrix $W$ transforms every token vector at once: $XW$ applies the same linear map to each row. If $W$ is $4 \\times 2$, every 4-number token becomes a 2-number token. The numbers inside $W$ are **parameters**: knobs the model learns during training (Chapter 03). The paper is full of these, all named $W$ with decorations: $W^Q$, $W^K$, $W^V$, $W^O$, $W_1$, $W_2$.",
                 f"**Read each column of W as a recipe.** Output feature $j$ is a weighted sum of the input features, with the weights taken from column $j$ of $W$. In our $W^Q$, column 1 is the recipe q1 = {recipe(wq, 0)} and column 2 is q2 = {recipe(wq, 1)}. A trained model's recipes mix every input feature with odd weights like 0.137 or -0.82; ours are 0s and 1s so you can follow along.",
                 "Here is the first projection of our running example. $W^Q$ turns each token into a **query** (Chapter 07 explains what a query is for):",
@@ -286,6 +311,7 @@ def build(N) -> dict:
         section(
             "transpose", "🔄 Transpose", "Turning rows into columns, and every pairwise dot product at once",
             p(
+                "One last snag. We built a query for each token and can build a key the same way. Both tables store tokens in **rows**. Matrix multiplication pairs a row with a **column**. How do we turn each key into a column without changing any of its numbers?",
                 r"The **transpose** $K^T$ flips a matrix over its diagonal: rows become columns. Why care? If $Q$ is $n \times d$ (one query per token) and $K$ is $n \times d$ (one key per token), then $Q K^T$ is $n \times n$ and entry $(i, j)$ is $q_i \cdot k_j$: **every pairwise dot product, in one matmul**. That is the opening move of attention. Remember this sentence; it is the whole trick of Chapter 07. 🎯",
                 r"Step by step on the running example. Chapter 07 makes the **keys** with a second weight matrix $W^K$, exactly the way we just made $Q$; here they are ready-made:",
             ),
@@ -333,7 +359,8 @@ def build(N) -> dict:
             "quiz", "❓ Quick check", "Vectors and matrices",
             quiz(
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
-                ("Two vectors have a dot product of 0. What does that mean geometrically?", "They are perpendicular (orthogonal): neither has any component in the direction of the other. For attention scores, it means “no particular match”."),
+                ("A query gives one key a score of zero. Can that key still get the most attention?", "Yes. If all the other scores are negative, zero is the highest score. Attention compares the available scores for the same query. A score of zero does not switch a key off."),
+                ("Two nonzero vectors have a dot product of 0. What does that mean geometrically?", "They are perpendicular (orthogonal). Neither has any component in the direction of the other."),
                 (r"If $Q$ and $K$ are both $n \times d$, what is $Q K^T$ and what is in it?", r"An $n \times n$ matrix whose entry $(i, j)$ is the dot product $q_i \cdot k_j$: every query compared with every key, in one matmul."),
                 ("Why is phrasing work as one big matrix multiplication good for speed?", "GPUs (and BLAS libraries) are designed for exactly that operation: thousands of independent multiply-adds run in parallel, with heavily optimised memory access."),
             ),
@@ -342,7 +369,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "02-vectors-matrices",
         paint="dot products all the way down",
-        lede="The only math the Transformer really needs: arrays of numbers, the dot product as a similarity score, and matrix multiplication as many dot products at once. If you can read a shape like a type signature, you are 80% there. 📐",
+        lede="How can a word like “it” use a clue from “cat” earlier in a sentence? We'll give each token an array of numbers, score one pair, then score all the pairs at once. Along the way, you'll learn to read a matrix shape like a type signature. 📐",
         learn=[
             "compute a dot product and say what its sign and size mean",
             "multiply matrices and predict the result's shape like a type checker",

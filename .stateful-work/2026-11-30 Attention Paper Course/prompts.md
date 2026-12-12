@@ -90,3 +90,17 @@ May be antigravity harness is not onboarded, you check.
 
 ## [#20] 2026-12-11 time unknown
 Quick question, does that write-course already exist and you modified it or you create new skill?
+
+## [#21] 2026-12-11 20:46
+This section [Image: image.png; ref=image_99abdab9-c611-44ca-a76c-9b9aa6dd7429]  feels like it has been introduced without telling what is being introduced for. It feels like sudden shift without knowing why I am going to read that section.
+
+<t3_context version="1">
+<context kind="image" id="image_99abdab9-c611-44ca-a76c-9b9aa6dd7429">
+name: image.png
+mimeType: image/png
+sizeBytes: 218713
+attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-ce0cb91d-47ef-417f-b48f-2859ff77373c
+</context>
+</t3_context>
+
+[Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-ce0cb91d-47ef-417f-b48f-2859ff77373c.png]

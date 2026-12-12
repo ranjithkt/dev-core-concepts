@@ -58,3 +58,12 @@ Status: COMPLETE (2026-11-30). 27 pages built and pushed (latest 1417bf4); indep
 - rust-engineering (load before writing the Rust crate).
 - Fun Report rule: work-summary kit for every page; no em dashes; no navy (scan SVG/CSS colors by code).
 - Visible Children and Roster Rule for the review child (T3 delegate_task, Astra serviceTier priority, xhigh).
+
+- write-course (owner corrections), powershell-syntax-gotchas (Windows commands).
+
+## Active follow-up #21 (2026-12-11, Codex under T3)
+Reader hit Chapter 02 #dot with no reason to learn the operation. Use the preceding arrows to pose a scoring problem, walk the comparison, explain the attention use before symbols. Preserve generated-page anchors and the course style. Check other openings for the same jump and record the teaching lesson per write-course. This follow-up supersedes old build placeholders, covered by checked milestones above.
+
+Status #21: Chapter 02 regenerated from private copy with work-summary kit 2026-12-11.1. Edge checks use file URLs at 2000 and 380 px. No server. Course-wide first-block scan identified the other four formula-first openings.
+
+Chapter 02 verified at both widths. Follow-up covers other equation-first sections only. write-course explanation-craft lesson appended on Windows and Debian.

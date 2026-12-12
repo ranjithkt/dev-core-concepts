@@ -117,3 +117,13 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 - [x] course.css: pre.code light (#fdfbf7 bg, ink text), token colours deep and saturated (kw #b0284a, str #1d6b3a, com #6b655b, num #00706a, ty #6a3fb0, fn #9a4a00, mac/dec #b23c86), all >= 4.5:1 contrast and navy-free (checked by script); Rust cards coral accent, Python teal (core.py adds lang-<lang> class); 27 pages rebuilt 0 problems; screenshot of ch01 code pair checked
 - [x] Commit + push
 - [ ] Update root README course table; commit + push with .stateful-work
+
+## Follow-up #21 (2026-12-11)
+- [x] Locate the screenshot in the live chapter and identify the missing step between the vector picture and equation.
+- [ ] Carry the toy example through one comparison to the reason attention needs scores. Keep the formula, data checks, and #dot link working even if the learner jumps straight into the section.
+- [ ] Inspect other mechanism openings for the same omission and record the reusable lesson. Validate the generated pages and the reading order on wide and narrow screens.
+
+- [x] #dot first build has the same picture, then the question, attention context and a checked two-row comparison before sigma. The scoring question continues into matrices, multiplication, projection and transpose.
+- [ ] Make small-screen scores visible at a glance, retest. Address the four other equation-first jumps and check affected chapter builds.
+
+- [x] First worked table fits the phone viewport, both scores visible. Updated the correction log for future courses on Windows and WSL. Remaining math-first sections have separate checks below.

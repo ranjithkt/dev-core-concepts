@@ -113,3 +113,29 @@
 
 ## Sanity estimate (to verify by code later)
 - Base params: tied 37k x 512 embedding about 18.9M + 6 encoder layers about 3.15M each + 6 decoder layers about 4.2M each, about 63M, close to the paper's 65M.
+
+## #21 pre-edit notes (2026-12-11)
+- Reader path: Chapter 02 #vectors draws cat, kitten, car and not-cat. #dot currently opens with a claim of importance and sigma. The attention use appears only after the math in the pair table note. Direct navigation skips even the picture.
+- Source and twins: build/pages/ch02.py build(N) uses the crate's vectors and pairs. dot_rows checks products and cosines. build/build.py invokes the kit and emits chapters/02-vectors-matrices.html. Follow the numbers into #matrices and Chapter 07. Inspect other first blocks for missing purpose, exempt navigation and quizzes.
+- Boundaries: #21 concerns teaching order. Preserve the tested math and distinguish a raw score, direction, and attention weight. A toy word match cannot stand in for learned query/key roles. If the story conflicts with the computed scores, follow the data.
+- Restart: edit page sources, regenerate from the same inputs, verify before replacing generated pages. Reopen at #dot. Hand edits to HTML alone would disappear on rebuild.
+- Future teaching: write-course calls for adding the lesson to explanation-craft. Aim at repeated missing motivation, use a concrete test for whether an opening needs work, respect the current reader's scope.
+
+| Check | Evidence needed |
+|---|---|
+| Reading order | Prior example, concrete question, purpose, hand calculation before sigma, result interpreted |
+| Fidelity | Scores computed from raw pairs, compare with crate output, keep units and scale distinct |
+| Rendering | Existing build guards, no anchor loss, full-width and narrow screenshots |
+| Delivery | Only intended content and state, track git results |
+
+## #21 initial results
+- Inspected 195 sections across 23 chapters by parsing generated HTML. Formula-first teaching sections in ch02, ch11 LayerNorm, ch19 RMSNorm, ch20 6ND and ch21 KV memory. Tables, figures and capstone passages with their own purpose are separate from the missing mathematical motivation.
+- ch02 raw/numbers.json supplies cat, kitten, car. Stored pair car/cat reversed from the question. Both orders give 0.465, versus 0.9 for kitten. Kept raw score distinct from a probability, clarified learned query/key roles.
+- Isolated build passed, Edge confirmed first content before formula at both widths. Phone view scrolls horizontally within the table, so reduce the first example's width. Existing HTML predates the current kit's removal of caps on body text. No kit edit.
+- Windows and Debian explanation-craft both initially SHA256 e6852f5761bdf5664a6531e3d1969057f3044df1681ba5cb4009727e80a8f185.
+
+## #21 Chapter 02 verification
+- New table shows both candidates with coordinate products, intermediate sums and scores. Set the kit's per-table minWidth to 320. Verified in Edge at 380 and 2000 px, first table fits inside its wrapper, two rows, formula follows the table, chapter prose spans its container.
+- Preserved #dot and original sum, added a relative-score quiz question. Existing course build passed without warning. No change to Rust or PyTorch implementations. Kit also removes obsolete prose caps.
+- Lesson appended to write-course references/explanation-craft.md. Windows shared path, its Claude link and Debian file match (SHA256 eb4a5305b3c2a85b057be22f9ba1a3684626098180d5dc09165b0151dc50e058).
+- Git index tracks CRLF for Python files. Used the CR-at-EOL whitespace check for those files, with no change to git configuration. Unrelated .obsidian left alone.
