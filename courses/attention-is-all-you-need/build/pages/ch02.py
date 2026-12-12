@@ -183,9 +183,10 @@ def build(N) -> dict:
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
+            p("Chapter 01 left us with token IDs. Suppose the IDs for “cat” and “car” happen to be neighbours. If we renumbered the vocabulary tomorrow, would a car suddenly grow whiskers? 🐈 An ID lets us **find** a token. To **compare** tokens, we need a description whose numbers can carry useful information. Each ID looks up one such description, called a vector. Chapter 05 shows how the lookup works."),
             p(
                 "Mathematicians will be upset by this definition, so let us say it quietly: for this course a **vector** is a `[f64; d]`, a fixed-size array of $d$ numbers. How many numbers should each token get? That is a design choice, and the paper's authors simply made one: in their main model every token becomes a vector of **512** numbers. They call this size $d_{\\text{model}}$, “the dimension of the model”, and because every layer hands these vectors to the next one, 512 turns up everywhere you look. Nothing magic about it: more numbers give a token more room for nuance but cost more memory and compute, so it is a dial, and the authors also built a bigger model set to 1,024 (Chapter 17 compares the two). 🎛️ You can picture a vector as an arrow from the origin to **one point**: easy to draw when the vector has 2 numbers, impossible to draw when it has 512, but the idea is the same. 🧘",
-                "Each number is a **feature**. In a toy example we might name them (“is it an animal?”, “is it small?”). In a trained model nobody names them; they are whatever helped the model reduce its loss. Similar things end up pointing in similar directions.",
+                "Each number is a **feature**. In a toy example we might name them (“is it an animal?”, “is it small?”). In a trained model these features are learned from examples. A single slot may contribute to many patterns. Words used in similar ways can end up pointing in similar directions.",
             ),
             callout("📄 How this course talks about the paper", "You do not need to have read the paper. When this course quotes one of its numbers, it is a setting the authors chose for their experiments, not a law of nature, and it is introduced here the first time it matters, with the reason behind it (or an honest shrug). 🤷 Three habits to know: the paper describes **two** models, a **base** model behind most of its experiments and a **big** model with wider settings for its best results; “§3.2” means section 3.2 of the paper; and “Table 3” or “Figure 1” are the paper's own tables and figures, which this course walks through."),
             p("**512 is the number of dimensions, not the number of points.** One token is one vector, and one vector is one point (one arrow). The vector's length in numbers says how many coordinates you need to say where that point is, and that count is the number of dimensions of the space:"),
@@ -346,6 +347,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to measure similarity",
+            p("Stretching the “cat” arrow changed its dot product with “kitten” even though the arrow still pointed the same way. Would you want that to change a search result? Keep that choice in mind as you compare scores that use length, scores that ignore it and methods that learn their own comparison."),
             menu([
                 ("Dot product", "Sum of products; grows with length and alignment.", "Luong et al. 2015 (“dot” attention).", "almost: the paper scales it"),
                 ("Scaled dot product", "Dot product divided by √d_k so its size does not grow with dimension.", "This paper; the standard choice in Transformers since.", True),
