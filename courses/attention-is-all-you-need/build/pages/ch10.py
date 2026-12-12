@@ -94,6 +94,7 @@ def build(N) -> dict:
     sections = [
         section(
             "three", "🎭 Three jobs", "The same attention function, wired three ways (§3.2.3)",
+            p("When the translator is about to write “Katze”, it can read the whole English sentence and the German prefix “Die”. During training we also have the correct German answer on disk. **Which parts may reach the prediction?** In each panel, find the word asking the question and the positions it can consult."),
             figure(three_uses(), "Left: the encoder lets every source token see every other. Middle: the decoder lets each target token see only itself and earlier tokens. Right: decoder queries look at the encoder's output. How to read it: each line is one allowed (query, key) pair; the arrow points from the key that is read to the query that reads it."),
             table(
                 ["Use", "Q from", "K, V from", "Mask", "Score grid shape"],
@@ -116,13 +117,14 @@ def build(N) -> dict:
             table(
                 ["Position", "Decoder input up to here (allowed to see)", "Must predict", "What it could copy without the mask"],
                 [[str(i + 1), " ".join(tgt_in[: i + 1]), tgt_out[i], tgt_in[i + 1] if i + 1 < n_t else "(nothing: last position)"] for i in range(n_t)],
-                note=f"How to read it: one training sentence gives {n_t} predictions from a single forward pass, and the loss is their average cross-entropy (Chapter 04). The last column is the cheat: every input token after position i is exactly the answer for position i.",
+                note=f"How to read it: one training sentence gives {n_t} predictions from a single forward pass, and the loss is their average cross-entropy (Chapter 04). The last column shows the leak. At each position except the last, the very next input slot contains the answer that position is supposed to predict.",
             ),
             p("There is an obvious cheat: if position 2 could attend to position 3 of the input, it would see “Katze” and simply copy it. The model would ace training and be useless at generation, when the future does not exist yet. The mask removes the cheat. 🙈"),
             quote("§3.1 Encoder and Decoder Stacks", "We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions. This masking, combined with fact that the output embeddings are offset by one position, ensures that the predictions for position i can depend only on the known outputs at positions less than i."),
         ),
         section(
             "causal", "🚧 The causal mask", "Minus infinity above the diagonal",
+            p("We've found where a decoder could copy the answer. How can we block those positions and keep the fast matrix multiplication? Setting a forbidden score to zero is a trap. Chapter 04's softmax gives it a positive contribution because exp(0) is one. We need a score that contributes nothing."),
             p(r"Mechanically, the mask is applied to the scores, **before** the softmax: every forbidden (query $i$, key $j > i$) score is set to $-\infty$. Softmax turns $e^{-\infty}$ into exactly 0 (Chapter 04), so the future gets zero weight and the remaining weights still sum to 1. One precondition: every query must keep at least one allowed key. A row of all $-\infty$ makes softmax compute 0/0 (NaN in both our Rust and PyTorch code); the causal mask always leaves the diagonal, so this cannot happen with it alone."),
             eq(r"\text{scores}_{ij} = \begin{cases} \dfrac{q_i \cdot k_j}{\sqrt{d_k}} & j \le i \\ -\infty & j > i \end{cases}"),
             p("Our running example extended with a fourth token, “down”. Every row, worked: the scaled scores of Chapter 08 with the forbidden ones replaced by −∞, then softmax:"),
@@ -144,6 +146,7 @@ def build(N) -> dict:
         ),
         section(
             "padding", "📦 The padding mask", "Batches are rectangles; sentences are not",
+            p("Suppose we process a short sentence beside a longer one. Putting zeros in the unused slots can still let them take a share of the softmax total. This time we want to hide **empty positions**, wherever they occur."),
             p(
                 "Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with `<pad>` tokens (the paper's appendix shows attention plots, its Figures 3 to 5, where `<pad>` sits at the end of the sentences; Chapter 18 reads them). For example, a batch of two sentences of lengths 3 and 4 becomes a 2 × 4 grid:",
             ),
@@ -170,6 +173,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Mask patterns and the models that use them",
+            p("To design a mask for a new task, finish this sentence first. “While predicting this token, it would count as cheating to see …” Then check which pattern below hides exactly that information."),
             menu([
                 ("Bidirectional (no mask)", "Every token sees every token.", "This paper's encoder; BERT.", True),
                 ("Causal", "Each token sees only itself and the past.", "This paper's decoder; GPT; almost every chat LLM.", True),
