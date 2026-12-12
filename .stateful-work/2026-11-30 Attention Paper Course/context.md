@@ -69,3 +69,16 @@ Status #21: Chapter 02 regenerated from private copy with work-summary kit 2026-
 Chapter 02 verified at both widths. Follow-up covers other equation-first sections only. write-course explanation-craft lesson appended on Windows and Debian.
 
 Status #21 complete. Built 27 pages without warnings in an isolated copy. Delivered only regenerated Chapters 02, 11, 19, 20 and 21. Teaching lesson synced to both shared skill installations.
+
+## #22 and #23 (2026-12-11) whole-course introductions
+#23 extends #22 to all sections before Chapter 02 #dot as well. See the course through the eyes of a first-time reader. Improve openings that skip the reason for a concept, including prose, diagrams, tables, comparisons and capstone passages. Preserve useful explanations, examples and course layout. Use write-course, stateful-work, agent-identity-common, powershell-syntax-gotchas.
+
+Whole-course inventory: 195 chapter sections and 15 home/reference sections. First pass through home and Chapters 00 to 06 connects the words in a sentence to tokenization, representation, learning and context. Private builds use reading-copy-22, removed before staging.
+
+Chapters 07 to 13 revised and built using the local course pipeline. Recheck the full set after Part III, Part IV and the capstone.
+
+All page sources drafted. Private full build clean. Checking continuity and retained material before delivering the generated files.
+
+First browser sweep found a phone-only overflow in Chapter 08. Resolve in course content if supported and repeat verification.
+
+Final #22/#23 revision covers 134 of 210 section bodies plus page leads. All 23 chapters and home, notation, glossary and paper map rebuilt. Work-summary kit 2026-12-11.2. No local port.

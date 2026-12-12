@@ -77,17 +77,19 @@ def then_vs_now() -> str:
 def build(N) -> dict:
     sections = [
         section(
-            "why", "🌍 Why this paper", "The eight-author paper behind every chatbot you have used",
+            "why", "🌍 Why this paper", "How does “it” find the tired cat?",
+            p("Take the sentence “The cat sat on the mat because it was tired.” Which one needs a nap? 😴 You skipped right past “mat” and went back to “cat”. A translation program needs a way to use clues from elsewhere in the sentence, too. **How can the words exchange those clues, and how long do they have to wait for them?** That's the engineering problem behind this paper."),
             p(
                 "In June 2017 eight researchers from Google Brain and Google Research (one of them a University of Toronto student working at Google Brain) posted a paper with a title that sounds like a Beatles cover band: **“Attention Is All You Need.”** 🎸 Its footnote says the author order was **random**, which is the most engineer thing a paper has ever done.",
                 "It introduced the **Transformer**: a way to process a sentence where every word looks at every other word in one step, instead of reading left to right like a person with a very short attention span. The paper only tested it on translation (English to German, English to French) and on parsing sentences. Then the rest of the field took it everywhere.",
                 "The **T** in GPT stands for Transformer. BERT, T5, LLaMA, Gemini and Claude all descend from this design (Chapter 19 shows exactly what changed). The recipes of commercial models are not fully public, but the skeleton you will learn here is the shared ancestor of all of them. 🧬",
             ),
             callout("🧠 The one-sentence version",
-                    "Replace “read the sentence word by word and pass a note forward” with “let every word ask every other word what it needs to know, all at once”, and stack that idea six times. Everything else in the paper is engineering to make that work and train well."),
+                    "Replace “read the sentence word by word and pass a note forward” with “let every word ask every other word what it needs to know, all at once”, and repeat. The authors chose six layers for their main encoder. Everything else in the paper is engineering to make that work and train well."),
         ),
         section(
             "picture", "🖼️ The paper in one picture", "What happens when it translates “The cat sat”",
+            p("Let's give the translator a smaller job. It has read “The cat sat” and written “Die”. To write “Katze” next, it needs both the English sentence and the German it has already produced. Follow those two inputs through the picture. The half that reads is the **encoder**. The half that writes is the **decoder**. You can ignore the other box names for now."),
             figure(big_picture(), "The whole Transformer at a glance. Left: the **encoder** reads the English sentence all at once. Right: the **decoder** writes German one token at a time, looking at what it has written so far and at the encoder's memory. Every box gets its own chapter."),
             p(
                 "Read the picture bottom to top. Words become vectors (Chapter 05) with their positions mixed in (Chapter 12). The encoder's six layers let every English word gather context from every other one (Chapters 07 to 11). The decoder does the same over the German written so far, but with a blindfold over the future (Chapter 10), and it also peeks at the encoder's memory (cross-attention). A final layer scores every word in the vocabulary (Chapter 04), a token is chosen (Chapter 16; the picture shows the simplest rule, take the best one, while the paper's reported results use beam search, which keeps 4 candidate sentences alive), and it is fed back in to produce the next one. Repeat until the model says “I'm done” with an end-of-sentence token. 🏁",
@@ -95,6 +97,7 @@ def build(N) -> dict:
         ),
         section(
             "then-now", "🐢 ➡️ ⚡ What it replaced", "Passing notes versus a group chat",
+            p("That picture hides a scheduling decision. When the last word needs a clue from the first, do we pass a summary through every word in between, or let the last word look straight at the first? Trace the route in each drawing. Every handoff adds another step that has to wait."),
             figure(then_vs_now(), "Top: a recurrent network must process word 1 before word 2 before word 3, so training cannot run in parallel along the sentence, and information from early words fades over long distances. Bottom: self-attention links every pair of words directly in a single layer."),
             p(
                 "Before 2017, most strong translation systems were **recurrent neural networks** (RNNs), with convolutional models just catching up (Chapter 06). An RNN reads one word per time step and carries a running summary forward. Two problems: it is **sequential** (step 8 waits for step 7, so a GPU can only parallelise across a batch of sentences, never along one sentence, and memory limits the batch), and information from far away words has to survive many hand-offs (it often does not). Chapter 06 shows both problems with numbers.",
@@ -104,7 +107,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Where the Transformer sits among sequence models",
-            p("A theme of this course (you asked for it, and it is a great idea): every time the paper picks something, we put it next to its siblings, so you see what was chosen and what was left on the shelf. Here is the family of **sequence models** the paper was competing with, plus what came later."),
+            p("The group chat is one way to move a clue across a sentence. What other routes could it take? Each chapter's **bigger menu** compares the authors' choice with alternatives. For this first one, trace how a word near the end could hear about a word near the beginning. Some of these designs came along after the paper."),
             menu([
                 ("n-gram models", "Count how often word sequences occur; predict from the last few words.", "Classic statistical translation and phone keyboards before ~2014.", False),
                 ("RNN / LSTM / GRU", "Read one token per step, carry a hidden state forward.", "Google Translate 2016 (GNMT), the paper's main rival.", "the baseline it beats"),
@@ -116,6 +119,7 @@ def build(N) -> dict:
         ),
         section(
             "map", "🗺️ The map", "Which chapter explains which part of the paper",
+            p("The paper introduces the machine first and expects you to bring the maths. We'll learn the pieces in the order we need them. Use this table when you want to move between the two orders. A mark like **§3.2** means section 3.2 of the paper."),
             table(
                 ["Paper section", "What it says", "Explained in"],
                 [
@@ -139,6 +143,7 @@ def build(N) -> dict:
         ),
         section(
             "teaser", "🍿 A teaser", "The equation at the heart of it all",
+            p("Imagine implementing that group chat. For a word like “it”, the program has to **score possible sources of context, turn the scores into shares and mix the information**. The authors squeeze those three jobs into the line below. For now, just look for the middle step, called `softmax`. We'll take the line apart and put it back together."),
             p("This is equation 1 of the paper, the scaled dot-product attention. Right now it probably looks like an alien license plate. By the end of Chapter 08 you will be able to explain every symbol in it, compute it by hand for a three-word sentence, and spot why the square root is there. 👽➡️😎"),
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
             p("And this is the same equation as code. On the left, Rust written from scratch, every step spelled out. On the right, what you will see in real-world PyTorch. Do not read them closely yet; just notice that it is short. The whole revolution fits on a screen. 🖥️"),

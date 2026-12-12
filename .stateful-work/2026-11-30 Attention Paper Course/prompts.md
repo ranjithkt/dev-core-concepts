@@ -104,3 +104,9 @@ attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-ce0cb91d-47ef-417f-b48f-2859f
 </t3_context>
 
 [Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-ce0cb91d-47ef-417f-b48f-2859ff77373c.png]
+
+## [#22] 2026-12-11 22:37
+After this particular section, can you go through any other such sections, until the end of the course, introduced all of a sudden without having this kind of proper introduction, please improve such sections. Go.
+
+## [#23] 2026-12-11 22:38
+Actually look all section even before this section and improve them as well with this level of details

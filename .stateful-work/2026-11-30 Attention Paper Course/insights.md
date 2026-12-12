@@ -145,3 +145,41 @@
 - Added reasons before LayerNorm (scale after addition), RMSNorm (what centring changes), 6ND (compare runs with the same compute budget), KV bytes (memory cost per cached pair). Fixed the LayerNorm statement about matching to six decimal places. Comparing the stored outputs produced -1.341639 and -1.341641 at six places. Table precision of three places is now asserted.
 - Built all 27 pages privately with build/build.py and scanned the delivered 27 files with build.scan. Both passes clean, including anchors and palette. Rechecked both cat scores using decimal arithmetic. Edge at 2000 and 380 px confirmed full-width text, no page overflow, first example fits, and all five openings give context before notation. The longer equations retain the course's horizontal scrolling at phone width.
 - No runtime or companion changes, new source quotations or dependencies. The existing numbers and in-page assertions cover these prose edits.
+
+## #22/#23 pre-edit assessment
+- Problem: a definition, a screenshot-friendly title or an author citation can all come before a reason to care. A formula-first scan misses these. Start from the learner's last concrete result and what remains unanswered, then pose a test the next example answers.
+- Callers: a reader may go chapter by chapter, jump directly to an anchor, or follow a glossary or paper-map link. Course pages import lib.core controls, bind existing values from the companion JSON, and render through build/build.py. The chapter skeleton adds navigation. Nested Chapter 22 readings need their own purpose before a quotation.
+- Twins: compare chapter leads, section openings, menus and worked transitions. The dot-product correction is the model. Use the same concrete story where useful, avoid repeated generic questions. Do not pad clear self-checks or navigation. No new syllabus, training runs or model behaviour.
+- Data and states: current branch main at 8a12819. Prior pass addressed five equation-first openings. Chapters are checked in alongside their generator. Generated kit version can change shared styling, so compare outputs and verify widths. Keep all anchors, examples, code blocks and quotes.
+- Restart: build from source in an isolated copy with the existing environment and check the output before copying back. On a failed page, fix the generator before publishing. If an old statement undermines the introduction, use the worked data and paper to correct that specific conflict. Preserve unrelated files.
+
+|Check|Expected result|
+|---|---|
+|Reading route|Every new concept has a reason, example or concrete question before its machinery|
+|Content|No broken anchor, lost quotation, example, equation or quiz|
+|Build|Existing assertions, links, colour, syntax and kit guards green|
+|Layout|Wide and phone rendering do not overflow the page or hide the introduction|
+|Delivery|Only course edits and state, current branch and upstream in sync|
+
+## #22/#23 first pass
+- Local kit now 2026-12-11.2. Staged home and Chapters 00 to 06 passed build/build.py (8 pages). Check actual result when publishing. The 195 chapter sections include quizzes and navigation. Reference pages are lookup aids, so guide the reader to the right row without a lecture.
+- The tired cat opens the welcome. From a token ID the learner needs a representation for comparisons, then a way to learn those numbers from examples. The same story carries into attention. The 37,000 BPE figure describes vocabulary size, not merge count.
+
+## #22/#23 Transformer chapters
+- The first batch edit stopped before writing because the matched text lacked the bold markup on saturates. Read the exact block, corrected the change, ran the complete batch and rebuilt ch03 plus ch07 to ch13 without warnings.
+- Fixed supporting explanations where they would contradict a bridge. Softmax saturation depends on gaps, not simply large absolute scores. Each head can project the entire input. Add & Norm counts differ in the two stacks. The Chapter 03 XOR definition now precedes its first exercise.
+
+## #22/#23 coverage
+- First full pass: all 27 pages built cleanly. Compared 210 section bodies and the 12 individual capstone readings. No missing anchor. All 61 quotations, 81 code blocks, 142 SVGs and 103 disclosures unchanged, 187 tables present. One inline h reference reduced in the output explanation for weight tying, no change to the displayed equations. Restore that tie to the formula in the final pass.
+- Clarify prefix reuse as a count of cached tokens rather than a promise of proportional time savings. Distinguish the conditional chance of cat after a from the joint path probability of a cat. One risk to recheck is whether a beam slot may already hold a finished sentence.
+
+## #22/#23 first browser sweep
+- Both beam_search implementations select the best k extensions before moving completed candidates out of the live list. Explained this timing, clarified conditional vs joint probability and exactly which next slot a teacher-forced decoder could copy.
+- Private HTML against original: 133 of 210 section bodies changed. Original inline and displayed math preserved (615), as well as all 61 quotations, 81 code blocks, 142 SVGs, 103 details elements and 187 tables. All section ids stable. Full build passed.
+- Edge tests exercised all 210 sections at 2000 px and 380 px. Only failure: ch08 document width 493 px at 380. Need inspect the specific cause, keep the normal checks.
+
+## #22/#23 final checks
+- Confirmed 493 px document width at 380 px in both old and new Chapter 08. A path typo stopped an initial comparison. A corrected comparison traced the extra width to an unbroken inline variance derivation in footnote 4. Split it into three expressions with explanations of expectation, variance and independence. No CSS, kit or screenshot workaround.
+- Isolated build/build.py completed all 27 pages with zero problems. Original content comparison: 134 changed section bodies across 23 chapter and four additional pages, 210 sections in all. Chapter 02 #dot unchanged. Every section id, diagram, quoted block, code block, quiz disclosure and display formula retained. Chapter 08 now has three extra inline math fragments. All 12 read-along questions precede the relevant quotations.
+- Headless Edge ran all 27 local pages at both 2000 and 380 px. No layout exceptions after fix. Opened quiz answers on 03, 16 and 22. Screenshots checked at both widths. Runtime companions unchanged. Verification of teaching flow needs a reading pass as well as syntax and layout checks.
+- Lesson for write-course: scanning for a formula at the top misses definitions and visuals that describe a procedure before the need. Use concrete, different reading cues and cover both sides of the example.

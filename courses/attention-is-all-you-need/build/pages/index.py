@@ -45,9 +45,10 @@ def build(N) -> dict:
     sections = [
         section(
             "promise", "🎯 The promise", "By the last page, the paper reads like a design doc you could have written",
+            p("Ask an assistant to translate “The cat sat on the mat because it was tired.” How does it connect “it” to the cat when “mat” is closer? By the end you'll be able to trace how information can travel between those words, calculate the numbers that control the route and explain why one attention score alone can't prove what the model understood. 🐈"),
             p(
-                "“Attention Is All You Need” (Vaswani et al., 2017) is 15 pages long and assumes you already know about eight topics: tokenizers, linear algebra, neural networks, softmax, embeddings, recurrent networks, optimizers and translation metrics. Most people bounce off page 3. 🏀",
-                "This course is a textbook that climbs to the paper one idea per chapter. Every chapter adds exactly one new thing on top of the last, shows it as a picture, as math built up one symbol at a time, as tiny numbers you can check on paper, and as real code twice: **Rust written from scratch** 🦀 and **Python with PyTorch** 🐍. Then the capstone reads the actual paper with you, paragraph by paragraph.",
+                "“Attention Is All You Need” (Vaswani et al., 2017) is 15 pages long and assumes you already know about eight topics: tokenizers, linear algebra, neural networks, softmax, embeddings, recurrent networks, optimizers and translation metrics. We'll build those prerequisites as they become useful.",
+                "The course follows a tiny translation from input to output. You'll see the important operations in pictures, work the numbers by hand, and step through the same calculation in **Rust written from scratch** 🦀 and **Python with PyTorch** 🐍. Then the capstone reads the actual paper with you, section by section.",
                 "Written for a senior engineer who uses LLMs every day and wants to know what is actually inside one. No ML background assumed. Comfort with types, loops and Big-O assumed. 😎",
             ),
             stats(
@@ -76,6 +77,7 @@ def build(N) -> dict:
         ),
         section(
             "code", "💻 The companion code", "Two implementations that check each other",
+            p("Suppose your hand calculation disagrees with the textbook. Which one is wrong? Pick a row of the attention table in Chapter 07. Follow the loop in Rust, then compare it with the same operation in PyTorch. If the scores agree but the weights differ, you've already narrowed the search to the step in between. 🔍"),
             cards(
                 ("🦀 Rust", "code/rust: attention_course", "Every building block from scratch, zero dependencies: matrices, softmax, attention, multi-head, positional encoding, LayerNorm, the full encoder-decoder, beam search, BLEU, Adam. " + rust_test_count() + " unit tests; clippy clean. Step through it in a debugger."),
                 ("🐍 Python", "code/python: attention_course", "The same functions the way PyTorch people write them, plus the built-ins: `F.scaled_dot_product_attention`, `nn.MultiheadAttention`, `nn.TransformerEncoderLayer`, `torch.optim.Adam`."),
@@ -112,7 +114,7 @@ def build(N) -> dict:
             "eyebrow": "🎓 dev-core-concepts · course 2",
             "title": "Attention Is All You Need",
             "paint": "explained, from zero to the paper",
-            "lede": "The 2017 paper behind every LLM you have chatted with, taught like a textbook: one idea per chapter, lots of pictures, the math slowly, and the code twice. Bring coffee ☕. Leave with the Transformer in your head.",
+            "lede": "How does a model turn the words you typed into a useful next word? Start with a tiny translator and follow its decisions all the way to the 2017 Transformer paper. Bring coffee. ☕",
             "note": {
                 "stamp": "📄 Vaswani et al., NeurIPS 2017 · arXiv:1706.03762",
                 "headline": "🚀 Start here",
