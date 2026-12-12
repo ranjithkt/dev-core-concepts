@@ -133,12 +133,14 @@ def build(N) -> dict:
     sections = [
         section(
             "phases", "⚡ Two phases", "Prefill, then decode",
+            p("You paste a long file into a chat and wait. Then the first word appears and the reply starts streaming. Why can the pause before that first word feel so different from the pauses between words? The server knows the whole prompt up front. It only learns the next generated token after it chooses it. Those two situations give the GPU very different jobs."),
             figure(phases(), "Training processes whole sequences in parallel (Chapter 10). Generation can only do that for the prompt; after that it is one token at a time (Chapter 01)."),
             p(f"**The two phases in numbers**, for a 7B-parameter model (forward pass ≈ 2 FLOPs per parameter per token, Chapter 20). Prefilling a {prompt_tok:,}-token prompt is 2 × 7B × {prompt_tok:,} = {2 * params7 * prompt_tok:.1e} FLOPs, but all in one parallel pass: plenty of arithmetic for every weight read from memory. Each decode step is only 2 × 7B = {2 * params7:.1e} FLOPs, yet it must still read all {params7 * 2 / 2 ** 30:.0f} GiB of 16-bit weights. On a GPU that moves about 1 TB per second (an assumed round number), reading them takes about {params7 * 2 / bw * 1000:.0f} ms, so one sequence decodes at most about {bw / (params7 * 2):.0f} tokens per second, however fast the arithmetic units are. That is what memory-bound means, and why servers batch many users' decode steps together."),
             p("The paper's training was massively parallel; its inference (Chapter 16) was a sequential beam search over short sentences. For a chatbot with long prompts and long answers, inference becomes the expensive part, and the cost comparison in the paper's Table 1 (Chapter 14) explains most of the tricks below."),
         ),
         section(
             "kv", "🗄️ The KV cache", "Never recompute the past",
+            p("The reply grows by one token. Does the decoder really need to work out the same information for the entire prefix again? Think of an append-only buffer. We can reuse an old calculation if appending text can't change its inputs. Chapter 10's causal mask gives us exactly that guarantee for earlier positions."),
             p(
                 "At decode step t, the new token's query must attend to the keys and values of **all** previous tokens. Those keys and values never change (the causal mask means earlier tokens never see later ones). So store them: the **KV cache**. Each step computes q, k, v for the new token only, appends k and v to the cache, and attends over it.",
             ),
@@ -172,6 +174,7 @@ def build(N) -> dict:
         ),
         section(
             "long", "📜 Long context", "Table 1's n² comes back",
+            p("Sharing keys and values saves space in the cache. Does that also make reading a very long prompt cheap? Keep two objects separate. The cache holds a record for each token. The attention calculation compares pairs of tokens. Double the prompt and those two costs grow at different rates."),
             p("Long prompts hit three limits. **Compute**: prefill attention costs $O(n^2 d)$ (Chapter 14). **Memory**: the KV cache grows linearly (above). **Position range**: the positional scheme was trained up to some length; beyond it quality degrades (Chapter 12). Naively, the attention score grid alone needs:"),
             table(
                 ["Tokens", "n × n scores, 32 heads, 16-bit, one layer"],
@@ -193,6 +196,7 @@ def build(N) -> dict:
         ),
         section(
             "sampling", "🎲 Sampling", "Why chat models are not deterministic",
+            p("We've worked out how to produce the next set of scores quickly. There's still a policy decision. When you ask for several ideas for a function name, always taking the highest score tends to give you the same suggestion. How can we allow variety while keeping an extremely unlikely token from spoiling the answer?"),
             p(r"Translation wants the single best output (beam search, Chapter 16). Chat wants natural, varied text, so the next token is **sampled** from the predicted distribution, usually after reshaping it:"),
             figures(
                 (bar_chart(list(zip(vocab, c["probs"], ["#6340a7"] * 5)), "softmax(logits)", w=300, h=240, digits=2), "Original distribution from logits (2, 1, 0.5, 0.2, −1)."),
@@ -215,6 +219,7 @@ def build(N) -> dict:
         ),
         section(
             "speculative", "🏎️ Speculative decoding", "Guess cheaply, verify in parallel",
+            p("Sampling still leaves a wait after each generated token. Could a cheaper model guess a few tokens while the expensive model checks them in one batch? The tricky part is keeping the large model's probabilities even when the guesser is confidently wrong. Follow the first rejected guess in the example."),
             figure(spec_fig(), "A small model proposes several tokens; the large model scores all of them in one parallel pass (like prefill) and accepts them one by one until the first rejection."),
             table(
                 ["Drafted token", "Draft model q(x)", "Big model p(x)", "Accept with probability min(1, p/q)"],
@@ -225,6 +230,7 @@ def build(N) -> dict:
         ),
         section(
             "quant", "🗜️ Quantization", "Fewer bits per number",
+            p("Earlier we priced the time it takes to read the model's weights from memory for each new token. If that read is the bottleneck, moving fewer bytes can help. **Quantization** stores each weight using a smaller set of possible values. Compare the memory saved in the table with the rounding error in the example below."),
             table(
                 ["Number format", "Bytes per parameter", "7B model weights"],
                 [[name, f"{b:g}", f"{7e9 * b / 2 ** 30:,.1f} GiB"] for name, b in bytes_per],
@@ -233,15 +239,17 @@ def build(N) -> dict:
             p(f"**Quantization in miniature (int8).** Take four weights {tuple(weights)}. Pick one scale for the group so the largest magnitude maps to 127, the biggest 8-bit value: scale = {max(abs(w) for w in weights):g} ÷ 127 = {scale:.6f}. Store round(w ÷ scale) as 8-bit integers: {tuple(q8)}. To use them, multiply back by the scale: {tuple(round(x, 4) for x in deq)}. The worst error is {max(abs(a - b) for a, b in zip(weights, deq)):.4f}, for a quarter of the memory of 32-bit floats. (Illustrative weights; real methods such as GPTQ and AWQ choose groups and scales more cleverly to protect the weights that matter most.)"),
         ),
         section(
-            "prompt-cache", "♻️ Prompt caching", "Why providers discount repeated prompts",
-            p(f"**Worked.** An agent sends a {sys_tok:,}-token system prompt (instructions, tool schemas, skills) followed by a {q_tok}-token new question. Without caching, every request prefills {sys_tok + q_tok:,} tokens; with the prefix cached, only {q_tok}, so {sys_tok / (sys_tok + q_tok):.0%} of the prefill work is skipped and the first answer token arrives that much sooner."),
+            "prompt-cache", "♻️ Prompt caching", "Can the next request reuse the work from this one?",
+            p("Your agent makes another request to the same model. The instructions and tool definitions are exactly the same, but the question at the end has changed. A causal model can't use that new ending to change the earlier keys and values. If the server still has them for the identical prefix, it can reuse them. That's **prompt caching**."),
+            p(f"For example, an agent sends a {sys_tok:,}-token system prompt (instructions, tool schemas, skills) followed by a {q_tok}-token new question. Without caching, every request prefills {sys_tok + q_tok:,} tokens; with the prefix cached, only {q_tok}, so {sys_tok / (sys_tok + q_tok):.0%} of the input tokens reuse cached results. That percentage counts tokens. The time saved also depends on the work needed to read the cache and process the new question."),
             p(
-                "If many requests start with the same long prefix (a system prompt, a big document, your agent's tool definitions and skills), the KV cache for that prefix is identical every time. Serving systems keep it around and skip the prefill for the shared part. That is what “prompt caching” in LLM APIs is: the KV cache of this chapter, reused across requests. It is why cached input tokens are cheaper and faster, and why putting the stable part of a prompt first and the changing part last pays off. 💡",
+                "Try changing the first line of the instructions instead. Now even unchanged later tokens can see a different prefix, so their old results may be wrong. This explains why a shared beginning matters more than how many words the two requests have in common.",
             ),
-            callout("🧑‍💻 For your agents and skills", "Agents resend the same instructions every turn. With prompt caching, the stable prefix (system prompt, tool schemas, long skill files) is cached and only the new turn is computed. Reordering prompts so the unchanging part comes first is a free speed-up and cost cut."),
+            callout("🧑‍💻 For your agents and skills", "When the order makes sense, keep stable instructions and tool definitions together at the start. Put the changing task details later. Actual reuse, discounts and expiry depend on the service. 💡"),
         ),
         section(
             "menu", "🧭 The bigger menu", "The inference toolbox",
+            p("Start with the symptom. A long wait for the first token, slow streaming, running out of memory and getting the same boring answer are four different complaints. Use the first table for the work the machine does and the second for the choice it makes."),
             menu([
                 ("KV cache", "Store past keys and values.", "Every autoregressive Transformer server.", "implicit in the decoder design"),
                 ("MQA / GQA / MLA", "Fewer or compressed key-value heads.", "PaLM, LLaMA 2/3, Mistral, DeepSeek.", "came later"),
