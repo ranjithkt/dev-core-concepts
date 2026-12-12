@@ -136,6 +136,7 @@ def build(N) -> dict:
     sections = [
         section(
             "what", "🤖 What a neural network is", "A function with millions of knobs",
+            p("We chose the numbers in the last chapter's weight matrix so the arithmetic would fit on a page. Try writing those numbers by hand for a translator that must handle sentences you've never seen. 😬 What if we gave it examples of good translations and let it adjust the numbers itself?"),
             p(
                 "A neural network is a function whose behaviour is set by a big pile of numbers called **parameters** (or weights). Training is a robot turning those knobs, a tiny bit at a time, until the function's outputs stop being embarrassing on the training examples. That is genuinely all of it; the rest is details about which function and how to turn knobs efficiently. 🎛️",
                 "Think of adjusting a shower with two taps you have never seen before. You try a setting, feel how wrong the temperature is, notice which way each tap makes it better, and turn each one a little in that direction. Repeat until it feels right. Training does exactly that, with millions of taps and a thermometer called the **loss**.",
@@ -154,13 +155,14 @@ def build(N) -> dict:
         ),
         section(
             "neuron", "⚪ Neurons and layers", "Weighted sum, bias, activation",
-            figure(neuron(), "One neuron: multiply each input by a weight, add them up, add a bias, then apply a non-linear activation. A layer is many neurons side by side, which is exactly a matrix multiplication."),
+            p("Let's zoom in on one adjustable part. Suppose a unit should light up when its inputs provide enough evidence for a pattern. Some clues should count more than others, and some should count against it. A dot product combines the clues. A **bias** shifts the point at which the unit responds. An **activation** decides what signal to pass on. Follow one input through the drawing."),
+            figure(neuron(), "One neuron: multiply each input by a weight, add them up, add a bias, then apply a non-linear activation. For a whole layer, one matrix multiplication computes the weighted sums for many neurons side by side. Each neuron still needs its bias and activation."),
             p(
                 r"A **layer** of neurons is just $y = f(xW + b)$: a matrix multiply (Chapter 02), a bias vector added to every row, and an **activation function** $f$ applied element by element. The Transformer uses exactly this building block: every one of its layers contains a small network the authors call the “position-wise feed-forward network” (§3.3), which is just two such layers with ReLU in between. They write it as their equation 2:",
             ),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)",
                r"$\max(0, \cdot)$ is **ReLU**, the “rectified linear unit”: negative numbers become 0, positive ones pass through. Chapter 11 is all about this equation."),
-            p(f"**A whole tiny network, worked by hand.** Later in this chapter we train a network on XOR: 2 inputs, a hidden layer of 4 neurons using **tanh** (which squashes any number into −1 to 1), and one output neuron using the **sigmoid** σ(z) = 1 / (1 + e^(−z)) (which squashes into 0 to 1, so the output reads as a probability). Here is its untrained, randomly initialised version on the input (0, 1). First the four hidden neurons:"),
+            p(f"**A whole tiny network, worked by hand.** Imagine a rule that fires when exactly one of two switches is on. That's **exclusive OR** (XOR). We can check every possible input by hand. The network has 2 inputs, a hidden layer of 4 neurons using **tanh** (which squashes any number into −1 to 1), and one output neuron using the **sigmoid** σ(z) = 1 / (1 + e^(−z)) (which squashes into 0 to 1, so the output reads as a probability). Here is its untrained, randomly initialised version on the input (0, 1). First the four hidden neurons:"),
             table(
                 ["Hidden neuron", "Weighted sum: x₁×w + x₂×w + bias", "tanh of it", "Weight to the output", "Contribution"],
                 f_rows,
@@ -171,6 +173,7 @@ def build(N) -> dict:
         ),
         section(
             "loss", "📉 Loss and gradient descent", "Learning is walking downhill",
+            p("Our untrained network made a guess. Imagine stopping the debugger right there. You know the correct answer, but which weight would you edit, and would you increase or decrease it? We'll work that out on a line with just a slope and an intercept, then use the same idea for the whole network."),
             p(
                 r"To learn, we need a number that says how wrong the model is: the **loss**. Then we nudge every parameter in the direction that makes the loss smaller. The direction comes from the **gradient**: for each parameter, the slope of the loss with respect to it. Step size is the **learning rate** $\eta$ (eta):",
             ),
@@ -199,6 +202,7 @@ def build(N) -> dict:
         ),
         section(
             "backprop", "⛓️ Backpropagation", "The chain rule, applied to a whole network",
+            p("In the line example we could follow a change in one weight straight to the error. In the XOR network, a weight in the first layer changes a hidden unit, which changes the prediction, which changes the loss. **How much of that final change came through this particular weight?** We can reuse the intermediate values we already computed and trace the effect backwards."),
             p(
                 "A deep network is a chain of functions. To get the gradient for a weight deep inside, apply the calculus **chain rule**: multiply the local slopes along the path from the loss back to that weight. You already did it once: in the line fit, the slope for w was (slope of error² with respect to the error, 2·error) × (slope of the error with respect to w, x). **Backpropagation** does this for every weight in one backward sweep, reusing shared pieces. It costs about twice the forward pass, which is why the training-cost rule of thumb in Chapter 20 is “6 FLOPs per parameter per token”: 2 forward, 4 backward.",
             ),
@@ -234,6 +238,7 @@ def build(N) -> dict:
         ),
         section(
             "words", "🗣️ The vocabulary of training", "Words the paper uses without defining",
+            p("Suppose your XOR network gets every training example right. With a translator, you'd still want to know whether it works on sentences it has never seen. Read the vocabulary below with that test in mind. Which numbers does the model learn, which settings do we choose, and which examples are we allowed to consult when choosing them?"),
             table(
                 ["Term", "Meaning", "In the paper"],
                 [
@@ -250,6 +255,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Activation functions",
+            p("The XOR network needed a bend between its two layers. The Transformer needs one too. Compare what each candidate does to a negative input and how much a small change in that input can still affect the output."),
             menu([
                 ("Sigmoid", "Squashes to (0, 1); flat at both ends, so gradients vanish.", "Old networks; gates inside LSTMs; our XOR output.", False),
                 ("tanh", "Squashes to (−1, 1); zero-centred sigmoid.", "RNNs (Chapter 06), our XOR hidden layer.", False),
