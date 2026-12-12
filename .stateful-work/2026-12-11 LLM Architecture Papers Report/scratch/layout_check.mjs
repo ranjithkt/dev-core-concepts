@@ -75,6 +75,7 @@ function inspect(){
     check(el.scrollWidth<=el.clientWidth+1,'overflow '+label(el));
     return [el.closest('section').id, Math.round(used),Math.round(available),Math.round(Math.max(...lines.map(r=>r.width))),el.textContent.length];
   });
+  let prose, kv;
   if (window.Tracker) {
     const data=JSON.parse(document.getElementById('tracker-data').textContent);
     check(all('main > section').length===data.sections.length,'missing sections');
@@ -90,7 +91,40 @@ function inspect(){
         check(original.textContent===actual[j]?.textContent,'custom text changed');
       });
     });
-  } else check(all('main section').length>=10 && all('table').length>0,'missing report');
+  } else {
+    const sections=all('main section');
+    check(sections.length>0,'missing sections');
+    // A narrow block can display every word and still leave half a wide section blank.
+    const blocks=all('main section > p, main section > .bullets, .remaining-panel > h3, .remaining-summary, figure.diagram > figcaption');
+    prose=blocks.filter(el=>el.clientWidth).length;
+    for (const el of blocks) {
+      if (!el.clientWidth) continue;
+      const parent=el.parentElement;
+      const cs=getComputedStyle(parent);
+      const available=parent.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+      check(Math.abs(el.getBoundingClientRect().width-available)<2,'narrow prose '+label(el));
+    }
+    const section=document.querySelector('#kv');
+    if (location.pathname.includes('llm-architecture-papers') || section) {
+      check(sections.length>=10 && section,'missing report');
+      const frame=document.querySelector('#kv > .table-wrap');
+      const rect=frame.getBoundingClientRect();
+      const paragraphs=all('#kv > p:not([class])').slice(0,3);
+      check(paragraphs.length===3,'missing KV paragraphs');
+      kv={table:Math.round(rect.width),paragraphs:[],lastGlyph:[]};
+      for(const block of paragraphs){
+        const box=block.getBoundingClientRect();
+        const range=document.createRange();
+        range.selectNodeContents(block);
+        const end=Math.max(...[...range.getClientRects()].map(line=>line.right));
+        kv.paragraphs.push(Math.round(box.width));
+        kv.lastGlyph.push(Math.round(end-rect.left));
+        check(Math.abs(box.left-rect.left)<1 && Math.abs(box.right-rect.right)<1,'KV paragraph and table edges differ');
+        if (innerWidth>=1400) check(end>rect.right-100,'KV lines wrap too soon');
+      }
+      if(innerWidth<600) check(frame.scrollWidth>frame.clientWidth && getComputedStyle(frame).overflowX==='auto','mobile table scroll missing');
+    }
+  }
   // Hidden decorative hero circles intentionally overhang. Measure actual text instead.
   const right=document.documentElement.clientWidth;
   const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -119,11 +153,13 @@ function inspect(){
       problems.add('clipping '+label(el));
   }
   for(const el of all('svg text')){
-    const vb=el.ownerSVGElement.viewBox.baseVal, b=el.getBBox();
-    if(vb.width) check(b.x>=vb.x-1 && b.y>=vb.y-1 && b.x+b.width<=vb.x+vb.width+1 && b.y+b.height<=vb.y+vb.height+1,'SVG '+label(el));
+    // Rotated axis titles have a local bounding box before rotation. Compare both in viewport coordinates.
+    const svg=el.ownerSVGElement.getBoundingClientRect(), b=el.getBoundingClientRect();
+    if(svg.width) check(b.left>=svg.left-1 && b.top>=svg.top-1 && b.right<=svg.right+1 && b.bottom<=svg.bottom+1,
+      'SVG '+el.closest('section')?.id+' '+el.textContent.slice(0,40));
   }
   check(count>10,'empty page');
-  return {width:innerWidth,free,count,problems:[...problems].slice(0,12)};
+  return {width:innerWidth,free,count,prose,kv,problems:[...problems].slice(0,12)};
 }
 try {
   await connect();
@@ -137,13 +173,18 @@ try {
       if(n===99) throw Error('Page did not load');
       await new Promise(ok=>setTimeout(ok,50));
     }
-    const widths=[1400,380,768,1024,2560,320,1400];
+    const widths=[2000,1400,380,768,1024,2222,2560,320,2000];
     for(const width of widths){
       await send('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:false});
       await evaluate('document.fonts.ready.then(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))');
       const result=await evaluate('('+inspect.toString()+')()');
       console.log(basename(file),JSON.stringify(result));
       if(result.problems.length) process.exitCode=1;
+      if(process.env.CAPTURE && result.kv && [2000,380].includes(width)){
+        await evaluate('document.querySelector("#kv").scrollIntoView({behavior:"instant"})');
+        const {data}=await send('Page.captureScreenshot',{format:'png'});
+        writeFileSync(join(here,'kv-'+width+'.png'),Buffer.from(data,'base64'));
+      }
       if(process.env.CAPTURE && [1400,380].includes(width) && result.free.length){
         const clip=await evaluate('(()=>{const r=document.querySelector("article.card > .free").closest("section").getBoundingClientRect();return {x:0,y:r.top+scrollY,width:innerWidth,height:Math.min(2400,r.height),scale:1}})()');
         const {data}=await send('Page.captureScreenshot',{format:'png',clip,captureBeyondViewport:true});

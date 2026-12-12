@@ -33,3 +33,9 @@
 - [x] Check The goal before the change at six widths and on resize. Confirm the LLM report reads correctly.
 - [x] Fix the cause in shared tracker controls, refresh template outputs and the exact page without changing JSON. Validate rendering, colors and reproducibility.
 - [x] Deliver the CSS and tracker outputs on Rust master (f08b0433eb). Verify upstream and staged product diff unchanged. Include the checker and closeout records in the dev-core-concepts main commit.
+
+## #08 report width
+- [x] Trace screenshot text and widths through generator and shared CSS.
+- [x] Measure the original paragraphs against the adjacent table, then update the kit so matching text uses the available width.
+- [x] Rebuild the five examples, standalone template and exact report. Check the same geometry, content identity, phone scrolling and colors.
+- [x] Push the kit, pull in WSL, tag and validate a generic packet. Push report and records, preserving unrelated files.

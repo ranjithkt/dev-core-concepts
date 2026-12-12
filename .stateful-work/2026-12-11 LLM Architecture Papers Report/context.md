@@ -43,3 +43,7 @@ Research, then deliver one HTML report (work-summary kit) that:
 - Separate LLM report: reports/llm-architecture-papers/index.html. Change only on a demonstrated defect. Tracker uses its own template.
 - Evidence: tracker README, repo AGENTS and NORTH-STAR, Edge checks via port 8090 (task-only temporary profile). Skills also include powershell-syntax-gotchas. Resumed in Codex under T3.
 - Complete: CSS and refreshed output pushed on Rust master, f08b0433eb. Verified live file and report in Edge at six widths. No report content or trading changes. This repository keeps the checker and task records on main.
+
+## #08 report width
+Owner #08 supplies file:///C:/Repos/dev-core-concepts/reports/llm-architecture-papers/index.html, screenshot Section 4 #kv. Paragraphs must use the same horizontal space as tables. No changes to the tracker or research. Kit C:\Repos\agent-artifacts\templates\work-summary-kit, Windows and WSL main, report on main. Kit README and sync builder README own template renders and versioned packet. Test with scratch/layout_check.mjs on Edge, temporary port 8090 when free.
+Complete. Report rebuilt and viewed in Edge. Kit 2026-12-11.1 at 35c0638 in both clones. Verified local transfer ZIP in Downloads. No additional report changes needed.

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>The papers inside every LLM</title>
 <meta name="description" content="Which research papers the architecture of 2026 LLMs rests on, explained simply, and which model uses which part.">
-<meta name="generator" content="work-summary-kit 2026-12-04.2">
+<meta name="generator" content="work-summary-kit 2026-12-11.1">
 <style>
 /* Base theme of the work-summary kit (palette, fonts, layout, components). Source of truth for every report.
    No dark blue anywhere (owner's no-navy rule, 2026-11-15): ink, lede and table header use charcoal or plum. */
@@ -334,7 +334,6 @@ h3 {
 }
 
 .section-intro {
-  max-width: 880px;
   margin: 0 0 26px;
   color: var(--muted);
   font-size: 1.05rem;
@@ -612,13 +611,11 @@ h3 {
 }
 
 .remaining-panel h3 {
-  max-width: 850px;
   margin-top: 18px;
   font-size: clamp(1.65rem, 3.5vw, 2.6rem);
 }
 
 .remaining-summary {
-  max-width: 900px;
   color: #4c556c;
   font-size: 1.06rem;
 }
@@ -1087,11 +1084,10 @@ pre.code code { padding: 0; color: inherit; background: none; overflow-wrap: nor
 .code-pair { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); margin: 22px 0 30px; }
 .code-pair .code-card { margin: 0; }
 
-ul.bullets, ol.bullets { max-width: 1180px; margin: 0 0 14px; padding-left: 22px; }
+/* Let the containing block size the text so prose and adjacent tables share the same edges. */
+ul.bullets, ol.bullets { margin: 0 0 14px; padding-left: 22px; }
 ol.bullets li { margin: 6px 0; padding-left: 4px; }
 ol.bullets li::marker { color: var(--purple); font-weight: 900; }
-/* prose keeps a readable line length on wide screens (tables and diagrams still use the full width) */
-main section > p { max-width: 1180px; }
 ul.bullets li { margin: 4px 0; }
 .muted { color: var(--muted); }
 .small { font-size: 0.86rem; }
@@ -1166,7 +1162,7 @@ figure.diagram { margin: 18px 0 26px; }
 @media (max-width: 700px) {
   .fig-frame { padding: 10px; }
 }
-figure.diagram figcaption { max-width: 980px; margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+figure.diagram figcaption { margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
 .fig-frame text { fill: currentColor; }
 .fig-frame .muted { fill: var(--muted); }
 .fig-frame .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }

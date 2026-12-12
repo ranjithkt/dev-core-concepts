@@ -73,3 +73,30 @@
 - Fixed the tracker template and refreshed its example and the actual registry. Rust master equals origin/master at f08b0433eb. The owner's all-state rule included 709 root and nested state records. Verified that only controls.css and example.html changed outside state folders and the staged product diff hash stayed identical after push.
 - The early wrapping came from applying field columns to prose. The report itself needs no changes. Tracker log age and sample custom control warnings predate this correction. Other saved copies of this standalone tracker would require their own refresh.
 - New verification command in this task folder: node scratch/layout_check.mjs <tracker> <example> <report>. Node syntax and desktop, tablet, phone, resize and color tests passed. No open layout issue on the supplied case. A tab loaded before refresh needs a reload.
+
+## #08 pre-edit analysis
+- Why: earlier checks found text clipping, but a half-width paragraph can show every character. The owner supplied the exact report and the text at #kv, overriding #07's conclusion that the report needed no change.
+- Source and callers: build_report.py calls the standard work-summary-kit renderer. It inlines base.css and controls.css into index.html. There is no per-report width rule. main.shell uses up to 2400px but main section > p limits body text to 1180px. The intro, bullets, diagram captions and remaining-work text also have independent limits.
+- Twins and scope: remove prose limits in the main reading area. Keep grid structure, visual dimensions, content, mobile gutters, table scrolling and centered header/footer sizes. Do not stretch short lines or justify final lines.
+- Lifecycle and failure: a single edit to index.html disappears on regeneration. Fix the source, bump version and rebuild the HTML using unchanged data. A stale Windows or WSL copy can reintroduce the issue. Verify both clones and a generic sync packet, without machine material.
+- Test matrix:
+
+| Input | Expected evidence |
+| --- | --- |
+| Original report, 2000 and wider | Reproduce 1180px text beside a wider table frame |
+| Rebuilt report | Three KV paragraphs align with table, all independent text blocks use parent width, real text flows toward right edge |
+| Narrow then desktop again | No page overflow, table scroll remains contained, widths restored |
+| Report body and spec against HEAD | Same content, links and research |
+| Kit examples and packet | Clean rendering, repeatable output and verified manifest |
+
+## #08 measured result
+- Baseline Edge at 2000px: 1937px table against three 1180px paragraphs. At 2560px: 2400px against 1180px. The old clipping check missed this.
+- Removed the separate paragraph, intro, bullet, remaining text and diagram caption limits from shared base.css/controls.css. Retained shell, hero/footer, diagrams and table frames. Updated the width note and version 2026-12-11.1.
+- Rebuilt all five examples and work-summary-template.html via uv with latex2mathml, plus the exact report via build_report.py. No warnings, spec and HTML bodies unchanged. Layout test now exercises 63 report text blocks, actual text rectangles and paragraph edges against the table. Widths 320, 380, 768, 1024, 1400, 2000, 2222, 2560 and back to 2000 all passed on the report and all examples. At 2000 all three widths now 1937px. At 2560 they use all 2400px. Inspected both desktop and mobile output.
+- Corrected two test false positives: rotated SVG labels must be compared in screen coordinates, and a sample work item identifier AB#123456 is text, not a color. Style and paint colors pass and em dash count is zero.
+- The sync packet preserves the receiving machine's local changes by identifying its base and requiring a merge if different. Deliver a validated generic archive outside Git.
+
+## #08 Completion Summary
+- Exact report and kit fixed. Change is in the template CSS, so regeneration keeps the width. The report has only style and generator metadata changes. Original spec SHA-256 03faa09a40c2a7af918504172cfa160fb85fc8190cddfe5c3ce7c76888c66abf matches the rebuilt spec. All 2,115 displayed text nodes remain.
+- Windows and WSL agent-artifacts main and tag kit-sync/2026-12-11.1 at 35c0638. Packet built from kit-sync/2026-12-04.2 using build_packet.py --tag. Script checked patch reproduction. CheckOnly passed, all 15 manifest files matched, zip CRC and manifest verified for the packet in C:\Users\ranji\Downloads\work-summary-kit-sync-2026-12-11.1.zip. Generic notes only, no sensitive directory. No external transfer attempted.
+- Closed test Edge, checked port free and removed captures and profile. Only the updated checker, four records and rebuilt report belong in this commit. Unrelated Obsidian files untouched.
