@@ -115,7 +115,8 @@ def build(N) -> dict:
     sections = [
         section(
             "figure1", "🏗️ Figure 1, assembled", "Every box is a chapter you have already read",
-            p("The paper explains its whole model with a single diagram, its Figure 1, probably the most reproduced picture in AI (it has its own memes 🖼️). If you saw it before this course, it looked like a wall of boxes. By now you have built every box yourself, so here it is redrawn, with a map from each box to the chapter that explains it:"),
+            p("We're ready to answer the question we left in Chapter 00. The model has already written “Die”. Where can it find the English clue it needs to write “Katze”? Follow the source sentence up the left stack, across to the right stack and finally to the next-token scores. That route is the reason the diagram has two towers."),
+            p("This is our redraw of Figure 1 in the paper. If a box still looks mysterious, the table underneath points to the chapter where you worked through it. 🖼️"),
             figure(figure1(), "Redrawn after the paper's Figure 1. How to read it: data flows from the bottom up, the source on the left and the target on the right. Left: the encoder layer, repeated N = 6 times. Right: the decoder layer, repeated N = 6 times. Teal curves are residual connections (only drawn on the encoder side to keep it readable)."),
             table(
                 ["Box", "What it does", "Chapter"],
@@ -150,6 +151,7 @@ def build(N) -> dict:
         ),
         section(
             "forward", "🚶 One sentence through the whole model", "A tiny Transformer with every shape tracked",
+            p("The diagram tells us what should connect. Let's check that a real input can travel through it. Follow the source IDs into the encoder and watch where the decoder first uses the result. The last decoder row should give one score per vocabulary entry. With untrained weights, a sensible shape is good news even if the translation is utter nonsense. 🧪"),
             p(f"Our crate builds the complete model at toy size: vocabulary {cfg['vocab']}, $d_{{\\text{{model}}}} = {cfg['d_model']}$, $h = {cfg['heads']}$, $d_{{ff}} = {cfg['d_ff']}$, $N = {cfg['layers']}$, random (untrained) weights from a fixed seed. Source ids {c['src']}, target prefix {c['tgt']}:"),
             table(
                 ["Stage", "Shape", "Notes"],
@@ -188,6 +190,7 @@ def build(N) -> dict:
         ),
         section(
             "params", "🔢 Counting 65 million parameters", "Where the knobs live",
+            p("If the sentence were twice as long, we'd have more rows to process. Would we need twice as many learned weights? Count each stored matrix once, even if we use it at every position or in several places."),
             p("The paper claims its base model has about 65 million parameters (its Table 3). Let us check that by counting, using the authors' settings gathered from the earlier chapters: 512 numbers per token ($d_{\\text{model}}$, Chapter 02), 2,048 in the middle of each feed-forward network ($d_{ff}$, Chapter 11), 8 attention heads ($h$, Chapter 09), 6 layers on each side ($N$), a vocabulary of about 37,000 pieces (Chapter 01) and one embedding table shared three ways (Chapter 05). Add up every matrix and bias vector:"),
             table(
                 ["Piece", "Formula", "Parameters"],
@@ -226,6 +229,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Encoder-decoder and its cousins",
+            p("Now that you can trace both halves, try removing one. A classifier needs a good reading of its input. A text generator needs to continue a prefix. Which parts of the translator would you keep for each job?"),
             menu([
                 ("Encoder-decoder", "Bidirectional encoder for the input, causal decoder with cross-attention for the output.", "This paper; T5; BART; Whisper.", True),
                 ("Encoder-only", "Just the left half; outputs contextual vectors, no generation.", "BERT (2018), embedding and classification models.", "came later"),
@@ -246,7 +250,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "13-full-architecture",
         paint="every box, wired up",
-        lede="Time to assemble Figure 1 from the parts of Chapters 04 to 12, push a real (tiny) sentence through the whole model while watching every shape, prove our Rust model equals PyTorch's built-in one, and count the paper's 65 million parameters by hand. 🏗️",
+        lede="Time to assemble Figure 1 from the parts of Chapters 04 to 12, push a real (tiny) sentence through the whole model while watching every shape, check our Rust output against PyTorch on the same inputs, and count the paper's 65 million parameters by hand. 🏗️",
         learn=[
             "redraw Figure 1 from memory and name each box's chapter",
             "trace the shapes of a forward pass from token ids to probabilities",
