@@ -98,6 +98,7 @@ def build(N) -> dict:
     sections = [
         section(
             "data", "📦 Data and batching", "§5.1: what went in, and how it was grouped",
+            p("Chapter 13's tiny model could run, but its translations were nonsense. How do we supply enough examples to teach it anything useful? Start with the pairs of English and German sentences from Chapter 01. Before the model can update a single weight, we have to decide which pairs go into the same training step."),
             p("Section 5 of the paper is the training recipe: what went in, on what hardware, with which optimizer and which tricks. The ingredients first. The authors used the standard data sets of WMT 2014, a yearly machine-translation competition that gives everyone the same sentences to train and test on (Chapter 01):"),
             stats(
                 ("4.5M", "English-German sentence pairs", "WMT 2014"),
@@ -124,7 +125,8 @@ def build(N) -> dict:
         ),
         section(
             "adam", "🧭 The optimizer: Adam", "§5.3: a gradient step with momentum and per-parameter scaling",
-            p(r"Plain gradient descent (Chapter 03) takes the same step size for every parameter. That is bad when some directions are steep and others flat: it zig-zags across the steep ones and crawls along the flat ones. **Adam** (Kingma and Ba 2015, reference [20]) keeps two running averages per parameter and uses them to adapt each step:"),
+            p("After a batch we have a slope for every weight. Imagine trying to walk along a narrow valley. A step long enough to make progress down the valley might send you straight across it and up the opposite wall. Could we adapt each direction separately using the slopes we've already seen?"),
+            p(r"Plain gradient descent (Chapter 03) multiplies every slope by the same learning rate. A steep slope therefore gives a much bigger update than a shallow one. **Adam** (Kingma and Ba 2015, reference [20]) keeps two running averages per parameter and uses them to adapt each step:"),
             eq(r"m_t = \beta_1 m_{t-1} + (1-\beta_1)\, g_t \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2", None,
                r"$g_t$ is the gradient at step $t$. $m$ is a running average of gradients (momentum: which way, on average?); $v$ is a running average of squared gradients (how big, usually?)."),
             eq(r"\hat m_t = \frac{m_t}{1-\beta_1^t}, \quad \hat v_t = \frac{v_t}{1-\beta_2^t}, \qquad \theta_t = \theta_{t-1} - \text{lr} \cdot \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon}", None,
@@ -149,7 +151,7 @@ def build(N) -> dict:
                 first_steps(c),
                 note="How to read it: SGD's step is proportional to the gradient, so it overshoots wildly in x (to −0.8) and barely moves in y. Adam divides each gradient by its own typical size, so both coordinates move by exactly lr = 0.1. Momentum is SGD with a running velocity. Checked against the crate's trajectories.",
             ),
-            p("**Why Adam's step ignores the gradient's size.** On step 1, $m_1 = 0.1 g$ and $v_1 = 0.02 g^2$; bias correction divides by $1 - 0.9 = 0.1$ and $1 - 0.98 = 0.02$, giving back exactly $g$ and $g^2$. The step is then lr · g/√(g²) = lr · sign(g). Two parameters with gradients a million times apart, starting at 0 with lr = 0.1:"),
+            p("**Why Adam's first step depends mostly on the sign.** On step 1, $m_1 = 0.1 g$ and $v_1 = 0.02 g^2$; bias correction divides by $1 - 0.9 = 0.1$ and $1 - 0.98 = 0.02$, giving back exactly $g$ and $g^2$. When the gradient magnitude is large compared with the tiny constant ε, the first update has size close to the learning rate and goes against the sign of the gradient. Two parameters with gradients a million times apart, starting at 0 with lr = 0.1:"),
             table(
                 ["Gradient g", "m₁ = (1 − β₁) g", "v₁ = (1 − β₂) g²", "After bias correction: m̂, v̂", "New value 0 − lr · m̂ / (√v̂ + ε)"],
                 adam_rows(c),
@@ -159,7 +161,8 @@ def build(N) -> dict:
         ),
         section(
             "schedule", "📈 Warmup, then decay", "Equation 3, also known as the “Noam” schedule",
-            p("The learning rate is the step size of gradient descent (Chapter 03). Most people pick one number and maybe lower it later. The paper instead gives a formula, its equation 3, that sets a new learning rate at every single step:"),
+            p("Adam adjusts how strongly different weights respond to their gradients. There's still one control for the whole update. **How far should we move today?** Early on, Adam has very little history. Later, a large jump can undo a useful adjustment. The authors made that overall step size change as training progressed."),
+            p("The learning rate is the step size of gradient descent (Chapter 03). The paper's equation 3 turns the number of updates so far into the learning rate for the next update."),
             eq(r"\text{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\left(\text{step\_num}^{-0.5},\; \text{step\_num} \cdot \text{warmup\_steps}^{-1.5}\right)", "(3)"),
             p(r"Read the min as two regimes. While step_num < warmup_steps (4,000), the second term is smaller: the rate **grows linearly**. After that, the first term takes over: the rate **decays like** $1/\sqrt{\text{step\_num}}$. The peak is at step 4,000. The $d_{\text{model}}^{-0.5}$ factor gives wider models smaller rates."),
             figure(line_chart([
@@ -178,6 +181,7 @@ def build(N) -> dict:
         ),
         section(
             "regularization", "🛡️ Regularization", "§5.4: dropout and label smoothing",
+            p("A translator can get extremely good at reproducing the exact sentences it trained on. We'd rather it handle a sentence it has never seen. Chapter 11 made some clues temporarily unavailable. Now try changing what counts as a perfect answer. Should the model be pushed to put every last bit of probability on the single wording in the training file?"),
             p("Recap of dropout (Chapter 11): $P_{drop} = 0.1$ on every sub-layer output and on the embedding-plus-position sums. The second ingredient is new: **label smoothing** (Szegedy et al. 2016, reference [36])."),
             p(r"Normally the training target is one-hot: probability 1 on the correct next token. Label smoothing moves a little probability, $\epsilon_{ls} = 0.1$, from the correct token and spreads it over the whole vocabulary. The model is then rewarded for being confident, but not **infinitely** confident."),
             eq(r"q'(k) = (1 - \epsilon_{ls})\,\mathbb{1}[k = y] + \frac{\epsilon_{ls}}{K}", None, r"$K$ is the vocabulary size, $y$ the correct token. With $K = 5$ and $\epsilon_{ls} = 0.1$: 0.92 on the right token, 0.02 on each other one."),
@@ -207,6 +211,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Optimizers, schedules and regularizers",
+            p("Suppose a training run goes wrong. The updates may point in unhelpful directions, the steps may be too large, or the model may improve only on examples it has seen. Those are different problems. The three comparisons below show which part of the recipe you could change for each."),
             menu([
                 ("SGD", "Step against the gradient.", "Classic; still common in vision.", False),
                 ("SGD + momentum", "Keep a running velocity.", "ResNets.", False),
@@ -243,7 +248,7 @@ def build(N) -> dict:
     return course.chapter_page(
         "15-training",
         paint="data, Adam, warmup, smoothing",
-        lede="How the model learned to translate: batches of 25,000 tokens, eight 2016-era GPUs, Adam with slightly unusual settings, a learning rate that warms up for 4,000 steps and then decays, and two regularizers that stop it from memorising. 🏋️",
+        lede="A model that can run still needs to learn. Follow one batch of translations from the training files to a change in the weights, then see how the authors tried to make that change useful on new sentences. 🏋️",
         learn=[
             "explain the batching and hardware setup and the tokens seen",
             "write Adam's update and say what β₁, β₂, ε do",
