@@ -70,10 +70,11 @@ def build(N) -> dict:
     ]
     sections = [
         section("map", "🗺️ Section by section", "Where every part of the paper is explained",
+                p("Reading the paper and stuck on a formula? Match its section, figure or equation number in the first column. For equation 1, for instance, follow the links to see how a query becomes a row of scores, then weights, then a new vector."),
                 table(["Paper element", "What it covers", "Explained in"], rows,
                       note="Section numbers follow arXiv version 7 (2 August 2023). The capstone, [Chapter 22](chapters/22-capstone.html), walks through the same list with quotes.")),
         section("refs", "📚 References you met", "The papers the paper stands on",
-                p("The paper cites 40 references. These are the ones the course explains along the way:"),
+                p("When the authors credit an earlier idea with a number in square brackets, that number points to their bibliography. Use the middle column to see what they borrowed and the last column to find the example in this course."),
                 table(["Reference", "What it is", "Explained in"], refs)),
     ]
     return course.reference_page(

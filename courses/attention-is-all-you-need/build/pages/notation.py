@@ -68,12 +68,16 @@ def build(N) -> dict:
     ]
     sections = [
         section("sizes", "📐 Sizes and hyper-parameters", "The numbers that define a model",
+                p("When a shape looks wrong, ask what each number counts. The sentence length can change with the input. The model width and the width of one head are settings chosen when the model is built. Start with the row that describes the object you are measuring."),
                 table(["Symbol", "Meaning", "Base model value", "Taught in"], sizes)),
         section("vectors", "🔣 Vectors and matrices", "What the letters stand for",
+                p("To read an expression like QKᵀ, locate the queries and keys first. Imagine labelling the rows with tokens. The next table explains what that raised T does to the labels."),
                 table(["Symbol", "Meaning", "Taught in"], vectors)),
         section("ops", "➗ Operations and notation", "The verbs of the math",
+                p("Read a symbol as an instruction you could implement. For example, transposing the keys turns their token rows into columns so a matrix product can compare every query with every key."),
                 table(["Notation", "Meaning", "Taught in"], ops)),
         section("training", "🏋️ Training, decoding and metrics", "The knobs and scores of §5 and §6",
+                p("Before comparing two runs, distinguish what the authors set from what they measured. They chose a learning rate schedule, then measured perplexity and translation quality. A smaller perplexity and a larger BLEU score are improvements on the same evaluation."),
                 table(["Symbol", "Meaning", "Value in the paper", "Taught in"], training),
                 p("Tip: when a symbol in the paper looks unfamiliar, search this page for it first; every row links to the chapter that builds it up from scratch.")),
     ]

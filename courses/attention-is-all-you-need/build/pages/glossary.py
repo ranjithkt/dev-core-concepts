@@ -100,6 +100,6 @@ def build(N) -> dict:
                                 table(["Term", "Meaning", "Taught in"], rows), nav=f"{chunk[0]}–{chunk[-1]}".replace("–", "-")))
     return course.reference_page(
         "glossary", "Glossary", f"{len(TERMS)} terms, one sentence each",
-        "Every term used in the course and the paper, in one plain sentence, with a link to the chapter that teaches it properly. 📚",
+        "Stuck on a word like “logits”? Find it by first letter or use Ctrl+F. Read the middle column for the short answer. If you want to see where those scores come from, follow the chapter link on the right. 📚",
         sections, "Glossaries: the original retrieval-augmented generation. 📚",
     )
