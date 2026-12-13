@@ -200,24 +200,26 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 
 ## #29
 - [x] Locate the first unexplained square weight matrix, verify the projection rules in the supplied v7 PDF and survey downstream counts.
-- [ ] Build the chain from one familiar dot product to a learned map, intervening widths and sequence-independent weights.
-- [ ] Update both installed write-course copies with a general first-use rule and example. Apply it where downstream shapes, counts, storage or results otherwise appear by surprise.
-- [ ] Compare before and after, verify numerical claims and rendered controls across affected chapters, publish and check main.
+- [x] Build the chain from one familiar dot product to a learned map, intervening widths and sequence-independent weights.
+- [x] Update both installed write-course copies with a general first-use rule and example. Apply it where downstream shapes, counts, storage or results otherwise appear by surprise.
+- [x] Compare before and after, verify numerical claims and rendered controls across affected chapters, publish and check main.
 
 - [x] Place a numeric derivation and a toy feature mixer before the first 512 × 512 calculation. Trace the actual output projection to v7 sections 3.1 and 3.2.2.
-- [ ] Check first-use ordering, default controls and names before delivering.
+- [x] Check first-use ordering, default controls and names before delivering.
 
 - [x] Derive weight count from one output and input features, vary token count separately, explain concrete base-model W^O and link learned weights to attention. Added general guidance on first use and deriving every axis to both shared skill installations.
 - [x] Initial controls exercised in Edge, all six input/output configurations, existing score selection still works.
 
 - [x] Clarify shapes and counts in ch09 to ch15. First pass built each file, but staged output for ch02 was stale during partial link checks.
-- [ ] Apply remaining changes and recheck the full set with fresh destinations.
+- [x] Apply remaining changes and recheck the full set with fresh destinations.
 
 - [x] Clarified later derivations, including variants that break square projection symmetry, cache sizes and changed meanings of symbols.
-- [ ] Cross-check all generated pages against baseline, numerical examples, skill contracts and interaction tests.
+- [x] Cross-check all generated pages against baseline, numerical examples, skill contracts and interaction tests.
 
 - [x] Rebuild the complete course, verify the first-use gap is closed and independently recalculate the numerical examples. All original mathematical elements preserved.
-- [ ] Confirm direct navigation to both chapters' weights anchors, then publish all verified source/page pairs and confirm remote parity.
+- [x] Confirm direct navigation to both chapters' weights anchors, then publish all verified source/page pairs and confirm remote parity.
 
 - [x] Verify 23 affected pages on 2000px and 380px screens including quizzes, entering the weights lesson from 7 pages and following the distinct attention-weights link.
-- [ ] Recheck the last two prose refinements and publish the exact rendered files.
+- [x] Recheck the last two prose refinements and publish the exact rendered files.
+
+- [x] All final checks and installation complete. Published on main and confirmed upstream.

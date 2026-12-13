@@ -339,3 +339,8 @@
 
 ## #29 layout results
 - Final two-width sweep before polish: no overflow, 42 quiz interactions, 7 incoming feature-weight links per width, old Chapter 07 link reached too. All six mixer combinations via pointer and keyboard, earlier score lab independent, both new tables fit. Reviewed representative rendered sections. Screenshot of Chapter 21 showed the new dimensions ahead of the motivating question. Restored question-first order and gave the Chapter 19 summary fraction an early explanation.
+
+## #29 completion
+- Final counts supersede the pre-polish 59-section count. Rechecked 27 built pages and 60 revised/new section bodies after final edits. The first-use test was false at f416cf7 and true on the final page. Preserved original 612 inline/display math fragments, 134 SVGs, 75 code blocks and 58 quotes on revised pages, all previous anchors and 183 tables. Added five quiz answers. Reran Chapter 19 and 21 desktop and phone interactions after the final polish.
+- Copied 23 verified pages back byte-for-byte and checked all links and colours in the actual course. No service or temporary build folder left. The lesson and rule in write-course are byte-equal between Windows and Debian for both changed files. The skill is user-level, outside the course repo.
+- Pushed 03f55f9 through d7b70a0 in order. Verified origin/main. Pre-existing untracked .obsidian untouched.

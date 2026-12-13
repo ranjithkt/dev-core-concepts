@@ -135,3 +135,5 @@ Draft through the remaining chapters, capstone, notation page and glossary compl
 Full 27-page build and baseline comparison passed. 59 revised/new section bodies including 21 chapters and two reference aids. Rechecking link navigation at both screen sizes.
 
 Full before/after and device checks passed. After reviewing screenshots, give the memory problem before the cache dimensions and derive the gated width before the first summary table.
+
+Status #29 complete. Feature-weight lesson at Chapter 02 #weights. 60 section bodies revised or added in 23 pages from Chapter 02 through Chapter 22, glossary and notation. All 21 chapter commits published through d7b70a0. Both write-course installations updated.
