@@ -180,6 +180,7 @@ def build(N) -> dict:
             p(
                 "In **self-attention**, every token is at once a querier, a key and a value. Three learned matrices (Chapter 02's projections) produce the three roles from the same token vector:",
             ),
+            p(f"**Three roles means three sets of recipes.** Each token has {len(c['x'][0])} input features. We want a query with {len(c['q'][0])} entries, so its matrix needs {len(c['x'][0])} rows and {len(c['q'][0])} columns. The key needs the same output width because `score(query, key)` pairs matching coordinates. We also chose {len(c['v'][0])} entries for the value so the arithmetic fits here. That last width is independent. The key finds the record, the value is its payload."),
             figure(roles(), "Three projections of the same input. How to read it: the same token vector goes down three arrows, each multiplied by its own weight matrix. During training, $W^Q$, $W^K$ and $W^V$ learn what to look for, what to advertise and what to hand over."),
             eq(r"Q = X W^{Q}, \qquad K = X W^{K}, \qquad V = X W^{V}", None,
                r"$X$ is $n \times d_{\text{model}}$ (one row per token). With $W^Q, W^K$ of size $d_{\text{model}} \times d_k$ and $W^V$ of size $d_{\text{model}} \times d_v$, $Q$ and $K$ are $n \times d_k$ and $V$ is $n \times d_v$. In words: $d_k$ is how many numbers each query and key gets, $d_v$ how many each value gets. They are the paper's names for two more dials, and the authors set both to 64, smaller than a token's 512 (Chapter 09 explains the 64)."),
@@ -226,6 +227,7 @@ def build(N) -> dict:
         section(
             "weights", "⚖️ Step 2: scores become weights", "Softmax along each row",
             p("The row for “the” tells us that “cat” outranks “sat”. It doesn't yet tell us how to mix them. Raw scores can be negative and needn't add up to a whole. **How much of the mix should each word get?** This is the other job for Chapter 04's softmax."),
+            p("**Which weights?** We loaded the learned query and key matrices before seeing the sentence. Now we are about to compute a fresh set of mixing shares from this sentence's scores. We call those shares attention weights. Changing the words can change every share without changing the model's stored parameters."),
             p("Each row goes through softmax (Chapter 04): positive weights that sum to 1. (For now we skip the paper's $\\sqrt{d_k}$ scaling; Chapter 08 adds it and explains why it is needed.) All three rows, step by step:"),
             table(
                 ["Query row", "Scores", "e^score", "Row total", "Weights = e^score ÷ total"],
@@ -241,6 +243,7 @@ def build(N) -> dict:
         section(
             "output", "🥣 Step 3: blend the values", "A weighted average of the value vectors",
             p("Try handing the row of weights to the next layer. It tells us where “the” looked, but it contains none of the features we went looking for. Now we fetch the **values**. Multiply each value vector by its share, then add the contributions one coordinate at a time."),
+            p(f"One query has a share for each of the {len(tok)} candidates. Each candidate supplies {len(values[0])} value coordinates. Combine the first coordinates using those shares, then the second coordinates. That gives {len(values[0])} output numbers for that query. Repeat for all {len(tok)} queries. The answer keeps the **number of queries** and the **width of a value**."),
             p(r"Finally each token's output is the weighted sum of all value vectors, using its row of weights: output $=$ weights $\times V$, a $(n \times n)(n \times d_v) = n \times d_v$ matmul."),
             figure(blend(N), "Row “the” worked out. Same recipe for every row, all rows in one matrix multiplication."),
             p("All three rows, with every term:"),
