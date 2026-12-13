@@ -108,6 +108,9 @@ def build(N) -> dict:
     assert h * per_head + w_o == c["eight_heads_64_block"] == c["one_head_512_block"]
     single = sorted(rows_a, key=lambda r: r[1]["h"])[0]
     blend = [0.5 * a + 0.5 * b for a, b in zip((1, 0), (0, 1))]
+    per_key, per_value = paper.TABLE3_BASE["d_k"], paper.TABLE3_BASE["d_v"]
+    assert h * per_key == h * per_value == d
+    assert d * h * per_key == w_o and h * per_value * d == w_o
     sections = [
         section(
             "why", "🐙 Why more than one head", "What gets lost when we blend several clues?",
@@ -122,7 +125,12 @@ def build(N) -> dict:
         section(
             "equations", "📐 The equations", "Project, attend in parallel, concatenate, project again",
             p("If we ran the same attention function several times on the same inputs with the same weights, we'd get copies of the same answer. Each head needs its **own learned way of forming queries, keys and values**. How much room should we give each head before we join their answers?"),
-            p("Where do the paper's 8 heads and 64 numbers come from? Two more of the authors' dials. They chose $h = 8$ heads and divided the output width evenly among them. That gives 512 ÷ 8 = 64 numbers per head, the $d_k = d_v = 64$ you met in Chapter 07. **Every head can use all 512 input features** when it builds its own 64-number vectors. Why 8? They tried 1, 4, 16 and 32 as well and kept the one that did best (the last section of this chapter). Here are the two equations the paper writes for it (section 3.2.2):"),
+            p("Where do the paper's 8 heads and 64 numbers come from? Start with the authors' choice of how many heads to run. They chose $h = 8$ heads and divided the output width evenly among them. That gives 512 ÷ 8 = 64 numbers per head, the $d_k = d_v = 64$ you met in Chapter 07. **Every head can use all 512 input features** when it builds its own 64-number vectors. Why 8? They compared 1, 4, 8, 16 and 32 heads. The 8-head and 16-head variants tied on development BLEU at the reported precision (Table 3 below). We'll read the authors' two equations in section 3.2.2 after accounting for the sizes."),
+            p(
+                f"**Track one job at a time.** One head builds queries with a [weight matrix like the one in Chapter 02](02-vectors-matrices.html#weights). Its rows read {d} existing features. Its columns make {per_key} new query features. Lay the {h} heads' query matrices side by side and you get {d} × ({h} × {per_key}) = **{d} × {h*per_key}**. One big multiplication gives the same answers as the smaller ones. The columns are still grouped by head.",
+                f"**A different square matrix appears at the exit.** Each head has now retrieved {per_value} value features. Join those answers horizontally, keeping one row per token. That supplies {h} × {per_value} = {h*per_value} inputs to the output mixer. Its {d} columns make a new row the right width for the shortcut. This matrix has the same shape as the combined query weights. It learns a different job.",
+                "Read $W^O$ as the output mixer. The letter O means output. In the paper's next formula the inputs named Q, K and V still need their head-specific projections. In Chapter 07 those names already referred to the projected rows, so we could go straight to scoring.",
+            ),
             eq(r"\text{MultiHead}(Q, K, V) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)\, W^{O}"),
             eq(r"\text{head}_i = \text{Attention}(Q W_i^{Q},\; K W_i^{K},\; V W_i^{V})"),
             table(
@@ -188,7 +196,7 @@ def build(N) -> dict:
                 (heatmap(c["head1_weights"], tok, tok, "Head 1 weights", cell=62, digits=3, hi="purple"), "Head 1: “the” looks at “cat”, “sat” looks at itself."),
                 (heatmap(c["head2_weights"], tok, tok, "Head 2 weights", cell=62, digits=3, hi="coral"), "Head 2: a different pattern; everyone leans toward “sat”."),
             ),
-            p(f"Read across “the”. Head 1 sends {c['head1_weights'][0][1]:.1%} to “cat”, while head 2 gives “cat” only {c['head2_weights'][0][1]:.1%} and favours “sat” at {c['head2_weights'][0][2]:.1%}. The input token didn't change. Each head learned its own comparison in the real architecture. Here we chose the two projections ourselves to make the difference visible."),
+            p(f"Read across “the”. Head 1 sends {c['head1_weights'][0][1]:.1%} to “cat”, while head 2 gives “cat” only {c['head2_weights'][0][1]:.1%} and favours “sat” at {c['head2_weights'][0][2]:.1%}. The input token didn't change. In a trained model, each head learns its own comparison. Here we chose the two projections ourselves to make the difference visible."),
             p(f"**Concatenate.** Each token's output is its head 1 output followed by its head 2 output. For “the”: {vec(h1[5][0], lambda x: f'{x:.3f}')} from head 1 and {vec(h2[5][0], lambda x: f'{x:.3f}')} from head 2 give the 4-number row {vec(concat[0], lambda x: f'{x:.3f}')}."),
             figure(heatmap(c["output"], tok, ["h1·1", "h1·2", "h2·1", "h2·2"], "Concat(head₁, head₂) W^O", cell=64, digits=3, hi="teal"),
                    "Output: columns 1-2 come from head 1, columns 3-4 from head 2 (W^O = I here; a learned W^O would mix them, so that later layers can combine what different heads found)."),
@@ -230,8 +238,9 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Multi-head attention",
             quiz(
+                (f"Both the packed query matrix and the final mixer have shape {d} × {d}. Are they the same weights?", f"No. The query matrix produces {h} sets of {per_key} question features. The other takes {h} sets of {per_value} returned features and mixes them into the next {d}-feature row. Matching sizes don't imply shared parameters."),
                 ("With d_model = 512 and h = 8, what are d_k and d_v?", "512 / 8 = 64 each."),
-                ("Why does going from 1 head to 8 not increase the parameter count?", "Each head projects to a 64-wide subspace instead of 512; eight 512 × 64 matrices add up to one 512 × 512. W^O stays 512 × 512 either way."),
+                ("Why does going from 1 head to 8 not increase the parameter count?", "Each head projects to a 64-wide subspace instead of 512; putting eight 512 × 64 matrices side by side gives the same number of weights as one 512 × 512 matrix. W^O stays 512 × 512 either way."),
                 ("What is W^O for?", "After concatenating the heads (n × 512), W^O mixes their outputs into one representation per token, letting information found by different heads combine."),
                 ("Why did 32 heads do worse than 16 in Table 3?", "The experiment does not isolate the cause (h, d_k and d_v change together), but a plausible contributor is that each head becomes only 16 wide, and rows (B) show that a small d_k hurts. There seems to be a sweet spot between many views and sharp views."),
             ),
