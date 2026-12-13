@@ -104,6 +104,7 @@ def build(N) -> dict:
         section(
             "three", "🎭 Three jobs", "The same attention function, wired three ways (§3.2.3)",
             p("When the translator is about to write “Katze”, it can read the whole English sentence and the German prefix “Die”. During training we also have the correct German answer on disk. **Which parts may reach the prediction?** In each panel, find the word asking the question and the positions it can consult."),
+            p("**Which two sizes belong on the mask?** The mask answers “may this query use that key?” Give it a row per question and a column per candidate. It covers the score grid. It doesn't need a column per feature. Changing the token width would change the work in `score`, but leave the list of forbidden pairs intact."),
             figure(three_uses(), "Left: the encoder lets every source token see every other. Middle: the decoder lets each target token see only itself and earlier tokens. Right: decoder queries look at the encoder's output. How to read it: each line is one allowed (query, key) pair; the arrow points from the key that is read to the query that reads it."),
             table(
                 ["Use", "Q from", "K, V from", "Mask", "Score grid shape"],
@@ -115,6 +116,7 @@ def build(N) -> dict:
                 note="During full-sequence training the self-attention grids are square; the cross-attention grid is n_tgt × n_src, rectangular whenever the two lengths differ. The paper's §3.2.3 says the cross-attention queries “come from the previous decoder layer”; in Figure 1 (and in our code) they are the output of the same layer's first Add & Norm, which itself started from the previous layer.",
             ),
             p(f"**Counted on a real pair.** Translating “{' '.join(src)}” while the decoder reads “{' '.join(tgt_in)}”: encoder self-attention connects {n_s} × {n_s} = {n_s * n_s} pairs; decoder masked self-attention connects only the lower triangle of {n_t} × {n_t}, {' + '.join(str(i) for i in range(1, n_t + 1))} = {n_t * (n_t + 1) // 2} pairs; encoder-decoder attention connects every target position to every source word, {n_t} × {n_s} = {n_t * n_s} pairs. Inside each decoder layer the order is: look back at the German written so far (masked self-attention), then consult the English (cross-attention), then think per token (the feed-forward layer, Chapter 11). All 6 decoder layers consult the same final encoder output."),
+            p(f"For the example above, the decoder still has a {n_t} × {n_t} grid with {n_t*n_t} potential pairs. Only {n_t*(n_t+1)//2} are allowed. The remaining {n_t*(n_t-1)//2} are blocked. A dense implementation may still calculate those entries before masking them. **Grid size, allowed connections and arithmetic are three different counts.**"),
             quote("§3.2.3 Applications of Attention in our Model", "In \"encoder-decoder attention\" layers, the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder. This allows every position in the decoder to attend over all positions in the input sequence."),
         ),
         section(
