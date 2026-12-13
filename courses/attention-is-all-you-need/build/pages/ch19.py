@@ -114,6 +114,17 @@ def build(N) -> dict:
     sw_rows, sw_out = swiglu_rows(c)
     prompt = ["Translate", "to", "German", ":", "The", "cat", "sat", ".", "German", ":"]
     answer = ["Die", "Katze", "saß", ".", "<eos>"]
+    offset_cases = []
+    for offset in (0, sum(r_row) / len(r_row)):
+        row = [x + offset for x in r_row]
+        mean = sum(row) / len(row)
+        spread = math.sqrt(sum((x-mean)**2 for x in row)/len(row) + 1e-5)
+        rms = math.sqrt(sum(x*x for x in row)/len(row) + 1e-5)
+        offset_cases.append((row, (row[0]-mean)/spread, row[0]/rms))
+    assert math.isclose(offset_cases[0][1], c["layer_norm"][0][0])
+    assert math.isclose(offset_cases[0][2], c["rms_norm"][0][0])
+    assert math.isclose(offset_cases[0][1], offset_cases[1][1])
+    assert not math.isclose(offset_cases[0][2], offset_cases[1][2])
     sections = [
         section(
             "tree", "🧬 What happened next", "One paper, three families",
@@ -160,6 +171,7 @@ def build(N) -> dict:
                     ["Biases, dropout", "FFN biases (eq. 2) and LayerNorm shifts; attention projections written without biases (implementations often add them); dropout 0.1", "usually no biases at all; little or no dropout in pretraining", "huge datasets rarely overfit; fewer parameters to tune"],
                 ],
             ),
+            p("**Separate placement from the choice of norm.** Give the sub-layer a simple job for a moment, returning all zeros. In the original Post-LN block the result is still Norm(x). In a Pre-LN block the result at the addition is exactly x. This little test isolates the shortcut even if both implementations use the same normalisation function."),
         ),
         section(
             "norms", "📏 RMSNorm", "Can we rescale a row without centring it?",
@@ -173,8 +185,14 @@ def build(N) -> dict:
             table(
                 ["Input row", "LayerNorm", "RMSNorm"],
                 [[", ".join(f"{v:g}" for v in c["norm_row"][0]), ", ".join(f"{v:.3f}" for v in c["layer_norm"][0]), ", ".join(f"{v:.3f}" for v in c["rms_norm"][0])]],
-                note="LayerNorm centres the row (mean 0); RMSNorm only rescales it (with a positive γ, all positive stays all positive). In practice models trained with either work about equally well, and RMSNorm is cheaper.",
+                note="For the neutral scale and shift used here, the LayerNorm result is centred at zero. RMSNorm rescales the original entries and preserves their signs. A learned multiplier can change that behaviour.",
             ),
+            p("**Try adding the same offset to every entry.** Think of sensors whose readings all jumped by the same amount. Is that jump a calibration error or a signal you need? Add the original mean to each entry for the second row. Use the same two rules with the learned multipliers set to one and shifts to zero."),
+            table(
+                ["Input", "LayerNorm, first feature", "RMSNorm, first feature"],
+                [[vec(row), f"{centred:.3f}", f"{rms:.3f}"] for row, centred, rms in offset_cases],
+                note="Subtracting the mean removes a shared offset exactly. RMSNorm changes the scale but still sees that offset. Whether that helps the model is a question for a trained comparison.",
+            ) | {"minWidth": 320},
             code_pair("modern.rs", "rms_norm", "modern.py", "rms_norm"),
         ),
         section(
@@ -224,6 +242,7 @@ def build(N) -> dict:
             ),
             code_pair("modern.rs", "rope", "modern.py", "rope",
                       note="Interleaved pairing (2i, 2i+1), matching Chapter 12. Several libraries instead pair dimension i with i + d/2 (“rotate half”); it is the same idea with the coordinates arranged differently, so weights trained one way need converting."),
+            p("What was held fixed in that test? The query and key **before** rotation. If you insert a word into a real prompt, earlier layers can change the contents of both vectors. Keeping their separation the same preserves the relative rotation. It doesn't promise the same prediction for a different prompt."),
         ),
         section(
             "sizes", "📐 Then and now", "The paper's base model next to a 2024 open model",
