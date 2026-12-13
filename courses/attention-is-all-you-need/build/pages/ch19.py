@@ -125,6 +125,11 @@ def build(N) -> dict:
     assert math.isclose(offset_cases[0][2], c["rms_norm"][0][0])
     assert math.isclose(offset_cases[0][1], offset_cases[1][1])
     assert not math.isclose(offset_cases[0][2], offset_cases[1][2])
+    model_in = len(c["swiglu_x"][0])
+    middle = len(c["swiglu_w_up"][0])
+    assert all(len(c[key]) == model_in and all(len(r) == middle for r in c[key]) for key in ("swiglu_w_up","swiglu_w_gate"))
+    assert len(c["swiglu_w_down"]) == middle and len(c["swiglu_w_down"][0]) == model_in
+    assert 2*4096*(4*4096) == c["ffn_params_relu_d4096"] == c["ffn_params_swiglu_d4096"]
     sections = [
         section(
             "tree", "🧬 What happened next", "One paper, three families",
@@ -160,6 +165,7 @@ def build(N) -> dict:
             "block", "🔧 The modern block", "Six swaps since 2017",
             p("Removing the separate reader explains why cross-attention disappears. It doesn't explain the other differences you'll see in modern model code. Put a finger on the bottom of each stack and follow one token upward. Notice whether it meets normalisation before or after attention. That's the first of several changes we can make independently."),
             figure(blocks(), "How to read it: data flows from the bottom up in both stacks. Left: the paper's decoder layer. Right: the block of a typical open 2024 decoder-only model. Same skeleton, different parts."),
+            p("One entry in the comparison deserves a quick derivation. Call the width of a token d. The original feed-forward block uses two weight matrices joining d features to 4d and back. A gated block adds a third matrix. To keep a similar number of weights, we shrink the intermediate width to two thirds of 4d, or about 8d/3. We'll do the multiplication in the activation example below."),
             table(
                 ["Part", "2017 paper", "Typical 2024 open LLM", "Why it changed"],
                 [
@@ -210,9 +216,11 @@ def build(N) -> dict:
                 note="How to read it: for big positive inputs all three pass the input through; for big negative ones all three give about 0. The difference is near 0, where ReLU has a hard corner and the other two bend smoothly, and even dip slightly below 0. Values from the crate; ReLU and SiLU re-derived here.",
             ),
             p("Now give each hidden feature a volume control. One projection proposes a feature value. A second projection of the same input, passed through SiLU, supplies a multiplier for it. This is a **gate**. Unlike a simple on/off switch, the multiplier can even reverse the sign. Follow the two branches until they meet at the element-by-element multiplication."),
+            p(f"**Follow the shapes of the miniature below.** Our token row has {model_in} coordinates. We chose {middle} intermediate features. To gate each feature with its own number, the up branch and the gate branch each need {model_in} × {middle} weights. Multiplying corresponding entries keeps {middle} slots. A final {middle} × {model_in} matrix returns us to the original width."),
             eq(r"\text{SwiGLU}(x) = \big(\text{SiLU}(x W_{\text{gate}}) \odot x W_{\text{up}}\big)\, W_{\text{down}}", None,
                r"Two parallel projections; one, passed through SiLU, gates the other element by element. Three matrices instead of two, so the hidden width is shrunk to about $\tfrac{8}{3}d$ to keep the parameter count equal."),
-            p(f"Parameter check at $d = 4096$: a ReLU FFN with $d_{{ff}} = 4d$ has $2 \\cdot d \\cdot 4d$ = {c['ffn_params_relu_d4096']:,.0f} weights; SwiGLU with $d_{{ff}} = \\tfrac{{8}}{{3}}d$ has $3 \\cdot d \\cdot \\tfrac{{8}}{{3}}d$ = {c['ffn_params_swiglu_d4096']:,.0f}. The same budget, spent on a gate. That is the ideal: $\\tfrac{{8}}{{3}} \\times 4096$ is not a whole number, so real models round, for example LLaMA 7B's hidden width of 11,008 gives {3 * 4096 * 11008:,} weights, slightly more."),
+            p("**Check the fraction in the comparison table.** Ignore biases and compare weights only. The old design uses two maps between d and 4d, costing 8d² weights. Give the gated version a hidden width m. Its two outward maps and one return map cost 3dm. Set the budgets equal and divide by 3d to get m = 8d/3. That's a budget choice. Nothing in the gate demands that particular width."),
+            p(f"For a larger example, choose a model width of $d = 4096$. This is the width used in the LLaMA 7B example below. A ReLU FFN with $d_{{ff}} = 4d$ has $2 \\cdot d \\cdot 4d$ = {c['ffn_params_relu_d4096']:,.0f} weights; SwiGLU with $d_{{ff}} = \\tfrac{{8}}{{3}}d$ has $3 \\cdot d \\cdot \\tfrac{{8}}{{3}}d$ = {c['ffn_params_swiglu_d4096']:,.0f}. The same budget, spent on a gate. That is the ideal: $\\tfrac{{8}}{{3}} \\times 4096$ is not a whole number, so real models round, for example LLaMA 7B's hidden width of 11,008 gives {3 * 4096 * 11008:,} weights, slightly more."),
             p(f"**One row through SwiGLU**, with the crate's small random weights ($d = 4$, hidden width 6). Each hidden unit computes a gate and an “up” value from the same input row, squashes the gate with SiLU, and multiplies:"),
             table(
                 ["Hidden unit", "Gate x·W_gate", "SiLU(gate)", "Up x·W_up", "SiLU(gate) × up"],
@@ -247,6 +255,7 @@ def build(N) -> dict:
         section(
             "sizes", "📐 Then and now", "The paper's base model next to a 2024 open model",
             p("How much changed in seven years? Here is the paper's base model, with the settings you met chapter by chapter, next to an openly documented 2024 model whose makers published its configuration, so we can compare real numbers instead of rumours:"),
+            p("A model name such as “8B” gives an approximate count of learned numbers across the whole network. It doesn't tell you how many features one token carries. For that, find the model width. Then read the head counts and intermediate width as separate architecture choices, just as you did for the original Transformer."),
             table(
                 ["", "Transformer base (2017)", "LLaMA 3 8B (2024, public config)"],
                 [
