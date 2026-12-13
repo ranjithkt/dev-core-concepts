@@ -101,7 +101,7 @@ def build(N) -> dict:
         section(
             "equation", "⚖️ Equation 1", "Every symbol, named",
             p("In Chapter 07, “the” gave more weight to “cat” than to “sat”. A wider model adds up more terms in each dot product. **Should adding coordinates make attention more certain, even before the model has learned anything useful?** If the gaps between scores grow, softmax can give almost the entire mix to one word. Look for the division just before softmax that keeps this effect in check."),
-            p("The authors call this operation **scaled dot-product attention** and number it equation 1, in their section 3.2.1. If you followed Chapter 07, you already know all of it except one small division, which is what this whole chapter is about:"),
+            p("The authors call this operation **scaled dot-product attention** and number it equation 1 in section 3.2.1. Find $QK^T$ in the numerator. That's our familiar grid `S`. Each cell still starts as `score(Q[i], K[j])`. The new step divides every raw score by the same number before softmax sees the row."),
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
             p("Read it from the inside out, the way the computer runs it: multiply $Q$ by $K^T$, divide every entry by $\\sqrt{d_k}$, softmax each row, multiply by $V$. In type-signature terms it is `fn attention(q: [n_q × d_k], k: [n_k × d_k], v: [n_k × d_v]) -> [n_q × d_v]`: one output row per query, as wide as a value."),
             table(
