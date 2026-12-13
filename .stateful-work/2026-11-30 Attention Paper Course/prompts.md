@@ -155,3 +155,6 @@ attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-b53c99a5-8054-4db3-8b95-e4b41
 [Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-0da7c696-8536-4bd1-8e85-e5816fbfc2e8.png]
 
 [Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-b53c99a5-8054-4db3-8b95-e4b419305a69.png]
+
+## [#29] 2026-12-13 14:29
+Ok one more thing. Until that section, I only know about features/dimensions, so each point in paper has been chosen to have 512 features or dimensions. But then all of a sudden it mentions about 512 x 512 weights, where did that come from? We need some introduction on why we have that matrix when we have 512 dimensions. Once you do that, update write-course accordingly and also make these kinds of changes across the rest of the sections in the course accordingly. Go.

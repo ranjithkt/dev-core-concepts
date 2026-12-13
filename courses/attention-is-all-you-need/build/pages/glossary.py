@@ -13,6 +13,7 @@ TERMS = [
     ("Additive attention", "Bahdanau's scoring with a small network, tanh(qW₁ + kW₂) · v (row vectors q and k).", "06"),
     ("Anaphora resolution", "Working out what a pronoun refers to (Figure 4).", "18"),
     ("Attention", "A differentiable lookup: weights from query-key similarity, output = weighted sum of values.", "07"),
+    ("Attention weight", "A share computed for one query and key in the current input, distinct from the learned weights that produced those vectors.", "07"),
     ("Autoregressive", "Generating one token at a time, each conditioned on the ones before.", "01"),
     ("Backpropagation", "Computing every gradient by applying the chain rule backwards through the network.", "03"),
     ("Batch", "The group of examples processed for one parameter update (about 25,000 + 25,000 tokens in the paper).", "15"),
@@ -82,6 +83,7 @@ TERMS = [
     ("Transformer", "The attention-only encoder-decoder architecture introduced by the paper.", "13"),
     ("Vanishing gradient", "Gradients shrinking exponentially through many steps or layers.", "06"),
     ("Warmup", "Increasing the learning rate gradually at the start of training (4,000 steps in the paper).", "15"),
+    ("Weight matrix", "For a dense map acting on a row, one row per input feature and one column per output feature. [Try changing the counts](chapters/02-vectors-matrices.html#weights).", "02"),
     ("Weight tying", "Using one matrix for the input embeddings and the output projection.", "05"),
     ("Word-piece", "A subword tokenizer similar to BPE, used for the paper's English-French model.", "01"),
 ]

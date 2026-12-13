@@ -298,3 +298,44 @@
 - Baseline 700d994 failed the same-call test at #dot and #matmul. The revised version passes there and at #transpose. PyTorch confirmed all four named cells, all four integer example cells and the nine QKᵀ entries plus scaling. Top right is 0.465, then 64 with fresh inputs, then 6 in the sentence example. Omitting the transpose gives 0.69 in the named grid.
 - Original element comparison caught missing inline QKᵀ, i, j and n × n in Chapters 06 and 07. Restored them and repeated all checks. Full isolated build 27 pages, zero issues. Original maths, figures, code, quotations, quizzes and anchors retained. All links and colours scanned, no port used.
 - Edge: 380px tap and 950/2000px mouse, all four selections, arrow keys and correct highlighted source row and candidate column. Verified the chapter links and the rendered mobile and desktop examples. Installed four byte-identical outputs and removed the scratch folder. Added the representation continuity lesson to write-course on Windows and Debian (matching SHA256 88941edb690d0738f838062fdb7c0b202676d912f68d94bccc98f6855bc38694).
+
+## #29 before the first content edit
+- Baseline f416cf7. Chapter 02 #matmul uses 512 × 512 before introducing weights. The first cost example uses a 25-token input. #sentence presupposes a weight. #projection finally defines one. The previous #cosine cost paragraph previews the per-head width without showing the choice.
+- Reader knows feature coordinates and score(question, candidate). Keep the same row and replace a candidate by a column of coefficients. Trace one output and add a column independently of the inputs. A square map may change every coordinate. Doubling the token rows changes work, not the learned matrix. Distinguish learned parameters, activations and computed attention weights.
+- Authority: v7 local PDF §3.1 gives model-width outputs for residual addition. §3.2.2 has per-head d_model × d_k or d_v and W^O of h*d_v × d_model. §3.3 gives inner width 2048. Check these against TABLE3_BASE and the existing companion. The base 512 input and 512 output are separate counts. W^O and packed queries may share a shape without sharing a job.
+- Scope: Ch02 through the capstone, including reference and quiz links. Numeric facts with an existing adequate derivation stay put. Avoid generic intros. The next reader must be able to derive a first unexplained quantity. Verify from the same inputs if a nearby caption or table disagrees. No new training or code path needed.
+- write-course: the unit rule alone allowed two individually named axes to appear combined without derivation. Put the general rule in the entry point and worked guidance in the craft reference on both OS. Respect controlling source and learner level, avoid repeating familiar derivations. Preserve other skill content and links.
+- Build in a private copy only. Resume from the verified sources, retain the named score grid, cosine triangles, quotes and existing examples. Compare local content to the baseline before copying generated files. No server, no change to the kit.
+
+|Check|Expected evidence|
+|---|---|
+|First-use order|Readable problem and example before the square matrix and operation counts|
+|Counterexamples|Changing output width changes columns. Changing number of tokens changes rows and arithmetic but no learned weights|
+|Arithmetic|Independent tensor products for the teaching examples, real projection and feed-forward counts agree with the paper and companion|
+|Rendering|Earlier links and controls work, no page overflow, table and feature labels visible on desktop and phone|
+|Delivery|Chapter sources and outputs pushed with the task record. Both skill copies equivalent|
+
+## #29 primary example
+- Weight recipes reuse score(cat, column). Change output count from one through three at fixed input width and change token count independently. Counts cross-check the companion parameter budget. Cost example now follows derivation and identifies the output projection.
+- A read command hit quoting in the tool wrapper and was rerun. One refinement patch missed a changed string, so inspect the actual source and reapply only outstanding changes.
+
+## #29 first results
+- Checked six feature mixer states via click/touch at 2000, 940 and 380 CSS pixels, as well as keyboard, old score radio and weight table. All computed rows matched. Added explicit purpose to the heading after reviewing the first screenshots. Corrected runner order: the first example uses just cat and two outputs.
+- Both SKILL.md copies SHA256 ee8f824c4e548d950ca923fcfa3f66615a7e239456cd9d05cc81e913d31a5710 and both craft references d3d92dc597b07e0dc39550941a57095d850114911549660b64cb8cf2dae1963d. Verified Claude and Cursor linked reads including Debian, with no new links or copied harness definitions.
+- Ch03 to 08 now distinguish bias, examples, vocabulary vs positions, tied table orientation, input versus recurrent maps, independent value width, learned parameters versus mixing shares and score size versus work.
+
+## #29 intermediate checks
+- Ch02 through ch08 built with zero problems. Added a distinct role for each 512 in the packed per-head case and output mixer. Explained dense FFN counts, bias shapes, normalization vectors, masks and model history. The first batch preflight matched three tables in ch13 and wrote nothing. Scoped it to the stage table and reapplied.
+- Private copy helper refreshed generated HTML from the baseline before a partial render of 09 to 15. That set built, but links from 09 and 15 to the new #weights anchor failed on the old Chapter 02 copy. Rebuild all chapters together before copying anything back. No link exemptions.
+
+## #29 downstream
+- Ch16 to ch22 and lookup pages now separate sequence candidates from parameter counts, trainable maps from computed attention shares and stored parameters from FLOPs and cached states. Preflight narrowed the insertion to the named long-context table after detecting two choices. Full render completed with 27 pages and zero problems, including the crosslinks from 09 and 15.
+- The stronger preservation comparison noticed that moving the original ch02 real-scale examples reduced mentions of d_k and W^Q, W^K and W^V. Restore their exact names at their explanations before repeating the same checks.
+
+## #29 verification progress
+- Reintroduced the explanatory inline W^Q, W^K, W^V, d_k and h next to their actual jobs. Compared with f416cf7: first-use check fails before, passes now. All 27 rendered cleanly. Retained all old formula fragments, code, quotes, original diagrams and anchor targets.
+- PyTorch independently checked all six toy outputs, four dense widths, head concatenation and counts for output projection (262144), attention block (1048576), FFN (2099712), LayerNorm (1024). Changing d_k to 16 saves 7077888 weights, matching the Chapter 13 companion model. Cache size check passed.
+- Wide navigation test initially matched the existing ch07#weights link in ch22. That link genuinely points to Chapter 07 attention weights, whereas the new one points to ch02 learned weights. Rerunning with both document names and checking both independently.
+
+## #29 layout results
+- Final two-width sweep before polish: no overflow, 42 quiz interactions, 7 incoming feature-weight links per width, old Chapter 07 link reached too. All six mixer combinations via pointer and keyboard, earlier score lab independent, both new tables fit. Reviewed representative rendered sections. Screenshot of Chapter 21 showed the new dimensions ahead of the motivating question. Restored question-first order and gave the Chapter 19 summary fraction an early explanation.

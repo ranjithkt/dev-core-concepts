@@ -3,7 +3,7 @@
 import math
 import random
 
-from lib import course, score_grid
+from lib import course, paper, score_grid, weight_demo
 from lib.core import bullets, callout, code_pair, code_text, eq, figure, figures, menu, p, quiz, section, table
 from lib.svg import Svg, heatmap
 
@@ -269,6 +269,18 @@ def build(N) -> dict:
     assert not close(wrong, scores[0][1])
     example_row = [int(v) for v in c["matmul_a"][0]]
     example_col = [int(row[1]) for row in c["matmul_b"]]
+    settings = paper.TABLE3_BASE
+    width, heads = settings["d_model"], settings["h"]
+    per_key, per_value = settings["d_k"], settings["d_v"]
+    combined = heads * per_value
+    assert width == combined and width == heads * per_key
+    assert width * (heads * (2 * per_key + per_value) + combined) == N["ch13"]["base"]["attention_block"]
+    n = 25  # Same illustrative sentence length throughout the chapter.
+    square = combined * width
+    recipes = weight_demo.RECIPES
+    sample = weight_demo.outputs(cat)
+    assert close(sample[0], cat[0] + cat[1]) and close(sample[1], cat[0] - cat[1])
+    assert close(sample[2], cat[1])
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
@@ -318,7 +330,7 @@ def build(N) -> dict:
             p(f"**Keep these results together.** In candidate order `[kitten, car]`, the two calls give one row `[{first[0]}, {first[1]}]`. If we want to ask the same question about a different word, we can put its answers on the next row. That's the idea we'll use in [matrix multiplication](02-vectors-matrices.html#matmul)."),
             p(
                 f"**“Kitten” wins this comparison** because {g(kitten['dot'])} is larger than {g(car['dot'])}. Does that mean a {g(kitten['dot'] * 100)}% chance of kitten? 🐈 No. A score can be negative or greater than one. It only makes sense as a preference when you compare it with the other scores for the same question.",
-                "Back to the tired cat. “It” and “cat” can go together even though they mean different things. For this comparison, the model learns to make two kinds of vector. A **query** describes what a token is looking for. A **key** describes what a candidate offers. Attention takes the dot product of the query for “it” with the key for “cat”, then with the key for “mat”, and so on. Chapter 07 shows how it turns those scores into weights.",
+                "Back to the tired cat. “It” and “cat” can go together even though they mean different things. For this comparison, the model learns to make two kinds of vector. A **query** describes what a token is looking for. A **key** describes what a candidate offers. Attention takes the dot product of the query for “it” with the key for “cat”, then with the key for “mat”, and so on. Chapter 07 shows how it turns those scores into shares called **attention weights**. The shares depend on this sentence.",
                 r"**Now read the formula as a loop.** Call the two arrays $a$ and $b$. Both have $d$ entries. The index $i$ picks the same slot in each array. The big $\sum$ says “add up the products as $i$ runs from the first slot to the last”. That's the loop you just ran twice.",
             ),
             eq(r"a \cdot b = \sum_{i=1}^{d} a_i b_i = a_1 b_1 + a_2 b_2 + \dots + a_d b_d", None,
@@ -387,7 +399,7 @@ def build(N) -> dict:
               f"**What if we stretched “cat” instead?** Both candidates would get twice their original dot products, {g(2 * kitten['dot'])} for “kitten” and {g(2 * car['dot'])} for “car”. The ranking would stay the same because “cat” is the common search term. Stretching just one candidate was the revealing test.",
               "**Should we always ignore length?** The log example had a specific reason to discard scale. In a learned vector, length can carry information the model uses. It has no universal meaning such as confidence. The choice depends on what you want the score to do.",
               "**Does the Transformer use this score?** The original paper uses **scaled dot-product attention**. It divides a query-key dot product by the square root of the number of entries in a query. Both arrow lengths still affect the score. Chapter 08 explains that choice. Chapter 05 uses cosine similarity to explore which word vectors point in similar directions."),
-            p(f"**At the paper's scale** attention does not compare the full 512-number vectors. The authors first shrink each token to 64 numbers for the comparison (a size they call $d_k$; Chapter 09 explains why 64), so an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them for one round of comparisons, and the paper's model runs 8 rounds side by side (called “heads”, Chapter 09) in each of its 6 stacked encoder layers (Chapter 13): {25 * 25 * 8 * 6:,} dot products before the decoder, the half that writes the translation, even starts. Your laptop does not break a sweat. 😎"),
+            p("That leaves a question. We can score a pair once we have the two vectors. Who makes a useful query and key from the original token features? We'll use the same dot product for that, too."),
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
         ),
         section(
@@ -445,15 +457,48 @@ def build(N) -> dict:
             p(
                 "**Order matters.** A B is 2 × 2, but B A would be (3 × 2) @ (2 × 3) = 3 × 3: a different object entirely. Unlike ordinary numbers, A B and B A are usually not equal, and often only one of them type-checks.",
                 "That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1, the paper's section on attention). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️",
-                f"**At the paper's scale:** the authors' model multiplies every token's 512 numbers by 512 × 512 weight matrices again and again (the next section shows what such a multiplication does). One of them, for a 25-token sentence, is (25 × 512) @ (512 × 512): {25 * 512 * 512:,} multiply-adds. The authors trained on NVIDIA P100 graphics cards, a 2016 design, and the paper assumes each manages about 9.5 trillion floating-point operations per second (its footnote 5). A multiply-add counts as two, so that whole multiplication is about {2 * 25 * 512 * 512 / 9.5e12 * 1e6:.1f} microseconds of arithmetic.",
+                "So far each column of B held a candidate. What else could go in that slot? Try putting instructions for a calculation there. The same dot product can then build a new feature for a token.",
             ),
             code_pair("matrix.rs", "matmul", "basics.py", "matmul",
                       note="The Rust version is the triple loop in disguise: `n × p` outputs, each a sum over `m` products. Real libraries use the same math with cache-friendly blocking and thousands of GPU threads."),
         ),
         section(
+            "weights", "🎛️ Feature weights", "How do weights turn old features into new ones?",
+            p("**A token already has features. Why make more?** In “The cat sat on the mat because it was tired”, the vector for “it” needs to help find the animal it refers to. The vector for “cat” needs to help advertise a possible match. Those are different jobs. We can give the model a way to build new features from the ones it has. If all we wanted were the dot product of two ready-made vectors, we'd be done. We need weights here because we're asking the model to **build** the vectors first."),
+            p(
+                f"Let's practise the mechanics with deliberately simple rules. Take `cat = [{g(cat[0])}, {g(cat[1])}]`. We used `score(cat, candidate)` to compare words. This time we want two new features, the total of the coordinates and the gap between them. These toy rules illustrate the arithmetic. Training finds the useful rules for the translator.",
+                "**Start with just the total.** A dot product already multiplies matching entries and adds them. Give it `[1, 1]` as the second argument. The first 1 says “take all of f1”. The other says “take all of f2”. Those multipliers are **weights**. Their job is to say how much of each input goes into one new feature.",
+                f"`score(cat, [1, 1])` gives {dot_terms(cat, recipes[0][1])} = **{g(sample[0])}**. We used {len(cat)} weights for one output. Next try `score(cat, [1, −1])`. That gives {dot_terms(cat, recipes[1][1])} = **{g(sample[1])}**, the gap. Same input, different instructions. The two answers form a new row `[{g(sample[0])}, {g(sample[1])}]`.",
+                "**Put the recipes side by side.** Just as each candidate got a column in B, each new feature gets a column in a **weight matrix** we'll call `W`. Each row of W belongs to an input feature. Each cell tells you how strongly that input contributes to that output. Read across the f2 row. Its +1 adds f2 to the sum and its −1 subtracts f2 from the gap.",
+            ),
+            weight_demo.matrices(vecs, g),
+            p(
+                "**Try changing just one thing.** Select one output and only the sum column remains. Select three and the extra recipe `[0, 1]` simply copies f2. Then add “car” to the input. X and Y gain a row, but W stays exactly the same. The model uses the same recipes for every token in this operation. A weight is one multiplier in W. A feature is one number in the input or output row.",
+                f"**Why keep the same width if you're changing the features?** Compare `[{g(cat[0])}, {g(cat[1])}]` with `[{g(sample[0])}, {g(sample[1])}]`. Both rows fit the same array type. Inside, the coordinates now hold a sum and a gap. A square matrix can change every number. To copy the inputs instead, we could use `[1, 0]` and `[0, 1]` as our columns. The first keeps only f1, the second keeps only f2. The shape alone tells us nothing about which operation the weights perform.",
+                "**Who writes the recipes?** We chose these easy ones so you can check them by eye. In the Transformer, training starts with initial values and adjusts the weights using errors on examples (Chapter 03). Once trained, this matrix can be reused across sentences. The input features change with the text. The learned weights belong to the model. Keep them separate from the attention weights mentioned earlier. Those are shares the model calculates for the current sentence.",
+            ),
+            callout("🦀 Read the function signature first",
+                    "Imagine a function that takes `[input features]` and returns `[output features]`. A **dense** operation lets each output use every input. Give every input-output pair one weight, even when the value of a weight happens to be zero. So the matrix shape is **input features × output features**. A bias, introduced in Chapter 03, is a separate number per output when used."),
+            p(
+                f"**Where does the second {width} come from?** The authors chose {width} features per token for their base model. That tells us how many weights one recipe needs. It says nothing yet about how many recipes we want. Suppose the next part expects another {width}-feature row. We need {width} columns, each containing {width} weights. That's **{width} × {width} = {square:,} weights** in W. One token still comes out with only **{width} numbers**.",
+                "Keep the input fixed below and change just the number of outputs. Each additional output costs one more column.",
+            ),
+            table(
+                ["Outputs per token", "Shape of W", "Weights in W"],
+                [[str(out), f"{width} × {out}", f"{width*out:,}"] for out in (1, per_key, width, settings["d_ff"])],
+                note="Start at the top. One column produces one answer. Reading down the rows, only the output width changes. The first row is a thought experiment. The second makes a short query for attention. The third mixes the results from several heads. The last gives a layer more room to detect patterns before it shrinks the row again (Chapter 11).",
+            ) | {"minWidth": 320},
+            p(
+                f"**Where does the paper actually use the square one?** The authors run {heads} attention calculations in parallel, called **heads**. For each token, each head returns {per_value} numbers. Joining those results gives {heads} × {per_value} = {combined} inputs to a final mixing step. That explains the **first {combined}**.",
+                f"The authors want to add the mixed row back to the row that entered this attention block. That input had {width} numbers. To add the two rows coordinate by coordinate, the mixer must deliver {width} outputs. That's the **second {width}**. The paper calls this matrix $W^O$ in section 3.2.2. Chapter 09 shows the heads, and Chapter 11 shows the addition. A single head's query uses a different map, {width} inputs to {per_key} outputs.",
+                f"**Now give it a sentence.** For an example with {n} tokens, `Y = X @ W` means multiplying `({n} × {combined}) @ ({combined} × {width})` to get a `{n} × {width}` result. W still stores {square:,} weights. Using those weights on {n} rows takes {n} × {square:,} = **{n*square:,} multiply-adds**. The {n} counts how often we use the matrix. It never becomes part of W.",
+                f"**Why the hardware likes this.** The authors trained on NVIDIA P100 graphics cards. Their footnote 5 assumes about 9.5 trillion floating-point operations per second per card. Counting a multiply and an add separately gives {2*n*square:,} operations, or about {2*n*square/9.5e12*1e6:.1f} microseconds at that rate. That's an arithmetic estimate. It leaves out moving the data and starting the work.",
+            ),
+        ),
+        section(
             "sentence", "🧮 The sentence matrix", "One row per token in “the cat sat”",
             p(
-                "We've practised `score(question, candidate)` with two hand-picked lists. Where will those lists come from in a translator? Start with a single list, the tokens of the input sentence. Each token gets a row in a matrix called X. We'll make two different lists from X in a moment.",
+                "We can now get several features from a single row. Where will the questions and candidates for `score(question, candidate)` come from in a translator? Start with a single list, the tokens of the input sentence. Each token gets a row in a matrix called X. We'll make two different lists from X in a moment.",
                 "A **matrix** is a grid of numbers with a shape `rows × cols`. The paper's convention (and ours): **one row per token**. A sentence of $n$ tokens, each a $d_{\\text{model}}$-vector, is an $n \\times d_{\\text{model}}$ matrix. We now switch to the sentence “the cat sat” and use four small whole numbers per token so we can follow every calculation through Chapter 10. The new “cat” row belongs to this example. It replaces the earlier two-coordinate toy arrow.",
             ),
             figure(heatmap(x, tok, ["f1", "f2", "f3", "f4"], "X: the running example", cell=56, digits=0, hi="orange"),
@@ -462,7 +507,7 @@ def build(N) -> dict:
                 f"**Indexes.** $X_{{ij}}$ (code: `x[i][j]`) is token $i$'s feature $j$. Math counts from 1 (the paper's $x_1$ is the first token); code counts from 0 (`x[0]`). The tables in this course use 0-based positions like the code, so `x[1][3]` = {g(x[1][3])} is feature 4 of “cat”.",
                 "**Memory layout.** The crate's `Matrix` stores all `rows × cols` numbers in one flat `Vec<f64>`, row after row (**row-major**): element $(i, j)$ lives at index `i * cols + j`, the same layout as a C# `double[,]` or a C array. Reading along a row is a straight walk through memory, which is why “one row per token” is also the fast direction.",
             ),
-            p(f"Before multiplying anything, decide what the result should mean. We want to turn each token's list of features into a shorter list. Each new feature needs a weight for **every old feature**. If a row of inputs has {len(x[0])} entries but a recipe supplies only {len(q[0])} weights, what would you multiply the remaining entries by? That's why the inner sizes have to match. The symbol @ below means matrix multiplication."),
+            p(f"Let's make a query with {len(q[0])} features from each row of {len(x[0])}. We need {len(q[0])} recipes with {len(x[0])} weights each. So W must be {len(x[0])} × {len(q[0])}. If a row of inputs has {len(x[0])} entries but a recipe supplies only {len(q[0])} weights, what would you multiply the remaining entries by? That's why the inner sizes have to match. The @ below is the same matrix multiplication you just used."),
             callout("🦀 Shapes are types", "Treat shapes like types. `(3 × 4) @ (4 × 2)` type-checks; `(3 × 4) @ (2 × 2)` is a type error. Our Rust crate checks shapes at run time and returns an error naming both shapes:",
                     f"`{c['shape_error']}`",
                     "PyTorch does the same (`RuntimeError: mat1 and mat2 shapes cannot be multiplied`). In Rust you can even put shapes into the type itself with const generics, `Matrix<const R: usize, const C: usize>`, so the mismatch fails at compile time. We do not, because sentence lengths are only known at run time."),
@@ -472,16 +517,17 @@ def build(N) -> dict:
             "projection", "🔦 Projections", "Multiplying by a weight matrix is a learned transformation",
             p(
                 "Which inputs should go into `score(question, candidate)` for this sentence? Attention calls the first vector a **query** and the second a **key**. We have only one row per token in X. **How do we make different vectors for different jobs?** Use the same row-by-column operation again, this time with a column of instructions for building each new feature. That's a **projection**.",
-                "Multiplying the sentence matrix by a weight matrix $W$ transforms every token vector at once: $XW$ applies the same linear map to each row. If $W$ is $4 \\times 2$, every 4-number token becomes a 2-number token. The numbers inside $W$ are **parameters**: knobs the model learns during training (Chapter 03). The paper is full of these, all named $W$ with decorations: $W^Q$, $W^K$, $W^V$, $W^O$, $W_1$, $W_2$.",
+                "Multiplying the sentence matrix by a weight matrix $W$ transforms every token vector at once: $XW$ applies the same linear map to each row. If $W$ is $4 \\times 2$, every 4-number token becomes a 2-number token. The entries of $W$ are learned weights, also called **parameters**. The paper is full of these, all named $W$ with decorations: $W^Q$, $W^K$, $W^V$, $W^O$, $W_1$, $W_2$.",
                 f"**Read each column of W as a recipe.** Output feature $j$ is a weighted sum of the input features, with the weights taken from column $j$ of $W$. In our $W^Q$, column 1 is the recipe q1 = {recipe(wq, 0)} and column 2 is q2 = {recipe(wq, 1)}. A trained model's recipes mix every input feature with odd weights like 0.137 or -0.82; ours are 0s and 1s so you can follow along.",
                 "Here is the first projection of our running example. $W^Q$ turns each token into a **query** (Chapter 07 explains what a query is for):",
             ),
             p("The word **projection** is doing two jobs in this chapter. For cosine we measured a shadow along a particular line. Here each column asks a feature question such as “how much of f1 and f3 do I have together?” The columns can mix and rescale their inputs freely. We aren't dropping a perpendicular onto each column."),
             figures(
                 (heatmap(x, tok, ["f1", "f2", "f3", "f4"], "X", cell=50, digits=0, hi="orange"), "X (3 × 4)"),
-                (heatmap(wq, ["f1", "f2", "f3", "f4"], ["q1", "q2"], "W_Q", cell=50, digits=0, hi="teal"), "W^Q (4 × 2): learned weights"),
+                (heatmap(wq, ["f1", "f2", "f3", "f4"], ["q1", "q2"], "W_Q", cell=50, digits=0, hi="teal"), "W^Q (4 × 2): two hand-picked recipes"),
                 (heatmap(q, tok, ["q1", "q2"], "Q = X W_Q", cell=50, digits=0, hi="purple"), "Q = X W^Q (3 × 2)"),
             ),
+            p(f"**Trace the top-right cell again.** In the candidate grid, `S[0, 1]` asked how well the first question matched the second candidate. In this calculation `Q[0, 1]` uses the row for “the” and the second recipe. `score({[int(v) for v in x[0]]}, {[int(r[1]) for r in wq]})` gives {g(q[0][1])}. This number becomes one coordinate of the question we'll ask later."),
             p("Every row of $Q$, worked. Each cell is the token's row of $X$ dotted with one column of $W^Q$:"),
             table(
                 ["Token", "Row of X", "q1 = row · column 1", "q2 = row · column 2", "Row of Q"],
@@ -490,7 +536,7 @@ def build(N) -> dict:
             ),
             p(
                 f"**One recipe for every token.** The same $W^Q$ is used for “the”, “cat” and “sat”, and for every token of every sentence of any length. That is why a projection has a fixed number of parameters (here 4 × 2 = {len(wq) * len(wq[0])}) no matter how long the sentence is.",
-                f"**At the paper's scale** the input is a 512-number token and each query has 64 numbers (the authors' $d_k$ again; Chapter 09 explains the 64), so one $W^Q$ holds 512 × 64 = {512 * 64:,} learned numbers. The paper's model has its own $W^Q$, $W^K$ and $W^V$ for each of the 8 heads in every attention block. Chapter 13 adds them all up, and the total is less scary than it sounds.",
+                f"**At the paper's scale**, each query can use all {width} input features. The authors chose {heads} heads and gave each query {width} ÷ {heads} = {per_key} output features, a width they call $d_k$. One $W^Q$ therefore holds {width} × {per_key} = {width*per_key:,} learned numbers. Read the labels as job descriptions. $W^Q$ builds the question. $W^K$ builds the key with the same width $d_k$ so they can be compared. $W^V$ builds the content to retrieve, called a value. Chapter 09 explains the split.",
             ),
         ),
         section(
@@ -517,6 +563,8 @@ def build(N) -> dict:
                 "**Transposing is (almost) free.** No numbers need to move: a transpose only swaps which index walks along rows and which along columns. PyTorch's `k.T` returns a view of the same memory with its strides swapped, and BLAS libraries take a “transpose this operand” flag instead of copying.",
                 f"**At the paper's scale** a 25-token sentence gives a 25 × 25 score matrix for each head: {25 * 25:,} dot products of 64 numbers each. Double the sentence and the matrix quadruples; Chapter 14 is all about that square.",
             ),
+            p(f"**Three grids with different jobs.** For {n} tokens, one head uses a learned {width} × {per_key} matrix to make queries. The resulting queries have shape {n} × {per_key}. Matching them against the keys gives {n} × {n} scores. Only the first of those grids is stored in the model. The others are calculated for this sentence."),
+            p(f"The authors use {heads} heads in each of {settings['N']} encoder layers. With {n*n:,} pairs per head, that's {n*n*heads*settings['N']:,} dot products just for matching queries to keys in the encoder. A later chapter will also widen the token rows temporarily to {settings['d_ff']:,} features and bring them back. The final row of this reference table shows the two matrices for that round trip."),
             table(
                 ["Symbol in the paper", "Shape in the paper's base model (n tokens)", "What it is"],
                 [
@@ -529,6 +577,7 @@ def build(N) -> dict:
                 ],
                 note="You do not need to understand these yet. Come back to this table after Chapter 09 and every row will make sense. That is a promise, not a threat.",
             ),
+            p("**Why do more axes appear in code?** Start with one score grid, with questions down the side and candidates across the top. Keep a separate grid for each attention head. If the program handles several sentences together, it also needs one set of grids per sentence. To locate one score you now give four indices, `sentence, head, question, candidate`. Those extra indices select a grid. They don't change the dot product inside it."),
             callout("📦 Batches and tensors", "Real implementations stack many sentences into a **batch** and split attention into heads, so the arrays become 3-D or 4-D (`batch × heads × tokens × features`) and get called **tensors**. The math per sentence is exactly the 2-D math here; the extra dimensions just say “do this for many sentences at once”."),
         ),
         section(
@@ -546,6 +595,8 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Vectors and matrices",
             quiz(
+                (f"A token has {width} features. Does that tell you how many weights its next dense map needs?", f"You also need the number of outputs. A single output needs {width} weights. A query with {per_key} outputs needs {width*per_key:,}. Producing {width} outputs needs {square:,}. Count biases separately."),
+                (f"What happens to a {combined} × {width} weight matrix if we double the number of tokens?", f"It stays the same size. Its {square:,} learned numbers are shared across token positions. The output has twice as many rows and applying this particular map takes twice as many multiply-adds."),
                 ("We add a third candidate and keep the same two questions. Which cells change?", "Append the new candidate as a column of B. The result gains one column with a call for each question. Every previous raw score stays put. Later, softmax will redistribute the weights when it sees the new candidate."),
                 ("Which product gives a score for every pair of tokens, QKᵀ or KᵀQ?", "QKᵀ keeps both token axes. KᵀQ keeps both feature axes. With as many features as tokens, even the result sizes would look identical. Check what one cell sums over."),
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
@@ -564,11 +615,12 @@ def build(N) -> dict:
         lede="How can a word like “it” use a clue from “cat” earlier in a sentence? We'll give each token an array of numbers, score one pair, then score all the pairs at once. Along the way, you'll learn to read a matrix shape like a type signature. 📐",
         learn=[
             "compute a dot product and say what its sign and size mean",
+            "derive a weight matrix from the features a layer reads and the outputs it must produce",
             "multiply matrices and predict the result's shape like a type checker",
             "explain why Q Kᵀ contains every pairwise comparison",
         ],
         sections=sections,
         joke="There are 10 kinds of people: those who check matrix shapes, and those who get RuntimeErrors. 🧮",
     )
-    page["extraCss"] += score_grid.CSS
+    page["extraCss"] += score_grid.CSS + weight_demo.CSS
     return page

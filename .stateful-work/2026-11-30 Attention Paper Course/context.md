@@ -120,3 +120,18 @@ Chapter 02 uses two fixed lists through a new interactive score grid. The separa
 First interaction pass complete. Added orientation counterexample and carried the same coordinate through the original whole-number example.
 
 Status #28 verified. Chapter 02 #matmul contains the selectable score grid, with the same convention in Chapters 06, 07 and 08. Retained the original integer example, diagrams and cosine lesson.
+
+## #29 (2026-12-13) derive dimensions before using them
+Explain where 512 × 512 comes from, update write-course, apply principle from Chapter 02 through the rest of the course. Baseline f416cf7, owner's local v7 paper, prior score-grid convention, build/lib/paper.py, raw data and existing kit. Skills: write-course, stateful-work, agent-identity-common, powershell-syntax-gotchas.
+
+Chapter 02 #weights now follows #matmul and precedes #sentence. New private render passed. Final edits, skill and downstream pass pending.
+
+Ch02 example wired into source. write-course entry point and explanation-craft updated in both homes. Downstream pass applied through ch08, remaining ch09 to ch22 and lookup aids.
+
+Through ch15: explained projection widths, storage versus compute, mask geometry, hidden units and the training state for each weight. Validate using complete build with all cross-linked targets.
+
+Draft through the remaining chapters, capstone, notation page and glossary complete. Full build restored all cross-links. Check inline symbol continuity, formula equivalence and layout before delivery.
+
+Full 27-page build and baseline comparison passed. 59 revised/new section bodies including 21 chapters and two reference aids. Rechecking link navigation at both screen sizes.
+
+Full before/after and device checks passed. After reviewing screenshots, give the memory problem before the cache dimensions and derive the gated width before the first summary table.
