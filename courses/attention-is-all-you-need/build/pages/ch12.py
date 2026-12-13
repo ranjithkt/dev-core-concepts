@@ -187,6 +187,7 @@ def build(N) -> dict:
             ),
             code_pair("positional.rs", "sinusoidal", "layers.py", "sinusoidal",
                       note="The PyTorch version computes 1/10000^(2i/d) as exp(−ln(10000) · 2i/d): the same number, the way most implementations write it."),
+            p("**Why give different pairs different speeds?** A clock with only a minute hand shows nearly the same reading again an hour later. A slower hour hand helps distinguish those readings. Likewise, a fast pair can change noticeably between neighbours while a slower pair is useful over a longer span. The combination gives the network clues at several scales."),
         ),
         section(
             "relative", "🔄 Relative positions for free", "Why sines and cosines, and not just the position number",
@@ -208,6 +209,7 @@ def build(N) -> dict:
                               x_label="offset from position 40", y_label="dot product", h=320),
                    "Dot products between encodings peak at offset 0, are symmetric, and trend downward with distance, with small wobbles (they are sums of cosines, so the decline is not perfectly smooth). Nearby positions generally look more alike: useful raw material for attention."),
             p(f"**Why that curve has that shape.** Multiply out the dot product pair by pair: sin a sin b + cos a cos b = cos(a − b), so $PE_p \\cdot PE_{{p+k}} = \\sum_i \\cos(k\\omega_i)$. The chart shows a **dot product**. Each coordinate pair contributes a cosine, and the sum can exceed 1. Cosine similarity would also divide by both vector lengths. The position $p$ cancels out completely, so the dot product depends only on the offset $k$, which is why the curve is symmetric and would look the same around any position. At $k = 0$ every term is cos 0 = 1, giving {sim_at[40]:g} = the 32 pairs of $d_{{\\text{{model}}}} = 64$; at $k = 1$ the sum is {sim_at[41]:.4f}, exactly the chart's value (checked)."),
+            p("**Try shifting just one end.** If both words move together, the difference between their positions stays the same. If only the second word moves, that difference changes. The formula lets a head use a cue about distance. It doesn't force the head to prefer nearby words, and these dot products between position vectors alone don't tell us the final attention weights."),
         ),
         section(
             "learned", "🎓 Learned or fixed?", "Could the model learn its own position table?",
@@ -218,13 +220,13 @@ def build(N) -> dict:
                 ["", "Sinusoidal (the paper)", "Learned table (Table 3 row E)"],
                 [
                     ["Parameters", "none: a formula", "one 512-number row per position, up to a maximum length fixed in advance"],
-                    ["Position longer than any seen in training", "can be computed, though the model never saw it", "has no row at all"],
+                    ["Position longer than any seen in training", "can be computed, though the model never saw it", "needs an allocated row, which may never have been trained"],
                     ["Relative shifts", "a fixed rotation, by construction", "whatever training happens to learn"],
                     ["Quality on the dev set", f"PPL {base[2]}, BLEU {base[3]}", f"PPL {row_e[2]}, BLEU {row_e[3]}"],
                 ],
-                note="How to read it: the last row says the two are equally good at the lengths seen in training; the first three rows are the reasons one might still prefer the formula.",
+                note="How to read it: the last row gives very similar development scores. It does not test extrapolation. The first three rows are the reasons one might still prefer the formula.",
             ),
-            callout("🔮 How it turned out", "A learned table simply has no row for position 600 if training stopped at 512, while sines can be computed for any position. In practice neither extrapolates well, which is why later models moved to relative schemes such as RoPE (Chapter 19) and ALiBi. RoPE, notably, reuses this chapter's rotation idea, but applies it to the queries and keys instead of adding it to the input."),
+            callout("🔮 How it turned out", "Think of a fixed-size array versus a function. An index outside the allocated table fails. A spare row may exist but have received no training. The formula can return a vector for a new position, but the rest of the network may still use it badly. This is the gap between being able to run on a longer input and being able to translate it well. Later designs include RoPE (Chapter 19) and ALiBi. RoPE, notably, reuses this chapter's rotation idea, but applies it to the queries and keys instead of adding it to the input."),
             callout("➕ Why add instead of concatenate?", "Adding mixes position into the same 512 numbers as meaning. It works because in high dimensions the model can learn to keep the two kinds of information in roughly separate directions, and concatenation would cost extra width in every layer. This is the common explanation, not something the paper argues."),
         ),
         section(
