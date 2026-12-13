@@ -137,6 +137,10 @@ def build(N) -> dict:
     misses = [midpoint - y for y in c["line_ys"]]
     flat_mse = sum(e * e for e in misses) / len(misses)
     assert sum(misses) == 0 and flat_mse > 0
+    inputs, hidden = len(c["xor_init_w1"]), len(c["xor_init_w1"][0])
+    outputs = len(c["xor_init_w2"][0])
+    assert len(c["xor_init_w2"]) == hidden == len(c["xor_init_b1"])
+    assert n_params == (inputs + 1) * hidden + (hidden + 1) * outputs
     sections = [
         section(
             "what", "🤖 What a neural network is", "A function with millions of knobs",
@@ -160,13 +164,15 @@ def build(N) -> dict:
         section(
             "neuron", "⚪ Neurons and layers", "Weighted sum, bias, activation",
             p("Let's zoom in on one adjustable part. Suppose a unit should light up when its inputs provide enough evidence for a pattern. Some clues should count more than others, and some should count against it. A dot product combines the clues. A **bias** shifts the point at which the unit responds. An **activation** decides what signal to pass on. Follow one input through the drawing."),
+            p("Picture one column of the [weight matrix from Chapter 02](02-vectors-matrices.html#weights). That column makes one number. Give it a starting offset called a bias, then run the result through the activation. That's one neuron. Put several such columns next to each other and you have a layer. Each column gets its own bias because we shift each **output** once."),
             figure(neuron(), "One neuron: multiply each input by a weight, add them up, add a bias, then apply a non-linear activation. For a whole layer, one matrix multiplication computes the weighted sums for many neurons side by side. Each neuron still needs its bias and activation."),
             p(
                 r"A **layer** of neurons is just $y = f(xW + b)$: a matrix multiply (Chapter 02), a bias vector added to every row, and an **activation function** $f$ applied element by element. The Transformer uses exactly this building block: every one of its layers contains a small network the authors call the “position-wise feed-forward network” (§3.3), which is just two such layers with ReLU in between. They write it as their equation 2:",
             ),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)",
                r"$\max(0, \cdot)$ is **ReLU**, the “rectified linear unit”: negative numbers become 0, positive ones pass through. Chapter 11 is all about this equation."),
-            p(f"**A whole tiny network, worked by hand.** Imagine a rule that fires when exactly one of two switches is on. That's **exclusive OR** (XOR). We can check every possible input by hand. The network has 2 inputs, a hidden layer of 4 neurons using **tanh** (which squashes any number into −1 to 1), and one output neuron using the **sigmoid** σ(z) = 1 / (1 + e^(−z)) (which squashes into 0 to 1, so the output reads as a probability). Here is its untrained, randomly initialised version on the input (0, 1). First the four hidden neurons:"),
+            p(f"**Design the little network before counting it.** The rule is **exclusive OR** (XOR). It fires when exactly one switch is on. Give the network {inputs} switch values and ask for {outputs} probability that the rule fires. That fixes both ends. We chose {hidden} intermediate features, called hidden units. The first matrix therefore has {inputs} × {hidden} weights, the next {hidden} × {outputs}. Add {hidden} hidden biases and {outputs} output bias. That's {inputs*hidden} + {hidden*outputs} + {hidden} + {outputs} = **{n_params} trainable numbers**, however many training examples we feed it."),
+            p(f"**A whole tiny network, worked by hand.** We can check every possible XOR input by hand. The hidden neurons use **tanh** (which squashes any number into −1 to 1), and the output neuron uses the **sigmoid** σ(z) = 1 / (1 + e^(−z)) (which squashes into 0 to 1, so the output reads as a probability). Here is its untrained, randomly initialised version on the input (0, 1). First the four hidden neurons:"),
             table(
                 ["Hidden neuron", "Weighted sum: x₁×w + x₂×w + bias", "tanh of it", "Weight to the output", "Contribution"],
                 f_rows,
@@ -216,6 +222,7 @@ def build(N) -> dict:
             p(
                 "XOR (output 1 when exactly one input is 1) is the classic problem a single linear layer cannot solve, because no straight line separates the 1s from the 0s. A hidden layer with a non-linearity can. The loss here is **binary cross-entropy**: −ln(p) when the target is 1 and −ln(1 − p) when it is 0, so a confident wrong answer costs a lot (Chapter 04 explains it properly).",
             ),
+            p("A weight has an address. In the first matrix, row index 1 means the second input and column index 2 means the third hidden unit. Its gradient has that same address. You need one slope per adjustable number to know how to change it, so the gradient array has the same shape as the weights it describes."),
             p(f"**One gradient, multiplied out by hand.** Take the weight from input x₂ to hidden neuron h3 (the crate calls it W1[1][2]). For each training example, the chain rule multiplies four local slopes along the path loss → output → h3 → that weight:"),
             table(
                 ["Example (x₁, x₂)", "Target", "Prediction p", "Loss slope at the output: (p − y) ÷ 4", "× weight h3 → output", "× tanh slope at h3: 1 − h3²", "× input x₂", "Contribution"],
@@ -276,6 +283,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Learning",
             quiz(
+                ("If we add one hidden unit to the XOR network, how many more parameters do we train?", f"It needs {inputs} incoming weights, a bias and {outputs} outgoing weight. That's {inputs+1+outputs} extra numbers. The output still has its existing bias."),
                 ("A predictor's average signed error is zero. Can it still be wrong on every example?", "Yes. Overestimates can cancel underestimates. Inspect the individual errors or average their squares before declaring victory."),
                 ("Why do we need a non-linear activation between layers?", "Without it, stacked linear layers multiply out to a single linear layer, so depth adds nothing. The non-linearity lets the network represent curved decision boundaries such as XOR."),
                 (r"In $w \leftarrow w - \eta\, \partial L/\partial w$, what happens if $\eta$ is far too large?", "Each step overshoots the bottom of the valley; the loss bounces around or blows up. Too small, and training crawls. Chapter 15 shows the paper's trick: start small, warm up, then decay."),
