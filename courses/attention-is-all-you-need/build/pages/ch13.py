@@ -112,6 +112,14 @@ def build(N) -> dict:
     assert (enc, dec, tot) == (base["encoder_layer"], base["decoder_layer"], base["total"])
     ffn_parts = (512 * 2048, 2048, 2048 * 512, 512)
     assert sum(ffn_parts) == base["feed_forward"]
+    model_width = paper.TABLE3_BASE["d_model"]
+    head_count = paper.TABLE3_BASE["h"]
+    query_width = paper.TABLE3_BASE["d_k"]
+    value_width = paper.TABLE3_BASE["d_v"]
+    projection_sizes = [model_width*head_count*query_width]*2 + [model_width*head_count*value_width]*2
+    assert sum(projection_sizes) == base["attention_block"]
+    assert len(c["decoder_out"]) == len(c["logits"]) == len(c["tgt"])
+    assert len(c["logits"][0]) == cfg["vocab"]
     sections = [
         section(
             "figure1", "🏗️ Figure 1, assembled", "Every box is a chapter you have already read",
@@ -154,6 +162,7 @@ def build(N) -> dict:
             "forward", "🚶 One sentence through the whole model", "A tiny Transformer with every shape tracked",
             p("The diagram tells us what should connect. Let's check that a real input can travel through it. Follow the source IDs into the encoder and watch where the decoder first uses the result. The last decoder row should give one score per vocabulary entry. With untrained weights, a sensible shape is good news even if the translation is utter nonsense. 🧪"),
             p(f"Our crate builds the complete model at toy size: vocabulary {cfg['vocab']}, $d_{{\\text{{model}}}} = {cfg['d_model']}$, $h = {cfg['heads']}$, $d_{{ff}} = {cfg['d_ff']}$, $N = {cfg['layers']}$, random (untrained) weights from a fixed seed. Source ids {c['src']}, target prefix {c['tgt']}:"),
+            p(f"Before you read the trace, predict the last shape. We supplied {len(c['src'])} source positions, so the encoder stores {len(c['src'])} rows. The decoder has {len(c['tgt'])} positions, so it asks {len(c['tgt'])} questions of that memory. Each final decoder row has {cfg['d_model']} features. Matching it against {cfg['vocab']} vocabulary rows gives `({len(c['tgt'])} × {cfg['d_model']}) @ ({cfg['d_model']} × {cfg['vocab']})`. Expect **{len(c['tgt'])} × {cfg['vocab']} logits**. The source length has disappeared from that last shape."),
             table(
                 ["Stage", "Shape", "Notes"],
                 [
@@ -193,11 +202,12 @@ def build(N) -> dict:
         section(
             "params", "🔢 Counting 65 million parameters", "Where the knobs live",
             p("If the sentence were twice as long, we'd have more rows to process. Would we need twice as many learned weights? Count each stored matrix once, even if we use it at every position or in several places."),
-            p("The paper claims its base model has about 65 million parameters (its Table 3). Let us check that by counting, using the authors' settings gathered from the earlier chapters: 512 numbers per token ($d_{\\text{model}}$, Chapter 02), 2,048 in the middle of each feed-forward network ($d_{ff}$, Chapter 11), 8 attention heads ($h$, Chapter 09), 6 layers on each side ($N$), a vocabulary of about 37,000 pieces (Chapter 01) and one embedding table shared three ways (Chapter 05). Add up every matrix and bias vector:"),
+            p("The paper claims its base model has about 65 million parameters (its Table 3). Let us check that by counting, using the authors' settings gathered from the earlier chapters: 512 numbers per token ($d_{\\text{model}}$, Chapter 02), 2,048 in the middle of each feed-forward network ($d_{ff}$, Chapter 11), 8 attention heads ($h$, Chapter 09), 6 layers on each side ($N$), a vocabulary of about 37,000 pieces (Chapter 01) and one embedding table shared three ways (Chapter 05). First count one attention block, then combine the parts."),
+            p(f"**Where does the 4 come from?** We need query, key and value projections, plus an output mixer. For queries, {head_count} heads each want {query_width} outputs, so we pack {head_count*query_width} columns alongside each other. Each column reads {model_width} inputs. Keys and values have the same budget here. The mixer reads {head_count} × {value_width} returned features and writes {model_width}. Count the four maps once to get {sum(projection_sizes):,} weights. Multiplying by the head count again would count those same columns twice."),
             table(
                 ["Piece", "Formula", "Parameters"],
                 [
-                    ["Embedding table (shared ×3)", "37,000 × 512", f"{base['embeddings']:,}"],
+                    ["Embedding table (used three ways, counted once)", "37,000 × 512", f"{base['embeddings']:,}"],
                     ["One attention block", "4 × 512 × 512 ($W^Q, W^K, W^V, W^O$)", f"{base['attention_block']:,}"],
                     ["One FFN", "512·2048 + 2048 + 2048·512 + 512", f"{base['feed_forward']:,}"],
                     ["One LayerNorm", "2 × 512 (γ and β)", f"{base['layer_norm']:,}"],
