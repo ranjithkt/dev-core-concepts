@@ -205,7 +205,7 @@ def build(N) -> dict:
             ),
             figures(
                 (heatmap(c["additive_scores"], tok, tok, "Additive attention scores", cell=60, hi="orange"), "Additive scores for all nine pairs: row = query, column = key. The table above is the top row."),
-                (heatmap(c["dot_scores"], tok, tok, "Dot-product scores", cell=60, digits=0, hi="purple"), "Plain dot-product scores, $QK^T$, on the same queries and keys (Chapter 02 worked all nine)."),
+                (heatmap(c["dot_scores"], tok, tok, "Dot-product scores", cell=60, digits=0, hi="purple"), "This is Chapter 02's $QK^T$ grid. Each cell calls `score(Q[i], K[j])`. On the additive side the inputs go through a small network instead. The rows and columns keep the same meanings."),
             ),
             p(f"**Read just the first row of each grid.** For the same query from “the”, the additive rule favours “sat” ({c['additive_scores'][0][2]:.3f}) over “cat” ({c['additive_scores'][0][1]:.3f}). The dot product favours “cat” ({c['dot_scores'][0][1]:g}) over “sat” ({c['dot_scores'][0][2]:g}). Compare the winner **within** each grid. These rules use different scales, and the hand-picked weights are a demonstration, not a translation benchmark."),
             code_rust("attention.rs", "additive_scores"),
