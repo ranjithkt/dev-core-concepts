@@ -96,3 +96,16 @@ Status #24/#25: Ready and verified. Chapter 02 #cosine labels both right triangl
 Explain why the cosine section isolates direction, when length distorts a ranking and when magnitude matters. Preserve Chapter 02's triangles and examples.
 
 Status #26 complete. Chapter 02 #cosine gives a duplicated-log search example and a controlled ranking change. No local server.
+
+## #27 (2026-12-13) explain the decisions after cosine similarity
+Reader requests the same depth of clarification from Chapter 02 #matrices through Chapter 22. Baseline f86dda2. Read all remaining headings, opening and closing explanations, related tables and questions. Preserve earlier sections. Apply write-course and the existing course build contract.
+
+First pass complete through Chapter 06. Baseline and private build outputs remain separate for final checks. No server used.
+
+Chapters 07 to 13 built with checked score, head, masking and shape examples. Remaining work includes Chapters 14 to 22 and the full reading checks.
+
+Part III, IV and capstone changes drafted. Initial full build clean, stricter content comparison caught visible markup in a pair of existing maths passages.
+
+Before/after comparison covers 176 remaining sections, with 80 changed across 21 chapters. All 27 pages built. First layout checks passed, then mobile screenshots showed room to improve the five new comparison tables.
+
+Revised 80 of 176 sections from matrices through the capstone. All 21 chapter sources and HTML files ready. Tested against f86dda2 and copied only those verified outputs.

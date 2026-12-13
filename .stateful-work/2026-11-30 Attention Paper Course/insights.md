@@ -229,3 +229,40 @@
 - Original lead lacked a ranking failure. The new lead now shows 0.465 changing to 0.930 while the kitten stays at 0.900. The cosine of the direction difference remains about 0.505 against 0.986. Independently confirmed both scores by subtracting headings and taking cosine. Repeated with both candidates fixed and the query doubled. Only scaling the candidate flips the ranking.
 - Private Chapter 02 build clean. All 27 delivered pages pass scan. Code, diagrams, formulas and anchor set unchanged. Edge showed the entire result table at 380 and 2000 px. New quiz answer toggled at both widths. Private scratch removed.
 - Teaching lesson appended to write-course on Windows and WSL (matching hash 815cc6483be6e9448ea7cbc508970c61c643d8814ac6acbbfe4d02cfabdf4d2d). A change of score alone did not show why a user would care. Change the candidate to expose the decision.
+
+## #27 before the first course edit
+- Learner path: #26 isolated a change that flips a search result. A question alone leaves the purpose implicit. Extend that standard only where it helps. No filler for already-clear mechanisms, quizzes or navigation.
+- Scope: parsed 176 remaining sections across 21 chapter files, including 21 navigation sections, 20 comparison menus and 21 quiz sections. The 12 grouped and standalone readings in the capstone share helper functions. Earlier material is outside #27.
+- Sources: generate from build/pages/chNN.py with existing raw/numbers.json, paper tables and code snippets. Keep companion code unchanged unless a missing example requires it. Preserve numerical and pedagogical assumptions, especially toy data versus model claims. A single input change should expose why the outcome matters. Numerical examples should come from code.
+- Risks and twins: a shared input scale can leave rankings intact, a zeroed value need not vanish from the normalisation, a shape that compiles can answer the wrong question, and measurements of different outcomes should not be interchanged. Inspect the chapters that reuse each mechanism and the last quiz.
+- Restart: keep f86dda2 as baseline and render privately using the course environment. Compare actual chapter content against that commit, install only the verified files and preserve unrelated .obsidian. A failed example must be corrected before publishing.
+
+|Check|Expected result|
+|---|---|
+|Purpose|A learner can name which outcome would change, identify its cost and recognise when the alternative matters|
+|Examples|Verify numerical outcomes against existing data, using independent arithmetic where possible|
+|Preservation|Before-cosine sections unchanged, all existing links, code, diagrams, paper quotes and worked tables retained|
+|Delivery|Full build, layout and quiz checks across revised pages, newly edited sources and HTML pushed together|
+
+## #27 foundations
+- Chapter 02 separates a perpendicular projection from an arbitrary learned feature map. Chapter 03 compares zero average signed error with positive MSE and counting numerical evaluations versus shared backpropagation.
+- Corrected Chapter 04's claim that adding one to a single logit multiplies its probability by e. It multiplies the unnormalised weight and pairwise probability ratio by e. The normalised share uses a changing denominator. Added the change to the existing example with an assertion.
+- Chapter 05 uses the original apple and mango rows to show why a perfect cosine can still lose a distinction. Chapter 06 uses the two already computed score grids, which disagree on the highest-scoring candidate. Verified first five private builds.
+
+## #27 core
+- Swapped two value rows with the same query and keys to show why a heat map does not determine the output. Compared ordinary scores, square-root scaling and width scaling. Linked first two outputs to stored examples and verified the winner remains unchanged.
+- Compared zero padding to excluding slots, and a zero sub-layer at the residual addition to the exit of the full normalised block. Distinguished a computable unseen position from a reliable prediction. Chapters 07 to 13 built cleanly.
+- The preflight on the Part III and IV edit found three possible Adam table placements, so no writes occurred. Use the first moment equation as the unique anchor.
+
+## #27 later chapters
+- Linked evidence to decisions: arithmetic share across lengths, fixed prediction with different targets, same prediction model with different decoding scores, importance of Figure 3's lines versus intervention, centring after a shared offset, and one draw under three sampling rules. Used existing arrays and independent arithmetic.
+- All pages generated with no builder warnings. Comparison script initially treated Python exponentiation and Rust format fields in code cards as escaped prose. Separate the exact code-block comparison from the prose check. A targeted scan also found literal bold markers around inline math in Chapter 11 and Chapter 15. Keep those expressions and separate markup from math.
+
+## #27 checks
+- Full build passed. Compared all 21 remaining chapter outputs against f86dda2. Exactly 80 section bodies changed (69 instructional or comparison sections and 11 quiz sections). Verified original 134 SVGs, 553 math fragments, 75 code blocks and 58 quoted blocks in these chapters. Added five tables and nine expandable questions. Earlier chapters and Chapter 02 through cosine unchanged.
+- First Edge pass checked 42 chapter-width combinations and opened one answer per page at each width. Although tables scrolled inside their containers, some narrow views hid the result. Shortened labels across new tables, kept the arithmetic in their notes. Strengthened layout checks to verify each new table fits at 380 px. Clarified that apple and mango still differ in length before the cosine calculation.
+
+## #27 verification and delivery
+- Rebuilt all 27 pages in isolation after tightening the mobile table labels. No warnings. Compared original anchors and the complete ordered content of code, equations, SVGs and quotations in all affected chapters. Earlier #vectors, #dot and #cosine blocks remain byte-identical. Kept 165 original tables and all existing questions, with five new tables and nine extra quiz questions.
+- Recomputed loss cancellation, normalised cat score 0.840, changed attention output 1.762, alternate width divisor output 0.589, unmasked share 76.89%, smoothed loss 0.8002, RMSNorm with offset 0.683. Matched outputs to the rendered pages. No changes to the companion implementations.
+- Edge at 2000 and 380 px: all 21 pages checked at each width, 42 quiz opens and 18 screenshots. No page overflow or hidden comparison columns. Links and anchors rechecked after copying. Private build folder removed. Windows and Debian write-course lesson hash ea75e08c3ff5c319b0aa9a490ae93f8a13cfb3466f000e828a94b124d07f9f88.

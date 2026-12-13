@@ -386,6 +386,7 @@ def build(N) -> dict:
                 f"**Indexes.** $X_{{ij}}$ (code: `x[i][j]`) is token $i$'s feature $j$. Math counts from 1 (the paper's $x_1$ is the first token); code counts from 0 (`x[0]`). The tables in this course use 0-based positions like the code, so `x[1][3]` = {g(x[1][3])} is feature 4 of “cat”.",
                 "**Memory layout.** The crate's `Matrix` stores all `rows × cols` numbers in one flat `Vec<f64>`, row after row (**row-major**): element $(i, j)$ lives at index `i * cols + j`, the same layout as a C# `double[,]` or a C array. Reading along a row is a straight walk through memory, which is why “one row per token” is also the fast direction.",
             ),
+            p(f"Before multiplying anything, decide what the result should mean. We want to turn each token's list of features into a shorter list. Each new feature needs a weight for **every old feature**. If a row of inputs has {len(x[0])} entries but a recipe supplies only {len(q[0])} weights, what would you multiply the remaining entries by? That's why the inner sizes have to match. The symbol @ below means matrix multiplication."),
             callout("🦀 Shapes are types", "Treat shapes like types. `(3 × 4) @ (4 × 2)` type-checks; `(3 × 4) @ (2 × 2)` is a type error. Our Rust crate checks shapes at run time and returns an error naming both shapes:",
                     f"`{c['shape_error']}`",
                     "PyTorch does the same (`RuntimeError: mat1 and mat2 shapes cannot be multiplied`). In Rust you can even put shapes into the type itself with const generics, `Matrix<const R: usize, const C: usize>`, so the mismatch fails at compile time. We do not, because sentence lengths are only known at run time."),
@@ -419,6 +420,7 @@ def build(N) -> dict:
                 f"**Read each column of W as a recipe.** Output feature $j$ is a weighted sum of the input features, with the weights taken from column $j$ of $W$. In our $W^Q$, column 1 is the recipe q1 = {recipe(wq, 0)} and column 2 is q2 = {recipe(wq, 1)}. A trained model's recipes mix every input feature with odd weights like 0.137 or -0.82; ours are 0s and 1s so you can follow along.",
                 "Here is the first projection of our running example. $W^Q$ turns each token into a **query** (Chapter 07 explains what a query is for):",
             ),
+            p("The word **projection** is doing two jobs in this chapter. For cosine we measured a shadow along a particular line. Here each column asks a feature question such as “how much of f1 and f3 do I have together?” The columns can mix and rescale their inputs freely. We aren't dropping a perpendicular onto each column."),
             figures(
                 (heatmap(x, tok, ["f1", "f2", "f3", "f4"], "X", cell=50, digits=0, hi="orange"), "X (3 × 4)"),
                 (heatmap(wq, ["f1", "f2", "f3", "f4"], ["q1", "q2"], "W_Q", cell=50, digits=0, hi="teal"), "W^Q (4 × 2): learned weights"),
@@ -447,6 +449,7 @@ def build(N) -> dict:
                 (heatmap([list(r) for r in zip(*N["ch07"]["k"])], ["k1", "k2"], tok, "K^T", cell=50, digits=0, hi="teal"), "Kᵀ (2 × 3): rows became columns"),
                 (heatmap(N["ch07"]["raw_scores"], tok, tok, "Q K^T", cell=50, digits=0, hi="purple"), "Q Kᵀ (3 × 3): all scores"),
             ),
+            p("A useful debugging trick is to name the output axes before doing the multiplication. We want a row for each question and a column for each candidate. In QKᵀ the feature index disappears into each dot product. KᵀQ also multiplies successfully, but it sums over **tokens** and leaves a grid of feature pairs. Valid arithmetic, entirely the wrong question. 🙃"),
             p("All nine entries of $Q K^T$, worked:"),
             table(
                 ["Query (row of Q)", "Key (row of K)", "q · k, worked", "Score"],
@@ -486,6 +489,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Vectors and matrices",
             quiz(
+                ("Which product gives a score for every pair of tokens, QKᵀ or KᵀQ?", "QKᵀ keeps both token axes. KᵀQ keeps both feature axes. With as many features as tokens, even the result sizes would look identical. Check what one cell sums over."),
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
                 ("A query gives one key a score of zero. Can that key still get the most attention?", "Yes. If all the other scores are negative, zero is the highest score. Attention compares the available scores for the same query. A score of zero does not switch a key off."),
                 ("A report contains the same log twice. Which score keeps the match unchanged when all its counts double, and why?", "Cosine similarity. All the counts grew in the same proportion, so the direction stayed the same. The raw dot product with a fixed query would double."),

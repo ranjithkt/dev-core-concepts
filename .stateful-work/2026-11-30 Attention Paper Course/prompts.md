@@ -130,3 +130,6 @@ Also clearly mention what values will be the adjacent line vs hypotenuse for tha
 
 ## [#26] 2026-12-13 12:26
 Ok thanks. One more thing. I did not understand the intent of "What if we care only about direction?" this question. Why do ask this question of caring about direction only?
+
+## [#27] 2026-12-13 12:37
+Ok so can you check all remaining sections in the course and see if this level of clarification is needed and if so, please provide and update the course.
