@@ -63,6 +63,13 @@ def build(N) -> dict:
     n50 = c["n50"]
     ser = c["series_d512"]
     layer = c["encoder_layer_d512"]
+    width = 512
+    hidden = 2048
+    for item in layer:
+        length = int(item["n"])
+        assert item["projections"] == 4 * length * width**2
+        assert item["attention_matrix"] == 2 * length**2 * width
+        assert item["feed_forward"] == 2 * length * width * hidden
     sections = [
         section(
             "desiderata", "📊 Three things to compare", "§4 sets up a fair fight",
@@ -115,6 +122,7 @@ def build(N) -> dict:
             ], "Leading-order cost per layer (Table 1 formulas) at d = 512", x_label="sequence length n (log scale)", y_label="cost proxy (log scale)", x_log=True, y_log=True,
                 vlines=[(512, "n = d = 512", "#59647c")], legend="top-left"),
                 "By the leading-order terms, self-attention is cheaper than recurrence below n = d and the n² term takes over above it. Restricted attention stays linear in n. These are scaling proxies: the exact crossover on real hardware depends on constants, projections and kernels."),
+            p("**Why do the next columns have different multipliers?** For n tokens, each of the three packed projections and the output mixer from Chapter 09 uses its d × d weights n times. The pairwise part visits every query-key pair twice, first to score the match and later to blend the values. In this base model the widths across heads sum to d for both jobs. The feed-forward part visits each token twice, once going from d to the hidden width and once coming back. Count these separately to see which operation grows fastest."),
             table(
                 ["n (tokens)", "projections 4nd²", "attention matrix 2n²d", "feed-forward 2n·d·d_ff", "attention-matrix share"],
                 [[f"{r['n']:,.0f}", f"{r['projections']:.2e}", f"{r['attention_matrix']:.2e}", f"{r['feed_forward']:.2e}", f"{r['attention_share']:.1%}"] for r in layer],
