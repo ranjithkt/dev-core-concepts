@@ -205,7 +205,10 @@ def build(N) -> dict:
         ),
         section(
             "scores", "🤝 Step 1: compatibility scores", "Every query against every key, in one matmul",
-            p(r"How well does token $i$'s query match token $j$'s key? Their dot product (Chapter 02). All pairs at once: $QK^T$, an $n \times n$ grid. Row = who is asking, column = who is being considered."),
+            p(
+                r"Remember [`score(cat, candidate)`](02-vectors-matrices.html#matmul)? Keep that function. The first argument is now a query, the second a key. In `score(Q[i], K[j])`, keep $i$ fixed and vary $j$ to fill a row. Repeat for each query to get the raw score matrix `S = Q @ K.T`, written $QK^T$. With one query and one key per token, a sentence of $n$ tokens gives an $n \times n$ grid.",
+                f"Trace `S[0, 1]` again. This is `score(Q[0], K[1])`, the query for “the” against the key for “cat”. Using the vectors above, `score({vec(c['q'][0])}, {vec(c['k'][1])})` returns **{g(c['raw_scores'][0][1])}**. In this example every token supplies both a query and a key, so the grid has {len(tok)} rows and {len(tok)} columns.",
+            ),
             p(f"Row “the” worked out. Its query is {vec(c['q'][0])}; dot it with each key:"),
             table(
                 ["Key of", "Key k", "q_the · k, worked", "Score"],
