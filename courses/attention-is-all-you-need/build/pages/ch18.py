@@ -53,6 +53,7 @@ def build(N) -> dict:
             quote("Figure 3 caption", "An example of the attention mechanism following long-distance dependencies in the encoder self-attention in layer 5 of 6. Many of the attention heads attend to a distant dependency of the verb ‘making’, completing the phrase ‘making...more difficult’."),
             p(f"This is Table 1's “maximum path length O(1)” in action: “making” and “difficult” are {diff - mk} tokens apart, and one attention hop connects them. An RNN would have needed {diff - mk} hand-offs."),
             p("**Reading the paper's own plots.** The appendix draws the sentence twice, one copy above the other. Each line runs from a word in the top copy (the query, the word doing the looking) to a word in the bottom copy (the key it looks at); each head has its own colour, and a stronger line means a bigger attention weight. Our redraws keep only the lines from one word, as arcs over a single copy, so they stay readable."),
+            p("Cover the thickness of the lines and look only at the endpoints. A long connection tells you which positions can exchange information directly. Uncover the thickness and you learn how strongly this head weighted that route for this sentence. Neither observation tells you what the final translation would have been without it."),
         ),
         section(
             "fig4", "🎯 Figure 4: who is “its”?", "Which noun does the pronoun point back to?",
@@ -101,6 +102,7 @@ def build(N) -> dict:
                 "The paper is careful too: “apparently involved”, “seems related”. Good scientific hedging. 🎩",
             ),
             p(f"**A big weight is not the same as a big influence.** A query's output is the weighted sum of the values (Chapter 07). Suppose it gives weight {weights[0]} to a key whose value is {vec(values[0])} and {weights[1]} to one whose value is {vec(values[1])}. The contributions are {vec(contrib[0])} and {vec(contrib[1])}: the key with the small weight dominates the output, because its value is large. A heat map of the weights alone would point at the wrong word. (Illustrative numbers.)"),
+            p("**Two different experiments.** Set a value vector to zero while holding its weight fixed. You remove its contribution from this head's sum. Mask the same key before softmax instead and the other keys also receive larger shares. If the outputs differ, check which experiment you actually ran. To test a claim about a translated word, carry the change through the remaining layers and compare that word's predicted probability."),
             quote("§4", "Not only do individual attention heads clearly learn to perform different tasks, many appear to exhibit behavior related to the syntactic and semantic structure of the sentences."),
         ),
         section(
@@ -133,6 +135,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Heads and bugs",
             quiz(
+                ("If two inputs produced the same attention weights in one head, must its outputs match?", "Only if the weighted sums of the values match as well. In Chapter 07 swapping two values under fixed keys left the weights untouched and changed the output."),
                 ("Why does Figure 3 illustrate Table 1's path-length column?", "“making” and “difficult” are several tokens apart, yet one attention hop connects them directly: path length O(1)."),
                 ("What is anaphora resolution?", "Working out what a pronoun or similar expression refers to, such as “its” → “the Law”."),
                 ("Name one reason a single attention map does not fully explain a prediction.", "Information also flows through the residual stream and feed-forward layers, and through other heads and layers; one map shows one head's mixing in one layer."),
