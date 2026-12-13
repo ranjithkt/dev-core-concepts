@@ -85,6 +85,18 @@ def build(N) -> dict:
     slopes = {gap: d for gap, _, d in c["two_class_gradient"]}
     slope0, slope10 = slopes[0.0], slopes[10.0]
     bleu_drop = rows_b[0][3] - min(r[3] for r in rows_b)
+    key_width = len(N["ch07"]["k"][0])
+    first_value = [row[0] for row in N["ch07"]["v"]]
+    scaling_cases = []
+    for label, divisor in [("No division", 1), ("Divide by the square root", math.sqrt(key_width)), ("Divide by the full width", key_width)]:
+        scores = c["raw_scores"][0]
+        numerators = [math.exp((s - max(scores)) / divisor) for s in scores]
+        weights = [v / sum(numerators) for v in numerators]
+        assert weights.index(max(weights)) == 1
+        scaling_cases.append((label, divisor, weights, sum(w*v for w, v in zip(weights, first_value))))
+    for case, expected in zip(scaling_cases, [N["ch07"]["unscaled_output"], c["output"]]):
+        assert math.isclose(case[3], expected[0][0])
+    assert scaling_cases[0][3] < scaling_cases[1][3] < scaling_cases[2][3]
     sections = [
         section(
             "equation", "⚖️ Equation 1", "Every symbol, named",
@@ -124,6 +136,12 @@ def build(N) -> dict:
             ),
             p(f"The last step is unchanged from Chapter 07: blend the values with the new weights. Row “the”: {terms} = **{out0}**, a little less “cat” than before because the weights are a little less extreme."),
             figure(heatmap(c["output"], tok, ["out1", "out2"], "Attention(Q, K, V)", cell=70, digits=3, hi="teal"), "The final output of equation 1 for “the cat sat”. With $d_k = 2$ the difference is mild; with $d_k = 64$ it is dramatic, as the rest of this chapter shows."),
+            p("**If “cat” still wins, why divide at all?** Try returning only the winning value. That program would give the same answer in every row below. Attention actually blends all the values. Let's compare the first coordinate it returns for “the” when we change only the divisor."),
+            table(
+                ["Scoring rule", "Cat share", "Sat share", "Output slot 1"],
+                [[f"{label} ({divisor:.3f})", f"{w[1]:.1%}", f"{w[2]:.1%}", f"{out:.3f}"] for label, divisor, w, out in scaling_cases],
+                note=f"The numbers in brackets are divisors. The first coordinates of the values for “the”, “cat” and “sat” are {vec(first_value)}. Giving less weight to “cat” lets more of the other two values through. The first two rows reproduce Chapters 07 and 08. The last row tests an alternative we devised for comparison.",
+            ) | {"minWidth": 320},
             code_pair("attention.rs", "scaled_dot_product_attention", "attention.py", "scaled_dot_product_attention",
                       note="The Rust function keeps scores and weights so this course can draw them. PyTorch's built-in `F.scaled_dot_product_attention` returns only the output, and on a GPU it may dispatch to fused kernels such as FlashAttention, depending on device, data type and shapes (Chapter 21). The cross-check confirms all three agree here."),
         ),
@@ -152,11 +170,12 @@ def build(N) -> dict:
                 {"label": "after ÷ √d_k", "points": [(r["d_k"], r["scaled_variance"]) for r in var], "color": "teal", "markers": True},
             ], "Variance of dot products versus dimension", x_label="d_k (log scale)", y_label="variance (log scale)", x_log=True, y_log=True, legend="top-left"),
                 "Both axes are logarithmic. Follow the coral line as the width doubles. The variance roughly doubles too, so the standard deviation grows like √d_k. The teal line shows the variance after scaling staying near one."),
+            p("**Why stop at the square root?** Imagine making the queries and keys wider under the footnote's assumptions. The score spread grows like the square root of the width. Divide by the full width and the spread shrinks to the reciprocal of that square root. With enough coordinates, softmax would start by giving almost equal shares. The square root keeps the starting spread steady. The goal is to let training decide how sharp a preference should become."),
         ),
         section(
             "saturation", "🧊 When one score pulls too far ahead", "Softmax saturates and gradients vanish",
             p(
-                "In exact arithmetic, adding the same constant to every score leaves softmax unchanged (Chapter 04). The danger is a **gap**. When one score pulls far ahead, one weight goes to almost exactly 1 and the rest to almost 0. The softmax **saturates**. In that regime, wiggling a score barely changes the output, so the gradient (Chapter 03) is almost zero, and learning stalls.",
+                "In exact arithmetic, adding the same constant to every score leaves softmax unchanged (Chapter 04). The danger is a **gap**. When one score pulls far ahead, one weight goes to almost exactly 1 and the rest to almost 0. The softmax **saturates**. In that regime, wiggling a score barely changes the output, so the learning signal reaching the queries and keys through those weights can become tiny. The value receiving most of the weight can still learn.",
                 r"For two options with score gap $g$, the winner's probability is $p = 1/(1 + e^{-g})$ and its slope with respect to $g$ is $p(1 - p)$. Step by step:",
             ),
             table(
@@ -226,7 +245,7 @@ def build(N) -> dict:
             "quiz", "❓ Quick check", "Scaled dot-product attention",
             quiz(
                 ("If d_k = 256 and q, k have independent, zero-mean, unit-variance entries, what is the standard deviation of q · k?", "√256 = 16. After dividing by √d_k it becomes 1."),
-                ("Why does a saturated softmax stop learning?", "When one weight is ≈ 1 and the rest ≈ 0, small changes to the scores barely change the weights, so the gradients flowing back through softmax are nearly zero."),
+                ("Why can a saturated attention row make it hard to change where a query looks?", "When one weight is ≈ 1 and the rest ≈ 0, small changes to the scores barely change the weights, so the gradients flowing back through softmax are nearly zero."),
                 ("What does dividing by √d_k correspond to, in Chapter 04's terms?", "Softmax with temperature √d_k: a flatter starting distribution."),
                 ("The paper's d_k is 64. What exactly does it divide the scores by?", "√64 = 8."),
             ),
