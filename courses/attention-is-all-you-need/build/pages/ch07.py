@@ -138,6 +138,19 @@ def build(N) -> dict:
     c = N["ch07"]
     tok = c["tokens"]
     w0 = c["unscaled_weights"][0]
+    values = c["v"]
+    winner = w0.index(max(w0))
+    assert tok[winner] == "cat"
+    swapped = values.copy()
+    swapped[1], swapped[2] = swapped[2], swapped[1]
+
+    def blend_first(rows):
+        return [sum(w * x for w, x in zip(w0, col)) for col in zip(*rows)]
+
+    original = blend_first(values)
+    changed = blend_first(swapped)
+    assert all(close(x, y) for x, y in zip(original, c["unscaled_output"][0]))
+    assert changed[0] > original[0]
     sections = [
         section(
             "lookup", "🗝️ A dictionary, but fuzzy", "Attention is a soft hash-map lookup",
@@ -219,6 +232,7 @@ def build(N) -> dict:
             figure(heatmap(c["unscaled_weights"], [f"the" if i == 0 else tok[i] for i in range(3)], tok, "Attention weights softmax(Q Kᵀ)", cell=70, digits=3, hi="purple",
                            row_title="query", col_title="attends to"),
                    "Each row is a probability distribution: “the” looks at “cat”; “cat” splits between “the” and “sat”; “sat” mostly looks at itself."),
+            p("**Why normalise one row at a time?** In a meeting, give each person their own minute to divide among the speakers they want to hear. Adding someone who only listens shouldn't cut your minute in half. Likewise, adding another query with the same keys and values should leave your answer alone. A softmax over the whole grid would make those queries compete for a single budget."),
             p("These weights are the famous **attention maps** you see in papers and visualisation tools (Chapter 18 shows the paper's own): one grid per head, per layer, read row by row as “who listens to whom”."),
         ),
         section(
@@ -237,6 +251,15 @@ def build(N) -> dict:
                 "That is self-attention. Each token's new vector is built from the tokens it found relevant. After one layer, “the” already carries information about “cat”; after six layers (the paper stacks $N = 6$ of them, Chapter 13), every token has had six rounds of gathering context from everyone else. These are **contextual embeddings**: the vector for “bank” in “river bank” ends up different from “bank” in “bank account”. 🏦🌊",
                 "**At the paper's scale** the values are 64 numbers per token per head, and the 8 heads' outputs are glued back into 512 numbers (Chapter 09). The arithmetic per head is exactly these three tables.",
             ),
+            p("**What if we deliver the right message to the wrong address?** Freeze the query and key vectors. Swap just the values stored under “cat” and “sat”, like swapping two records in a database while leaving the index untouched. Predict whether the attention map changes before looking at the output."),
+            table(
+                ["What changed?", "Weight on cat", "Cat value", "Output for “the”"],
+                [
+                    ["Original lookup", f"{w0[winner]:.3f}", vec(values[winner]), vec(original, lambda v: f"{v:.3f}")],
+                    ["Swapped values", f"{w0[winner]:.3f}", vec(swapped[winner]), vec(changed, lambda v: f"{v:.3f}")],
+                ],
+                note="Compare the middle columns first. The cat key still wins. It now retrieves a different value, so the same weights produce a different answer. A picture of the weights alone cannot tell us what the head delivered.",
+            ) | {"minWidth": 320},
             callout("💡 The whole algorithm, in one line", r"$\text{output} = \text{softmax}(QK^T)\,V$. Two matrix multiplications and a softmax, after the three projections that produced $Q$, $K$ and $V$. Chapter 08 adds a single division, and you have the formula the whole paper is built around (its equation 1). Most of the remaining 10 pages of the paper explain how to use it well. 😄"),
         ),
         section(
@@ -261,6 +284,7 @@ def build(N) -> dict:
                 ],
                 note="How to read it: each German position asks “which English words matter for me right now?” and gets back a mix of the English words' values. This is Bahdanau's 2014 attention (Chapter 06), done with dot products.",
             ),
+            p("**Which side gets updated?** Count the queries. When German positions ask English positions for help, we need a result at each German position. Reverse the roles and we would have an answer for each English position instead. Both calculations can be legal. Only one plugs straight back into the German writer."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Flavours of attention",
@@ -277,6 +301,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Queries, keys, values",
             quiz(
+                ("I changed only the value vectors. Should my attention heat map change in this calculation?", "No. The query and key vectors determine the map here. Changing the values can change the output even when the map is identical."),
                 ("In one sentence, what does attention compute?", "For each query, a weighted average of the value vectors, where the weights come from (softmaxed) similarity scores between the query and each key."),
                 ("Why have separate keys and values instead of matching on the values themselves?", "What a token should be matched on can differ from what it should contribute. Separate learned projections let the model decide both independently."),
                 (r"If the sentence has $n = 10$ tokens, what is the shape of $QK^T$?", "10 × 10: one score for every (query, key) pair."),
