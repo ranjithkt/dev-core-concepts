@@ -91,6 +91,15 @@ def build(N) -> dict:
     n_s, n_t = len(src), len(tgt_in)
     # The padding note says the unpadded rows equal Chapter 08's three-token weights.
     assert all(abs(a - b) < 1e-12 for r4, r3 in zip(c['weights_padding'][:3], N['ch08']['weights']) for a, b in zip(r4[:3], r3))
+    real_scores = N["ch08"]["scaled_scores"][0]
+    denom = sum(math.exp(s) for s in real_scores)
+    extras = (0, 1, len(real_scores))
+    pad_demo = []
+    for extra in extras:
+        share = math.exp(real_scores[1]) / (denom + extra)
+        pad_demo.append([str(extra), f"{share:.2%}", f"{c['weights_padding'][0][1]:.2%}", f"{extra/(denom+extra):.2%}"])
+    assert math.isclose(math.exp(real_scores[1]) / denom, c["weights_padding"][0][1])
+    assert c["weights_padding"][0][-1] == 0
     sections = [
         section(
             "three", "🎭 Three jobs", "The same attention function, wired three ways (§3.2.3)",
@@ -121,6 +130,7 @@ def build(N) -> dict:
             ),
             p("There is an obvious cheat: if position 2 could attend to position 3 of the input, it would see “Katze” and simply copy it. The model would ace training and be useless at generation, when the future does not exist yet. The mask removes the cheat. 🙈"),
             quote("§3.1 Encoder and Decoder Stacks", "We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions. This masking, combined with fact that the output embeddings are offset by one position, ensures that the predictions for position i can depend only on the known outputs at positions less than i."),
+            p("**Two common shortcuts solve different problems.** Shifting the labels makes the current input different from the answer. The mask hides the later slot that still contains the answer. Remove the shift and the visible diagonal gives the game away. Remove the mask and the answer is one slot to the right. You need both for this parallel training setup."),
         ),
         section(
             "causal", "🚧 The causal mask", "Minus infinity above the diagonal",
@@ -146,7 +156,7 @@ def build(N) -> dict:
         ),
         section(
             "padding", "📦 The padding mask", "Batches are rectangles; sentences are not",
-            p("Suppose we process a short sentence beside a longer one. Putting zeros in the unused slots can still let them take a share of the softmax total. This time we want to hide **empty positions**, wherever they occur."),
+            p("Suppose we process a short sentence beside a longer one. An empty slot can still take a share of the softmax total. This time we want to hide **empty positions**, wherever they occur."),
             p(
                 "Training batches stack many sentences into one tensor, which must be rectangular. Shorter sentences are filled with `<pad>` tokens (the paper's appendix shows attention plots, its Figures 3 to 5, where `<pad>` sits at the end of the sentences; Chapter 18 reads them). For example, a batch of two sentences of lengths 3 and 4 becomes a 2 × 4 grid:",
             ),
@@ -169,6 +179,13 @@ def build(N) -> dict:
                 (heatmap(c["weights_padding"], tok, tok, "Weights with padding mask", cell=56, digits=3, hi="teal"), "No weight ever lands on the padded column."),
                 (heatmap(c["weights_both"], tok, tok, "Causal and padding together", cell=56, digits=3, hi="coral"), "Decoder self-attention in a batch uses both: a key is allowed only if both masks allow it."),
             ),
+            p("**Would a zero vector be safe as padding?** Try a separate experiment. Keep the real scores from Chapter 08. Add a fake key and value consisting entirely of zeros. Its dot product is zero, but exp(0) contributes one to the denominator. The zero value adds nothing to the numerator. Can the extra slot still change the answer?"),
+            table(
+                ["Pads", "Cat share, no mask", "Cat share, masked", "Wasted if unmasked"],
+                pad_demo,
+                note=f"Follow the query from “the”. With one extra zero key, the unmasked denominator grows from {denom:.3f} to {denom+1:.3f}. The numerator for “cat” stays at {math.exp(real_scores[1]):.3f}. That explains the drop in its share. With the mask, every row gives the original share back.",
+            ) | {"minWidth": 320},
+            p("Run the same short sentence alone and beside a longer one with dropout off. The real token outputs should match up to rounding. If the translation changes just because its neighbour in the batch got longer, inspect the padding mask before blaming the model. 🕵️"),
             p("The paper does not spell the padding mask out, but the authors' published code (a Google library called tensor2tensor) uses one, and so does every library: PyTorch calls it `key_padding_mask`. Rows belonging to padded queries produce outputs that are simply ignored by the loss. To waste as little work as possible on padding, the paper batches sentences of similar length together (§5.1, Chapter 15)."),
         ),
         section(
@@ -186,6 +203,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Masks",
             quiz(
+                ("Could a padding value of zero still change a real token's output?", "Yes. Even a key with all zero entries gets a nonzero share from an ordinary softmax. That leaves less for the real tokens. A padding mask takes the slot out of the denominator."),
                 ("Why is the mask applied before the softmax rather than to the weights after it?", "Setting scores to −∞ before softmax gives exactly zero weight and the remaining weights automatically renormalise to sum to 1. Zeroing after softmax would leave rows that no longer sum to 1."),
                 ("What would happen if you trained the decoder without the causal mask?", "Each position could see the next target token in its input and copy it. Training loss would look great, but at generation time (no future available) the model would fail."),
                 ("What is the shape of the score grid in encoder-decoder attention for a 7-token source and a 5-token target prefix?", "5 × 7: one row per target query, one column per source key."),
