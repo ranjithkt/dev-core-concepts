@@ -79,6 +79,7 @@ def build(N) -> dict:
             "growth", "🚀 From 65 million to hundreds of billions", "The same architecture, scaled up by a factor of thousands",
             p("We just compared the parts inside two models. Now imagine scaling up the same design. A parameter count tells you how many numbers you need to store. It can't tell you how often training will use them. Follow both the model size and the amount of text through the table."),
             p("The paper's larger model (the one it calls “big”, behind its best results) had 213 million parameters and trained for 3.5 days on 8 GPUs. Three years later GPT-3 had 175 billion. The architecture barely changed (Chapter 19); what changed was scale: parameters, data and compute, all growing together."),
+            p("**A change of notation.** In the 2017 architecture, N counted layers. In this training-cost estimate, N counts learned parameters and D counts training tokens, including repeated visits. The last column uses an estimate of six arithmetic operations for one parameter on one token. We'll derive that factor next. These estimates let us compare the arithmetic. Timing a real run also requires hardware and utilisation data."),
             table(
                 ["Model", "Parameters", "Training tokens", "Tokens per parameter", "Training compute ≈ 6ND (FLOPs)"],
                 [[r["model"], f"{r['params']:.3g}", f"{r['tokens']:.3g}", f"{r['tokens_per_param']:.1f}", f"{r['flops']:.2e}"] for r in models],
@@ -97,7 +98,7 @@ def build(N) -> dict:
             ),
             eq(r"C \approx 6 \cdot N \cdot D", None, r"$C$ = training FLOPs, $N$ = parameters, $D$ = training tokens."),
             p(
-                r"Why 6? For a decoder-only model, every parameter takes part in one multiply-add per token in the forward pass: 2 FLOPs per parameter per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
+                r"Why 6? For a dense decoder, approximate the main weight matrices by one multiply-add per weight per token in the forward pass. That's 2 FLOPs per weight per token. Backpropagation (Chapter 03) costs about twice the forward pass: 4 more. Total about 6. Attention's own $n^2$ term is ignored; it is small unless contexts are very long (Chapter 14).",
                 f"Rough comparison with the paper (Chapter 17): 6 × 65M × 5 billion tokens = {N['ch17']['six_nd_base']:.2e} FLOPs, versus the paper's GPU-hours estimate of 3.3e18. Same order of magnitude, but neither measures how busy the GPUs were: the paper multiplies hours by an assumed throughput, and here 6ND overcounts an encoder-decoder by treating all 65M parameters as active for every source and target token (the encoder only sees source tokens, the decoder only target tokens).",
             ),
             table(
@@ -108,7 +109,7 @@ def build(N) -> dict:
                     ["Backward, to the weight", "multiply the input by the incoming gradient, to get w's own gradient", "2"],
                     ["**Total**", "", "**6**"],
                 ],
-                note="How to read it: every weight sits in some matrix multiply, and each of the three passes does one multiply-add (2 FLOPs) with it per token. The optimizer's update is per weight, not per token, so it is too small to count.",
+                note="How to read it: the table follows a weight in a dense matrix. The estimate neglects smaller operations such as updating the optimiser once per batch, and is less suitable for a model that activates only a subset of its weights.",
             ),
             code_pair("scaling.rs", "six_nd", "scaling.py", "flops"),
         ),
@@ -135,6 +136,7 @@ def build(N) -> dict:
         section(
             "moe", "🧑‍🔬 Mixture of experts", "Can a token use just part of a larger model?",
             p("The training estimate assumed that most weights work on every token. What if the network had several feed-forward blocks to choose from but ran only a few for each token? Think of a dispatcher selecting handlers for one request. Count the handlers you installed separately from the ones you actually called."),
+            p(f"What shape does the dispatcher need? Give each expert one candidate column, just as we did for words. With {n_exp} experts, one token gets {n_exp} routing scores. The router keeps {k} experts for this token. Changing how many experts run changes the work, while the number of columns still counts **all** the available experts."),
             figure(moe_fig(), "An MoE layer replaces the single FFN with many expert FFNs and a small router. Each token visits only the top-k experts, and the output is their sum weighted by the router's gate values gᵢ."),
             p("**How the router chooses**, for one token (illustrative scores): it scores all 8 experts, softmaxes the scores (Chapter 04), keeps the top 2 and rescales their two probabilities to sum to 1. Those are the gates gᵢ:"),
             table(
@@ -152,6 +154,7 @@ def build(N) -> dict:
             "parallel", "🖥️🖥️🖥️ Training on thousands of GPUs", "How one model is spread over a datacenter",
             p("Splitting the arithmetic among experts still leaves us with the problem of storing all their weights. Even a dense model can exceed a single GPU's memory before it processes a sentence. If you had more GPUs, would you divide up the input examples, the matrices or the stack of layers? The diagram shows what each choice makes the GPUs exchange."),
             figure(parallel_fig(), "Big runs combine all three, plus sharding the optimizer state (ZeRO / FSDP) and training in 16-bit (bf16) arithmetic."),
+            p(f"**Turn numbers into bytes first.** Eight bits make a byte. In the following mixed-precision estimate, a 16-bit copy takes two bytes and a 32-bit copy takes four. For each parameter we budget two small entries (working weight and gradient) and three large ones (a more precise weight and Adam's two histories). That gives 2 × 2 + 3 × 4 = {bytes_per} bytes before any token data enters."),
             p(f"**Why one GPU cannot hold it.** A common accounting for training with Adam in mixed precision is about {bytes_per} bytes per parameter: 2 for the 16-bit weights, 2 for their gradients, and 12 for Adam's 32-bit master weights and two running averages. For a {big_n / 1e9:.0f}B-parameter model that is {big_n * bytes_per / 1e12:.2f} TB before a single activation is stored; an 80 GB GPU holds {80e9 / bytes_per / 1e9:.0f}B parameters' worth at most, so the state alone must be spread over at least {math.ceil(big_n * bytes_per / 80e9)} GPUs. (A standard estimate from the ZeRO paper, 2019; exact numbers vary by setup.)"),
             p(
                 "The paper trained on one machine. A frontier model's weights, gradients and Adam's two running averages (Chapter 15) do not even fit on one GPU, let alone the compute. Notice how well the architecture splits: attention heads are independent (Chapter 09) and every layer is a few big matmuls, so tensor parallelism is natural. The Transformer is not only fast on one GPU, it is friendly to thousands of them. That is a big part of why it, and not an RNN, was the one that scaled.",
