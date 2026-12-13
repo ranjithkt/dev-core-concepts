@@ -116,6 +116,15 @@ def build(N) -> dict:
     tmean = sum(tlosses) / len(tlosses)
     vocab = 37_000
     n_tok, layers, heads = 25, 6, 8
+    raised = c["exps"].copy()
+    raised[0] *= math.e
+    new_cat, new_dog = [v / sum(raised) for v in raised[:2]]
+    old_cat, old_dog = c["softmax"][:2]
+    assert math.isclose(new_cat / new_dog, math.e * old_cat / old_dog)
+    assert new_cat < math.e * old_cat
+    cool, warm = (next(row["p"] for row in temps if row["t"] == t) for t in (0.5, 2))
+    assert cool[0] > warm[0] > warm[1] > cool[1]
+    assert cool.index(max(cool)) == warm.index(max(warm)) == 0
     sections = [
         section(
             "scores", "🎲 From scores to probabilities", "The model outputs scores; we want a probability distribution",
@@ -125,15 +134,16 @@ def build(N) -> dict:
             ),
             eq(r"\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}", None,
                r"Exponentiate every score (making it positive and exaggerating differences), then divide by the total. $e \approx 2.718$; $e^{z}$ is `z.exp()`."),
-            figure(logits_to_probs(N), f"Worked example: logits ({', '.join(g(z) for z in c['logits'])}) become probabilities ({', '.join(f'{q:.3f}' for q in c['softmax'])}). How to read it: left to right are the three steps; bar lengths are to scale within each column. Bigger score, bigger share, and the biggest gets more than its linear share because of the exponential."),
+            figure(logits_to_probs(N), f"Worked example: logits ({', '.join(g(z) for z in c['logits'])}) become probabilities ({', '.join(f'{q:.3f}' for q in c['softmax'])}). How to read it: left to right are the three steps; bar lengths are to scale within each column. The largest score gets the largest share. To see how much larger, compare two entries in the last column."),
             p("The same three steps as a table, with every intermediate number:"),
             table(
                 ["Token", "Logit", "Step 1: exponentiate", "Step 2: divide by the total", "Probability"],
                 sm_rows,
                 note=(f"How to read it: column 3 makes every score positive, column 4 shares out 1 in proportion. "
-                      f"A useful rule falls out: every +1 on a logit multiplies that token's probability by e ≈ 2.718, because e^(z+1) = e × e^z. "
+                      f"Adding 1 to one logit multiplies its **unnormalised weight** by e, because e^(z+1) = e × e^z. The total changes too. "
                       f"Cat's logit is 1 above dog's, so cat is {c['softmax'][0] / c['softmax'][1]:.3f} times as likely. Differences in logits become ratios of probabilities."),
             ),
+            p(f"**Try changing only “cat”.** Raise its logit by one and leave “dog” and “car” alone. Multiplying the old probability by e would give {math.e * old_cat:.3f}, more than the entire probability budget! Once we divide by the new total, “cat” rises from {old_cat:.3f} to {new_cat:.3f}. The ratio of cat to dog probabilities goes from {old_cat/old_dog:.3f} to {new_cat/new_dog:.3f}. It's this **ratio** that grows by e."),
             table(
                 ["Property", "Why you care"],
                 [
@@ -141,7 +151,7 @@ def build(N) -> dict:
                     ["Order preserved", "The largest logit always gets the largest probability."],
                     ["Adding a constant to all logits changes nothing", "$e^{z_i + c} / \\sum e^{z_j + c}$: the $e^c$ cancels. This is the stability trick below."],
                     ["A logit of $-\\infty$ gets probability exactly 0", "$e^{-\\infty} = 0$. This is how attention **masks** work (Chapter 10)."],
-                    ["Exaggerates gaps", "Large logits dominate. Chapter 08 shows when this becomes a problem (and why the paper divides its attention scores by a fixed number, $\\sqrt{d_k}$)."],
+                    ["Exaggerates gaps", "A large lead over other logits can concentrate almost all the weight on one option. Chapter 08 shows when this becomes a problem (and why the paper divides its attention scores by a fixed number, $\\sqrt{d_k}$)."],
                 ],
             ),
             p(f"**At the paper's scale** the output softmax runs over {vocab:,} logits for every position the decoder writes: {vocab:,} exponentials, one sum, {vocab:,} divisions. The arithmetic is the same as for our three."),
@@ -173,6 +183,7 @@ def build(N) -> dict:
             figures(*[(bar_chart([(lab, v, col) for lab, v, col in zip(LABELS, row["p"], ["#b83d50", "#006f69", "#6340a7"])],
                                  f"Softmax at temperature {row['t']}", w=300, h=230, y_label="probability", digits=2), f"T = {row['t']:g}") for row in temps]),
             p("The paper uses exactly this trick inside attention (Chapter 08). Its attention compares vectors of 64 numbers each (a size the authors call $d_k$) and divides every score by $\\sqrt{d_k} = \\sqrt{64} = 8$ before the softmax. Reason: dot products of 64-number vectors produce big gaps, and without the division the softmax would be far too sharp to learn from. A temperature of 8, chosen by the shape of the model, not by a mood. 🌡️"),
+            p(f"**Would changing the temperature change the word you see?** It depends on the very next line of code. If it picks the largest probability, “cat” wins in every row. If it draws a random token using those probabilities, the chance of “cat” goes from {cool[0]:.1%} in the first row to {warm[0]:.1%} at T = 2. Inside attention the model uses the shares themselves, so even keeping the winner fixed can change what reaches the next layer."),
         ),
         section(
             "cross-entropy", "🎯 Cross-entropy", "How wrong is a probability distribution?",
@@ -189,6 +200,7 @@ def build(N) -> dict:
                  "The loss curve: gentle near 1, a cliff near 0. How to read it: find the probability the model gave the right token on the horizontal axis; the height is the loss."),
             ),
             table(["Probability given to the right token", "Loss = −ln p"], [[f"{p_}", f"{l:.3f}"] for p_, l in neglog]),
+            p(f"Go back to the two translators. Borrow the leading probabilities from the temperature table. Here the unit of loss is called a **nat** because we're using natural logarithms. If “Katze” is correct, giving it probability {cool[0]:.3f} costs {(-math.log(cool[0])):.3f} nats. Giving it {warm[0]:.3f} costs {(-math.log(warm[0])):.3f}. Both would choose the same word. Now imagine the correct word was the runner-up. The more confident translator would pay **{(-math.log(cool[1])):.3f}** nats instead of **{(-math.log(warm[1])):.3f}**. This is why confidence helps only when it is deserved."),
             p(f"**Worked on our three logits.** The model's distribution is ({', '.join(f'{q:.3f}' for q in c['softmax'])}). The loss depends on which token was actually right:"),
             table(
                 ["If the right token is", "Its probability", "Loss", "Slope of the loss for each logit (cat, dog, car)"],
@@ -202,7 +214,7 @@ def build(N) -> dict:
         section(
             "perplexity", "😵‍💫 Perplexity", "The number in Table 3's “PPL” column",
             p("Suppose a translator faced a choice between two equally likely words at every step. You could describe its uncertainty in plain English. Real predictions give different odds to different words. Can we still express the average difficulty as an equivalent number of equally likely choices?"),
-            p("When we use natural logarithms, the unit of cross-entropy is called a **nat**. The paper reports a friendlier version of the same number for every model variant it tried: **perplexity**, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:"),
+            p("The paper reports a friendlier version of the same number for every model variant it tried: **perplexity**, in the “PPL” column of its Table 3 (the table of experiments where the authors change one setting at a time, Chapter 17). It is just the exponential of the average loss:"),
             eq(r"\text{PPL} = \exp\!\Big(\frac{1}{T}\sum_{t=1}^{T} -\log p(y_t)\Big)", None,
                r"The exponential of the average cross-entropy over $T$ tokens."),
             p(f"**Worked on a whole sentence.** The toy model from Chapter 01 wrote “{' '.join(words)}” with these per-token probabilities. Take the loss of each token, average, exponentiate:"),
@@ -217,6 +229,7 @@ def build(N) -> dict:
                 f"For scale: a model that knows nothing and guesses uniformly among all {vocab:,} pieces has perplexity {vocab:,} (cross-entropy ln {vocab:,} = {math.log(vocab):.2f} nats). The base model is about {vocab / 4.92:,.0f} times less perplexed than that. In bits (log base 2 instead of e), 4.92 is {math.log2(4.92):.2f} bits per word-piece: a bit over two yes-or-no questions per token.",
             ),
             quote("Table 3 caption", "Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities."),
+            p("Here's the trap. Split one difficult word into a predictable stem and an almost certain suffix. You've added an easy prediction to the average. The average loss per piece can fall even if the probability of the complete word stays the same. Check what counts as one prediction before comparing columns."),
             callout("⚠️ Apples and oranges", "Perplexity depends on the tokenizer: with smaller pieces there are more tokens per sentence and each is easier to guess. That is why the paper warns not to compare per-word-piece perplexity with per-word numbers from other papers."),
         ),
         section(
@@ -246,6 +259,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Softmax and friends",
             quiz(
+                ("I added one to every logit and got the same probabilities. Did softmax ignore my change?", "Yes. Every exponential and their sum grew by the same factor. Raise just one logit and its share grows because the other terms didn't grow with it."),
                 ("What is softmax(5, 5, 5)?", "(1/3, 1/3, 1/3). Equal logits give equal probabilities, whatever their value."),
                 ("Why subtract the maximum logit before exponentiating?", "To avoid overflow: the shift does not change the result (it cancels), but it makes the largest exponent e⁰ = 1."),
                 ("A model gives the correct token probability 0.25 every time. What are its cross-entropy and perplexity?", "Cross-entropy −ln 0.25 = ln 4 ≈ 1.386 nats; perplexity e^1.386 = 4. As unsure as a uniform choice among 4 tokens."),
