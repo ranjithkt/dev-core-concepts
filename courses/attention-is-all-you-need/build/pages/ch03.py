@@ -133,6 +133,10 @@ def build(N) -> dict:
     # The prose below says the biases start at zero and that (0, 1) starts right but (1, 0) starts wrong.
     assert all(b == 0 for b in c['xor_init_b1']) and c['xor_init_b2'] == 0
     assert c['xor_init_preds'][1] > 0.5 > c['xor_init_preds'][2]
+    midpoint = sum(c["line_ys"]) / len(c["line_ys"])
+    misses = [midpoint - y for y in c["line_ys"]]
+    flat_mse = sum(e * e for e in misses) / len(misses)
+    assert sum(misses) == 0 and flat_mse > 0
     sections = [
         section(
             "what", "🤖 What a neural network is", "A function with millions of knobs",
@@ -169,6 +173,7 @@ def build(N) -> dict:
                 note=f"How to read a row: one neuron. Its weights are a column of $W_1$ (from the crate's random start). The input is (0, 1), so only the second weight matters, and with zero biases each sum is just that weight. Then the output neuron adds up the contributions plus its bias: z = {g(f_z2)}, and σ({g(f_z2)}) = **{g(f_p)}**.",
             ),
             p(f"So before any training the network says “{f_p:.0%} sure the answer is 1” for (0, 1). The right answer is 1, which is a lucky start; for (1, 0) it says {c['xor_init_preds'][2]:.0%}, which is wrong. Doing this for all four inputs at once is one matrix multiply: the 4 × 2 input matrix times the 2 × 4 weight matrix gives all 16 weighted sums in one go."),
+            p("**What does the bias buy us?** Try feeding a detector all zeros. Changing the weights won't budge its dot product from zero. With a bias you can still decide whether the detector should fire in the absence of evidence. For ReLU, a negative bias also lets you insist on a minimum amount of evidence before any signal gets through."),
             callout("🤔 Why the activation function?", r"Without it, two layers collapse into one: $(xW_1)W_2 = x(W_1W_2)$, and a product of matrices is just another matrix. Stacking linear layers buys nothing. The non-linearity (ReLU, tanh, ...) between them is what lets deep networks bend their way around complicated patterns, like XOR below."),
         ),
         section(
@@ -180,6 +185,7 @@ def build(N) -> dict:
             eq(r"w \leftarrow w - \eta \, \frac{\partial L}{\partial w}", None,
                r"$\frac{\partial L}{\partial w}$ reads “how much the loss changes when $w$ wiggles”. Positive slope: decrease $w$. Negative slope: increase it. That is gradient descent."),
             p(f"The smallest possible example: fit a line $y = wx + b$ to the four points x = {', '.join(g(v) for v in c['line_xs'])} with targets {', '.join(g(v) for v in c['line_ys'])} (they really lie on $y = 2x + 1$). The loss is the **mean squared error**: for each point take the error (prediction minus target), square it so that misses in either direction count and big misses count a lot, then average. Start from $w = b = 0$ with $\\eta = {g(s1['lr'])}$."),
+            p(f"🧪 **What goes wrong if we just average the errors?** Try a deliberately lazy predictor that always returns {midpoint:g}. Its errors on these same targets are {', '.join(f'{e:+g}' for e in misses)}. They average to zero. Apparently perfect, despite missing every point! Squaring first gives a mean of {flat_mse:g}, so the misses can no longer hide each other. Absolute values would also prevent cancellation. Squaring makes large misses count more heavily."),
             p("**Step 1, point by point.** With w = 0 and b = 0 every prediction is 0, so every error is minus the target. The slope columns say how the loss for that point changes when w or b wiggles: the squared error changes at 2 × error per unit of error, and the error changes at x per unit of w and at 1 per unit of b. Multiply those two (the chain rule, coming in the next section):"),
             table(
                 ["x", "Target y", "Prediction w·x + b", "Error", "Error²", "Slope for w: 2·error·x", "Slope for b: 2·error"],
@@ -218,6 +224,7 @@ def build(N) -> dict:
                       f"Each next factor is one link of the chain. Examples where x₂ = 0 contribute nothing: an input that was 0 cannot have caused any error through this weight. "
                       f"Adding the contributions gives **{ch_total:.10f}**, the crate's backprop gradient below, and the finite-difference check agrees."),
             ),
+            p(f"Why bother tracing every slope if nudging a weight already works? For each weight, evaluate the loss once a little above its current setting and once a little below. The difference divided by the gap estimates that slope. For our {n_params} parameters that's {2*n_params} evaluations per update. A useful independent test for a few weights, an expensive way to train a translator. Backpropagation shares the work."),
             p(f"Backpropagation computes all {n_params} such gradients ({' + '.join(str(k) for k in shapes)} parameters: $W_1$, $b_1$, $W_2$, $b_2$) in one sweep, sharing the common factors instead of recomputing them. Below, the Rust crate does it by hand; PyTorch does it with autograd; the cross-check script confirms they agree to about $10^{{-17}}$."),
             table(
                 ["Check", "Value"],
@@ -252,6 +259,7 @@ def build(N) -> dict:
                 ],
                 note="An analogy for the three data sets: the training set is the textbook exercises, the dev set is the practice exams you use to decide how to study, and the test set is the final exam, taken once. Peeking at the final to choose your study plan would make the grade meaningless; that is why papers report test scores only for the settings chosen on dev.",
             ),
+            p("**A leak without a single training update.** Suppose you try several learning rates and publish whichever scored best on the test set. The test answers have influenced your choice even if the optimiser never read them. Make that choice on the development set and keep the test set for the final run."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Activation functions",
@@ -268,6 +276,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Learning",
             quiz(
+                ("A predictor's average signed error is zero. Can it still be wrong on every example?", "Yes. Overestimates can cancel underestimates. Inspect the individual errors or average their squares before declaring victory."),
                 ("Why do we need a non-linear activation between layers?", "Without it, stacked linear layers multiply out to a single linear layer, so depth adds nothing. The non-linearity lets the network represent curved decision boundaries such as XOR."),
                 (r"In $w \leftarrow w - \eta\, \partial L/\partial w$, what happens if $\eta$ is far too large?", "Each step overshoots the bottom of the valley; the loss bounces around or blows up. Too small, and training crawls. Chapter 15 shows the paper's trick: start small, warm up, then decay."),
                 ("How do you test a hand-written gradient?", "Finite differences: compute the loss with one parameter nudged up by a tiny δ and again nudged down by δ, subtract, and divide by 2δ (a centred difference). It should match the analytic gradient to many digits."),
