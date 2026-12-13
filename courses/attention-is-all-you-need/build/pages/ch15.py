@@ -95,6 +95,11 @@ def build(N) -> dict:
     assert per_batch * steps_base == c["tokens_base"] and per_batch * steps_big == c["tokens_big"]
     base_s, big_s = steps_base * 0.4, steps_big * 1.0
     sm_rows, sm_r = smoothing_terms(c)
+    confident, calibrated = c["smoothing_losses"][:2]
+    assert confident["hard_loss"] < calibrated["hard_loss"]
+    assert confident["smoothed_loss"] > calibrated["smoothed_loss"]
+    lengths = [avg_len, 2 * avg_len]
+    assert per_batch % lengths[1] == 0
     sections = [
         section(
             "data", "📦 Data and batching", "§5.1: what went in, and how it was grouped",
@@ -110,6 +115,7 @@ def build(N) -> dict:
             quote("§5.1", "Sentence pairs were batched together by approximate sequence length. Each training batch contained a set of sentence pairs containing approximately 25000 source tokens and 25000 target tokens."),
             p(f"**The arithmetic.** {per_batch:,} target tokens per step × {steps_base:,} steps = {per_batch * steps_base:.1e} target tokens seen. If a sentence averages about {avg_len} tokens (an assumption: the paper gives no average), the 4.5 million pairs hold about {pairs * avg_len / 1e6:.0f} million target tokens, so the base model read its training data about {per_batch * steps_base / (pairs * avg_len):.0f} times over. How to read the batching figure below: each row is one sentence, coloured cells are real tokens, grey cells are padding up to the longest sentence in the batch."),
             p(f"Batches are measured in **tokens**, not sentences, so each step does a similar amount of work. Over 100,000 steps the base model sees about {c['tokens_base']:.1e} target tokens; the big model, over 300,000 steps, about {c['tokens_big']:.1e}. Today's LLMs train on trillions (Chapter 20)."),
+            p(f"**Try changing the mix of sentences.** At {lengths[0]} tokens each, a budget of {per_batch:,} target tokens holds {per_batch//lengths[0]:,} sentences. At {lengths[1]} tokens it holds {per_batch//lengths[1]:,}. Even with a fixed token budget the longer sentences have more possible pairs per token. Grouping similar lengths controls wasted padding. A token budget controls volume. Neither guarantees a constant time per batch."),
         ),
         section(
             "hardware", "🖥️ Hardware and schedule", "§5.2: one machine, eight GPUs",
@@ -127,6 +133,7 @@ def build(N) -> dict:
             "adam", "🧭 The optimizer: Adam", "§5.3: a gradient step with momentum and per-parameter scaling",
             p("After a batch we have a slope for every weight. Imagine trying to walk along a narrow valley. A step long enough to make progress down the valley might send you straight across it and up the opposite wall. Could we adapt each direction separately using the slopes we've already seen?"),
             p(r"Plain gradient descent (Chapter 03) multiplies every slope by the same learning rate. A steep slope therefore gives a much bigger update than a shallow one. **Adam** (Kingma and Ba 2015, reference [20]) keeps two running averages per parameter and uses them to adapt each step:"),
+            p("**Why keep two histories?** Suppose one gradient keeps pointing the same way, while another alternates between equally steep positive and negative slopes. Their squares are identical. The average of the signed slopes, however, tends to cancel for the second weight. Adam uses the signed history to pick a direction and the squared history to judge the size of a typical slope. One statistic cannot answer both questions."),
             eq(r"m_t = \beta_1 m_{t-1} + (1-\beta_1)\, g_t \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2", None,
                r"$g_t$ is the gradient at step $t$. $m$ is a running average of gradients (momentum: which way, on average?); $v$ is a running average of squared gradients (how big, usually?)."),
             eq(r"\hat m_t = \frac{m_t}{1-\beta_1^t}, \quad \hat v_t = \frac{v_t}{1-\beta_2^t}, \qquad \theta_t = \theta_{t-1} - \text{lr} \cdot \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon}", None,
@@ -136,7 +143,7 @@ def build(N) -> dict:
                 [
                     ["$\\beta_1$", "0.9", "0.9", "momentum memory: about the last 10 steps"],
                     ["$\\beta_2$", "**0.98**", "0.999", "shorter memory for gradient sizes: adapts faster when they change"],
-                    ["$\\epsilon$", "**$10^{-9}$**", "$10^{-8}$", "tiny constant avoiding division by zero"],
+                    ["$\\epsilon$", "$10^{-9}$", "$10^{-8}$", "tiny constant avoiding division by zero"],
                 ],
             ),
             figure(line_chart([
@@ -176,6 +183,7 @@ def build(N) -> dict:
                 schedule_rows(c),
                 note="How to read a row: equation 3 takes the smaller of the two middle columns and multiplies it by 512^−0.5 ≈ 0.0442. Before step 4,000 the linear term is smaller (warming up); after it the inverse square root is (decaying); at step 4,000 they are equal. Every row was re-derived here and checked against the crate.",
             ),
+            p(f"**A restart bug you can spot in these numbers.** Imagine restoring the weights at the peak but accidentally resetting the schedule to its first step. The learning rate would be {c['peak_base']/c['lr_at'][0][1]:,.0f} times smaller. Loading trained weights into the matching architecture is enough to make predictions with the same tokenizer. To continue the optimisation, also restore the update count and Adam's running estimates."),
             code_pair("schedule.rs", "transformer_lr", "training.py", "transformer_lr"),
             callout("🤔 Why warm up?", "At the start the weights are random and Adam's running averages are based on very few gradients, so its step sizes are unreliable; big steps then can push a Post-LN Transformer into a bad region it never recovers from. A slow start lets things settle. Later research (Xiong et al. 2020) tied the need for warmup to the Post-LN placement of LayerNorm (Chapter 11)."),
         ),
@@ -200,13 +208,19 @@ def build(N) -> dict:
                 note=f"How to read it: the right token costs almost nothing, but each wrong token, given a probability of about 0.00005, costs about 10 nats, and the target insists on 0.02 of it. Four of them add up to the {sm_r['smoothed_loss']:.2f}. Re-derived and checked against the crate.",
             ),
             p(f"**Where ln 46 comes from.** Cross-entropy against a target is smallest when the prediction equals the target. So the best prediction puts 0.92 on the right token and 0.02 on each other one. Softmax probabilities are in the ratio $e^{{\\text{{logit gap}}}}$ (Chapter 04), so the gap must be ln(0.92 / 0.02) = ln 46 = {c['smoothed_gap']:.3f}, exactly the “calibrated” row of the table above."),
+            p("**Which prediction would the optimiser prefer?** Hold the two predictions fixed and change only the target used to grade them. The smaller loss wins."),
+            table(
+                ["Correct token probability", "Loss without smoothing", "Loss with smoothing"],
+                [[f"{r['p_target']:.2%}", f"{r['hard_loss']:.4f}", f"{r['smoothed_loss']:.4f}"] for r in (confident, calibrated)],
+                note="Read down each loss column separately. The nearly certain answer wins without smoothing. With smoothing, giving almost no probability to the alternatives becomes expensive. Both predictions would still pick the same next token.",
+            ) | {"minWidth": 320},
             code_pair("label_smoothing.rs", "smoothed_targets", "training.py", "label_smoothing"),
             callout("⚖️ Two conventions, same idea", f"The paper only says ε_ls = 0.1. The demo above (and PyTorch) spreads ε over **all** K tokens, so the target gets 1 − ε + ε/K = 0.92. The authors' own tensor2tensor code puts exactly 1 − ε = 0.9 on the target and ε/(K − 1) = 0.025 on each other token (for K = 5), so its best logit gap is ln 36 ≈ {math.log(36):.2f} instead of ln 46 ≈ {math.log(46):.2f}. With a 37,000-token vocabulary the two are practically identical."),
             quote("§5.4", "Label Smoothing: During training, we employed label smoothing of value ϵls = 0.1 [36]. This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score."),
             table(
                 ["Table 3 row", "ε_ls", "PPL (dev)", "BLEU (dev)"],
                 [["base", "0.1", "4.92", "25.8"]] + [[r[0], str(r[1]["eps_ls"]), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in rows_d if "eps_ls" in r[1]],
-                note="Exactly as advertised: without smoothing the perplexity is better (4.67) but BLEU is worse (25.3). Perplexity rewards confidence; BLEU rewards good translations.",
+                note="For this experiment, removing smoothing helps the probabilities assigned to the reference tokens on average but hurts phrase overlap in the generated translations. The two columns measure different outcomes. This is an observed trade-off, not a promise for every model.",
             ),
         ),
         section(
