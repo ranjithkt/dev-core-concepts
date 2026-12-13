@@ -130,6 +130,19 @@ def build(N) -> dict:
     q8 = [round(w / scale) for w in weights]
     deq = [q * scale for q in q8]
     drafts = [("the", 0.6, 0.7), ("cat", 0.5, 0.4), ("sat", 0.7, 0.8), ("up", 0.4, 0.05)]  # illustrative q (draft) and p (big)
+    sample_u = c["samples"][-1][0]
+
+    def draw_kept(probs):
+        cumulative = 0.0
+        for token, probability in zip(vocab, probs):
+            cumulative += probability
+            if sample_u < cumulative:
+                return token
+        raise AssertionError("Missing probability mass")
+
+    draws = [draw_kept(c[key]) for key in ("probs", "top_k2", "top_p08")]
+    assert draws[0] == vocab[int(c["samples"][-1][1])]
+    assert len(set(draws)) == len(draws)
     sections = [
         section(
             "phases", "⚡ Two phases", "Prefill, then decode",
@@ -214,6 +227,7 @@ def build(N) -> dict:
                 note=f"How to read it: top-p needs {n_p} tokens because two only reach {cum[1]:.3f}, short of 0.8. Renormalising means dividing each kept probability by the kept total. Checked against the crate.",
             ),
             p("**Drawing the token.** Lay the probabilities end to end on a line from 0 to 1 and pick a uniform random number u: the token whose stretch contains u is the sample. " + "; ".join(f"u = {u:g} falls in {vocab[int(k)]}'s stretch {ranges[int(k)][0]:.3f} to {ranges[int(k)][1]:.3f}" for u, k in c["samples"]) + ". Likely tokens own long stretches, so they come up more often, but any token can."),
+            p(f"**Replay exactly the same draw.** Keep the random number at {sample_u:g} and line up the surviving probabilities in vocabulary order. With the original distribution it lands on **{draws[0]}**. With top-k it lands on **{draws[1]}**. With top-p it lands on **{draws[2]}**. A fixed k limits the number of choices even on an uncertain step. A fixed p lets that number expand or shrink with the distribution. The boundaries moved when we removed candidates and shared out the remaining probability again."),
             code_pair("sampling.rs", "top_p", "modern.py", "sampling",
                       note="Temperature 0 (or greedy) makes a model deterministic in principle, though floating-point and batching effects on real servers can still introduce tiny variations."),
         ),
@@ -227,6 +241,7 @@ def build(N) -> dict:
                 note="Illustrative numbers. How to read it: when the big model likes a drafted token at least as much as the draft did, it is always kept; when it likes it less, it is kept only sometimes; “up”, which the big model finds unlikely, is almost always rejected and replaced. On average the big model then emits several tokens per pass instead of one.",
             ),
             p("Decoding is slow because each big-model step does a full pass for one token. Checking k drafted tokens takes one big-model forward pass over k positions, because checking is parallel (Chapter 10's teacher-forcing trick, reused at inference). Each drafted token x is accepted with probability min(1, p(x)/q(x)), where p is the big model's probability and q the draft's; at the first rejection a replacement is sampled from the leftover probability mass, and if every draft passes, one bonus token comes for free. This rule (Leviathan et al. 2023; Chen et al. 2023) keeps the output distribution exactly that of the big model. With greedy decoding it reduces to “keep drafts while they match the big model's top choice”. Speedups of about 2 to 3× are commonly reported, depending on the draft model, batch size and hardware."),
+            p("**Why stop at the first rejected token?** Our small model guessed “up”. If the replacement is “down”, any further guesses after “up” were made for the wrong prefix. Discard them. This also explains when drafting can lose time. If the very first guess keeps failing, we pay for drafts and parallel checks while making little progress."),
         ),
         section(
             "quant", "🗜️ Quantization", "Fewer bits per number",
@@ -237,6 +252,7 @@ def build(N) -> dict:
                 note="How to read it: weights × bytes per weight (1 GiB = 2³⁰ bytes). The paper priced its training with single-precision (32-bit) GPU throughput. Models are now usually trained in bf16 and often served in 8 or 4 bits, with careful methods (GPTQ, AWQ, ...) to limit the quality loss. When decoding is limited by memory traffic (common at small batch sizes) and efficient low-bit kernels exist, fewer bytes per weight means more tokens per second.",
             ),
             p(f"**Quantization in miniature (int8).** Take four weights {tuple(weights)}. Pick one scale for the group so the largest magnitude maps to 127, the biggest 8-bit value: scale = {max(abs(w) for w in weights):g} ÷ 127 = {scale:.6f}. Store round(w ÷ scale) as 8-bit integers: {tuple(q8)}. To use them, multiply back by the scale: {tuple(round(x, 4) for x in deq)}. The worst error is {max(abs(a - b) for a, b in zip(weights, deq)):.4f}, for a quarter of the memory of 32-bit floats. (Illustrative weights; real methods such as GPTQ and AWQ choose groups and scales more cleverly to protect the weights that matter most.)"),
+            p("**Where can information disappear?** Imagine one weight in the group grows much larger while all the small weights stay fixed. The largest value sets the size of a rounding step. That step may now be wide enough to round several distinct small weights to the same integer. Fewer bytes help when memory traffic dominates, but you still have to test the result on the tasks you care about."),
         ),
         section(
             "prompt-cache", "♻️ Prompt caching", "Can the next request reuse the work from this one?",
@@ -269,6 +285,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Inference",
             quiz(
+                ("A server runs out of memory only when conversations get long. Should we start by shrinking the stored weights?", "Check what grows. The model weights stay fixed as the chat grows. The KV cache grows with the stored tokens, while temporary attention storage depends on the implementation. Shrinking weights can free room, but it won't change the growth rate of that cache."),
                 ("Why can the KV cache be reused across decode steps?", "Because of the causal mask, earlier tokens never attend to later ones, so their keys and values never change once computed."),
                 ("A 7B-class model with MHA needs 16 GiB of KV cache for a 32K-token conversation. What would GQA with 8 KV heads need?", "A quarter of that: 4 GiB (32 query heads share 8 key-value heads)."),
                 ("Does FlashAttention change the model's output?", "Mathematically no: it computes equation 1, just in tiles that avoid writing the n × n grid to slow memory. Only floating-point rounding can differ, in the last bits."),
