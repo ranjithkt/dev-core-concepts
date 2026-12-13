@@ -120,6 +120,7 @@ def build(N) -> dict:
         section(
             "hardware", "🖥️ Hardware and schedule", "§5.2: one machine, eight GPUs",
             p("And how much computer did it take? Less than you would think. The authors trained on one machine with 8 NVIDIA P100 graphics cards, data-center GPUs from 2016. One “step” is one update of all the weights from one batch (Chapter 03):"),
+            p("Read the hardware count separately from the time on a clock. An hour on eight GPUs consumes eight GPU-hours. To estimate elapsed time from the training loop, multiply the **number of updates** by **seconds per update**. Multiplying by the GPU count again gives total device time, which answers a different question."),
             table(
                 ["Model", "GPUs", "Time per step", "Steps", "Wall clock"],
                 [
@@ -134,6 +135,7 @@ def build(N) -> dict:
             p("After a batch we have a slope for every weight. Imagine trying to walk along a narrow valley. A step long enough to make progress down the valley might send you straight across it and up the opposite wall. Could we adapt each direction separately using the slopes we've already seen?"),
             p(r"Plain gradient descent (Chapter 03) multiplies every slope by the same learning rate. A steep slope therefore gives a much bigger update than a shallow one. **Adam** (Kingma and Ba 2015, reference [20]) keeps two running averages per parameter and uses them to adapt each step:"),
             p("**Why keep two histories?** Suppose one gradient keeps pointing the same way, while another alternates between equally steep positive and negative slopes. Their squares are identical. The average of the signed slopes, however, tends to cancel for the second weight. Adam uses the signed history to pick a direction and the squared history to judge the size of a typical slope. One statistic cannot answer both questions."),
+            p(f"Take just one cell in the [weight matrix](02-vectors-matrices.html#weights). It receives one gradient per update after the batch has been combined. Adam keeps a running average of that gradient and another of its square. Each stored weight has its own pair. For a {paper.TABLE3_BASE['d_model']} × {paper.TABLE3_BASE['d_model']} matrix, that's {2*paper.TABLE3_BASE['d_model']**2:,} history entries in addition to the weights. A larger batch changes the gradient estimate, not the number of histories."),
             eq(r"m_t = \beta_1 m_{t-1} + (1-\beta_1)\, g_t \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2", None,
                r"$g_t$ is the gradient at step $t$. $m$ is a running average of gradients (momentum: which way, on average?); $v$ is a running average of squared gradients (how big, usually?)."),
             eq(r"\hat m_t = \frac{m_t}{1-\beta_1^t}, \quad \hat v_t = \frac{v_t}{1-\beta_2^t}, \qquad \theta_t = \theta_{t-1} - \text{lr} \cdot \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon}", None,
@@ -170,6 +172,7 @@ def build(N) -> dict:
             "schedule", "📈 Warmup, then decay", "Equation 3, also known as the “Noam” schedule",
             p("Adam adjusts how strongly different weights respond to their gradients. There's still one control for the whole update. **How far should we move today?** Early on, Adam has very little history. Later, a large jump can undo a useful adjustment. The authors made that overall step size change as training progressed."),
             p("The learning rate is the step size of gradient descent (Chapter 03). The paper's equation 3 turns the number of updates so far into the learning rate for the next update."),
+            p("The formula uses two different counters. The model width is fixed for the run and sets an overall scale. The step number counts weight updates, even when an update includes thousands of tokens. The authors chose how many updates to spend warming up. Watch where the growing term crosses the shrinking one."),
             eq(r"\text{lrate} = d_{\text{model}}^{-0.5} \cdot \min\!\left(\text{step\_num}^{-0.5},\; \text{step\_num} \cdot \text{warmup\_steps}^{-1.5}\right)", "(3)"),
             p(r"Read the min as two regimes. While step_num < warmup_steps (4,000), the second term is smaller: the rate **grows linearly**. After that, the first term takes over: the rate **decays like** $1/\sqrt{\text{step\_num}}$. The peak is at step 4,000. The $d_{\text{model}}^{-0.5}$ factor gives wider models smaller rates."),
             figure(line_chart([
