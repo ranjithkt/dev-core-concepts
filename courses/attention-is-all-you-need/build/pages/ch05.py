@@ -110,6 +110,7 @@ def build(N) -> dict:
                 "After tokenization, “cat” is token 3891 or some such. That number is like a database primary key: it identifies a row but says nothing about the thing. Token 3891 is not “close to” 3892 in any useful sense. Neural networks need numbers that **mean** something, where similar things are close together. 🧭",
                 "An **embedding** gives every token a learned vector. The embedding table is a matrix with one row per vocabulary entry and one column per number in a token's vector. In the paper's model that means one row for each of its roughly 37,000 vocabulary pieces (Chapter 01) and one column for each of the 512 numbers the authors gave every token (Chapter 02): a 37,000 × 512 table. Looking up a token is just reading its row.",
             ),
+            p("Keep two row counts separate. The stored table needs a row for **every possible ID**. The result of a lookup needs a row for **each occurrence in this sentence**. If “cat” appears twice, both occurrences read the same stored row. You get two copies in the sentence without adding a single learned weight."),
             figure(lookup_figure(N), "Embedding lookup: the id picks a row; the row is the token's vector. How to read it: coral arrows go from an id to its row, teal arrows from the row to the vector the model receives. (Toy 4-feature table from this chapter.)"),
             p("**A whole sentence at once.** Look up every token and stack the rows, and the sentence becomes the matrix Chapter 02 called $X$, one row per token. With this chapter's toy table:"),
             table(
@@ -177,6 +178,7 @@ def build(N) -> dict:
             p(
                 r"At the very top of the decoder (the half of the model that writes the translation) sits a vector $h$ of 512 numbers: the model's final description of what the next token should be. To turn it into a score for every vocabulary entry, the paper's authors multiply it by the transpose of the embedding table: $\text{logits} = h E^T$. Entry $i$ is $h \cdot E_i$, the dot product of $h$ with token $i$'s embedding. **The largest dot product gives the highest next-token probability.** For a fixed $h$, the direction and length of each vocabulary vector both matter. Chapter 16 shows why a decoder might still explore other choices. Input and output speak the same geometric language.",
             ),
+            p(f"**Turn the table, keep the numbers.** Our example stores {len(words)} words with {len(c['table'][0])} features each. To score them all, turn the {len(words)} × {len(c['table'][0])} table sideways. Now one {len(c['table'][0])}-feature decoder row can meet {len(words)} candidate columns. For the paper's example, `(1 × {d}) @ ({d} × {vocab:,})` gives one score for each of roughly {vocab:,} pieces. The transpose changes the direction of access. It creates no new trainable numbers."),
             eq(r"\text{logits} = h\,E^{T} \in \mathbb{R}^{1 \times V} \qquad P(\text{next token}) = \text{softmax}(h\,E^{T})"),
             p(f"Worked on the toy table with a final decoder vector h = {vec(c['tied_h'][0])}: a lot of royalty, a lot of feminine. Every word's logit is the dot product of h with that word's row, then softmax (Chapter 04) turns the logits into probabilities:"),
             table(
@@ -199,11 +201,12 @@ def build(N) -> dict:
             p(
                 "The paper states the scaling but does not say why. Here is the usual explanation, which you can check with numbers. Two vectors get added together at the bottom of the model, the token's embedding and its positional encoding (Chapter 12), so their sizes should be comparable. Work out each length:",
             ),
+            p("Read the square root as a multiplier for the whole row. Multiplying every coordinate by the same factor changes the arrow's length but keeps the number of slots fixed. In a moment we'll add another row of that same width to mark position. Chapter 12 explains why it comes in sine and cosine pairs."),
             table(
                 ["Vector", "Each of its 512 entries", "Sum of the 512 squares", "Length (square root)"],
                 [
                     ["Embedding row at the start of training", "small random numbers with variance 1/512 (standard deviation about 0.044)", "about 512 × 1/512 = 1", f"about 1 (measured: {c['embed_norm_d512']:.3f})"],
-                    ["Positional encoding", "256 sine and cosine pairs, each between −1 and 1", "every pair gives sin² + cos² = 1 exactly, so 256", f"exactly √256 = {c['pe_norm_d512']:g}"],
+                    ["Positional encoding", "512 slots ÷ 2 slots per sine/cosine pair = 256 pairs", "every pair gives sin² + cos² = 1 exactly, so 256", f"exactly √256 = {c['pe_norm_d512']:g}"],
                     ["Embedding × √512", "the same entries times 22.6", "1 × 512 = 512", f"about √512 ≈ {c['sqrt_512']:.1f} (measured: {c['embed_norm_scaled_d512']:.1f})"],
                 ],
                 note=f"How to read it: the length is Pythagoras over 512 entries (Chapter 02). Unscaled, the position signal would be about {c['pe_norm_d512'] / c['embed_norm_d512']:.0f} times stronger than the word itself and would drown its identity; scaled, the word is about {c['embed_norm_scaled_d512'] / c['pe_norm_d512']:.1f} times the position. The measured values come from 2,000 random rows in the Rust crate.",
