@@ -117,6 +117,7 @@ def build(N) -> dict:
             ),
             p(f"**Why averaging blurs, in numbers.** Suppose “it” needs two things: the noun's value (1, 0) and the verb's value (0, 1). One head that splits its attention 50/50 returns their average, {vec(blend)}: half a noun and half a verb, and nothing downstream can tell which half came from where. Two heads, one locked on each, return (1, 0) and (0, 1), and gluing them side by side gives (1, 0, 0, 1): both facts intact, in separate slots. (Illustrative numbers; real heads learn their focus.)"),
             quote("§3.2.2 Multi-Head Attention", "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions. With a single attention head, averaging inhibits this."),
+            p("**Try swapping the two clues.** A half-and-half average is unchanged by the swap. In a concatenated result the first pair of entries and the second pair trade places. A later layer can tell the two cases apart if we keep the answers separate long enough."),
         ),
         section(
             "equations", "📐 The equations", "Project, attend in parallel, concatenate, project again",
@@ -164,13 +165,14 @@ def build(N) -> dict:
                     ["Total parameters", f"**{h * per_head + w_o:,}**", f"**{3 * d * d + w_o:,}**"],
                     [f"Score arithmetic for n = {n}", f"8 × {n}² × {d // h} = {h * n * n * (d // h):,}", f"{n}² × {d} = {n * n * d:,}"],
                 ],
-                note="How to read it: splitting the width among heads moves the same numbers around; it does not add any. The one thing that grows with more heads is the number of n × n weight grids (8 instead of 1), which is cheap at the paper's sentence lengths.",
+                note="How to read it: splitting the width among heads moves the same numbers around; it does not add any. More heads do mean more weight grids and more softmax rows. Equal projection counts do not promise identical runtime or memory use.",
             ),
             table(
                 ["Heads h", "d_k = d_v", "Parameters of one attention block"],
                 [[str(r["h"]), str(r["d_k"]), f"{r['attention_block']:,}"] for r in c["table3_rows_a"]],
                 note=f"Computed by `params::count`: always 4 × 512 × 512 = {4 * d * d:,}. Table 3 rows (A) vary h “keeping the amount of computation constant”, exactly as here.",
             ),
+            p(f"**What if we kept every head full width?** The saving comes from sizing each projection, not from running them simultaneously. Give each of the {h} heads its own {d}-wide query matrix and the queries alone need {h*d*d:,} weights, versus {h*per_head//3:,} in the split design. Parallel execution can shorten a wait. It can't make those extra weights disappear."),
         ),
         section(
             "example", "🔢 Two heads on “the cat sat”", "Different projections, different attention patterns",
@@ -186,6 +188,7 @@ def build(N) -> dict:
                 (heatmap(c["head1_weights"], tok, tok, "Head 1 weights", cell=62, digits=3, hi="purple"), "Head 1: “the” looks at “cat”, “sat” looks at itself."),
                 (heatmap(c["head2_weights"], tok, tok, "Head 2 weights", cell=62, digits=3, hi="coral"), "Head 2: a different pattern; everyone leans toward “sat”."),
             ),
+            p(f"Read across “the”. Head 1 sends {c['head1_weights'][0][1]:.1%} to “cat”, while head 2 gives “cat” only {c['head2_weights'][0][1]:.1%} and favours “sat” at {c['head2_weights'][0][2]:.1%}. The input token didn't change. Each head learned its own comparison in the real architecture. Here we chose the two projections ourselves to make the difference visible."),
             p(f"**Concatenate.** Each token's output is its head 1 output followed by its head 2 output. For “the”: {vec(h1[5][0], lambda x: f'{x:.3f}')} from head 1 and {vec(h2[5][0], lambda x: f'{x:.3f}')} from head 2 give the 4-number row {vec(concat[0], lambda x: f'{x:.3f}')}."),
             figure(heatmap(c["output"], tok, ["h1·1", "h1·2", "h2·1", "h2·2"], "Concat(head₁, head₂) W^O", cell=64, digits=3, hi="teal"),
                    "Output: columns 1-2 come from head 1, columns 3-4 from head 2 (W^O = I here; a learned W^O would mix them, so that later layers can combine what different heads found)."),
