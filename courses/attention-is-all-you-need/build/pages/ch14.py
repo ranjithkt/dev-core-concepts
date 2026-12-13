@@ -91,6 +91,7 @@ def build(N) -> dict:
                 ],
                 note="n = sequence length, d = representation width, k = convolution kernel size, r = neighbourhood size. From the paper's Table 1.",
             ),
+            p("**How can a square amount of work take a constant number of steps?** Imagine filing a job for every pair of tokens. Each job can start as soon as the queries and keys are ready. Doubling the sentence gives four times as many jobs, but no job needs the score from the preceding pair. The table counts dependencies along the sentence. A real GPU still has a finite number of workers, and each softmax still has to combine a row of numbers."),
             p("**Where each formula comes from**, with a 50-token sentence and $d = 512$ plugged in:"),
             table(
                 ["Layer", "Count the work", "Worked for n = 50, d = 512", "Steps between word 1 and word 50"],
@@ -117,8 +118,9 @@ def build(N) -> dict:
             table(
                 ["n (tokens)", "projections 4nd²", "attention matrix 2n²d", "feed-forward 2n·d·d_ff", "attention-matrix share"],
                 [[f"{r['n']:,.0f}", f"{r['projections']:.2e}", f"{r['attention_matrix']:.2e}", f"{r['feed_forward']:.2e}", f"{r['attention_share']:.1%}"] for r in layer],
-                note="A whole encoder layer at d = 512, d_ff = 2048 (multiply-adds). How to read it: the first two columns grow with n, the third with n², and the last column is the third's share of the total. At sentence length the n² part is a rounding error; at 32K tokens it is most of the bill. Chapter 21 is about living with that.",
+                note="These are multiply-add counts at d = 512 and d_ff = 2048. The projections and feed-forward columns grow with n. Comparing and blending pairs grows with n². The last column gives the share spent on those pairs.",
             ),
+            p(f"**Where would you spend an optimisation sprint?** At {layer[0]['n']:g} tokens, the pairwise attention work is {layer[0]['attention_share']:.1%} of the listed multiply-adds. Even making that part free would leave {1-layer[0]['attention_share']:.1%} of the arithmetic. At {layer[-1]['n']:,.0f} tokens the same part takes {layer[-1]['attention_share']:.1%}. Same code, different bottleneck. These counts help you decide what to profile first. They can't predict wall-clock time by themselves."),
             callout("📈 2017 versus 2026", "In 2017, n (tens of tokens) was far below d (512), so the n² term was a non-issue. Today's LLMs read prompts of 100,000+ tokens with d in the thousands: n ≫ d, and attention's quadratic cost dominates. The same Table 1 explains both why the Transformer won and why long context is expensive."),
         ),
         section(
@@ -148,6 +150,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Table 1",
             quiz(
+                ("Our layer's arithmetic grew when we doubled the input. Does that contradict the O(1) sequential-operations column?", "No. A larger set of independent comparisons can still have the same number of dependent stages along the sequence. The hardware has to execute the extra work."),
                 ("For n = 100 and d = 1024, which is cheaper per layer by Table 1's formulas: self-attention or recurrence?", "Self-attention: n²d ≈ 1.0 × 10⁷ versus nd² ≈ 1.05 × 10⁸. By these leading-order terms self-attention wins whenever n < d (real layers add projection costs to both)."),
                 ("Why does the number of sequential operations matter so much?", "Sequential steps cannot run in parallel. A recurrent layer needs n of them; self-attention needs a constant number, so all positions are computed at once on a GPU."),
                 ("What is the maximum path length through one self-attention layer, and why does it help learning?", "1: any two positions are connected directly. Short paths mean gradients do not fade through long chains (the vanishing-gradient problem of Chapter 06)."),
