@@ -109,3 +109,5 @@ Part III, IV and capstone changes drafted. Initial full build clean, stricter co
 Before/after comparison covers 176 remaining sections, with 80 changed across 21 chapters. All 27 pages built. First layout checks passed, then mobile screenshots showed room to improve the five new comparison tables.
 
 Revised 80 of 176 sections from matrices through the capstone. All 21 chapter sources and HTML files ready. Tested against f86dda2 and copied only those verified outputs.
+
+Status #27 complete. All 21 revised chapters published on main through 339129c, independently checked. No action needed before reading.

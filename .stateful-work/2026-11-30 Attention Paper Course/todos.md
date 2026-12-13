@@ -168,9 +168,9 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 
 ## #27
 - [x] Identify the remaining reading path and compare prior coverage with the decision exposed by #26.
-- [ ] Clarify practical choices in foundations and core attention, with consequences tied to the existing calculations.
-- [ ] Clarify what can be inferred from training, evaluation and modern inference examples, carrying choices into the capstone.
-- [ ] Verify the original and revised sections against the same checks. Build privately, compare technical content and anchors, inspect layouts, publish on main.
+- [x] Clarify practical choices in foundations and core attention, with consequences tied to the existing calculations.
+- [x] Clarify what can be inferred from training, evaluation and modern inference examples, carrying choices into the capstone.
+- [x] Verify the original and revised sections against the same checks. Build privately, compare technical content and anchors, inspect layouts, publish on main.
 
 - [x] Clarified shape semantics, cancellation in loss, confidence and temperature, vocabulary identity, limits of cosine and direction of recurrent context. First five pages built cleanly.
 
@@ -179,6 +179,8 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 - [x] Compare training goals, search and evaluation choices, normalisation, capacity and sampling. Clarify the capstone and keep the original 15-question format.
 
 - [x] Verified anchors, unchanged code and equations, retained illustrations, before/after example outcomes and working quizzes.
-- [ ] Recheck that the five new comparisons fit narrow screens in full, then publish verified outputs.
+- [x] Recheck that the five new comparisons fit narrow screens in full, then publish verified outputs.
 
 - [x] All five new comparisons fit at 380 and 2000 px. Matched the 21 installed chapters byte for byte. All 27 pages passed link and formatting scans.
+
+- [x] All content commits pushed in order. PyTorch reconfirmed all twelve comparison rows from the installed pages and independently reproduced the sampling exercise.

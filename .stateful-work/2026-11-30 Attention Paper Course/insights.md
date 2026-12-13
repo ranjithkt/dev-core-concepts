@@ -266,3 +266,7 @@
 - Rebuilt all 27 pages in isolation after tightening the mobile table labels. No warnings. Compared original anchors and the complete ordered content of code, equations, SVGs and quotations in all affected chapters. Earlier #vectors, #dot and #cosine blocks remain byte-identical. Kept 165 original tables and all existing questions, with five new tables and nine extra quiz questions.
 - Recomputed loss cancellation, normalised cat score 0.840, changed attention output 1.762, alternate width divisor output 0.589, unmasked share 76.89%, smoothed loss 0.8002, RMSNorm with offset 0.683. Matched outputs to the rendered pages. No changes to the companion implementations.
 - Edge at 2000 and 380 px: all 21 pages checked at each width, 42 quiz opens and 18 screenshots. No page overflow or hidden comparison columns. Links and anchors rechecked after copying. Private build folder removed. Windows and Debian write-course lesson hash ea75e08c3ff5c319b0aa9a490ae93f8a13cfb3466f000e828a94b124d07f9f88.
+
+## #27 completed
+- PyTorch independently checked all 12 numeric rows from new tables in 07, 08, 10, 15 and 19 against their rendered cells. Cumulative probability lookup in 21 selected D, B, C with the same draw, matching the explanation.
+- Main and origin/main both 339129c after 21 chapter commits, starting at 5c6c619. Only the unrelated pre-existing untracked .obsidian directory remains. Original companion code unchanged.
