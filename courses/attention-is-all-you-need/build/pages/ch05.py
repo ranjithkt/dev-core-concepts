@@ -138,12 +138,12 @@ def build(N) -> dict:
             p("Real embeddings have hundreds of unnamed features. To see the idea, here is a toy table with 4 named features: royalty, masculine, feminine, fruit."),
             figures(
                 (heatmap(c["table"], words, ["royal", "masc", "fem", "fruit"], "Toy embedding table", cell=58, hi="purple"), "The toy table: 7 words × 4 features. How to read it: one row per word, darker = more of that feature."),
-                (heatmap(c["cosine"], words, [w[:5] for w in words], "Cosine similarity between every pair", cell=50, hi="teal"), "Cosine similarity of every pair (Chapter 02). How to read it: row and column name the two words; the diagonal is 1 (every word matches itself). Royals cluster, fruits cluster, the two clusters are near 0."),
+                (heatmap(c["cosine"], words, [w[:5] for w in words], "Cosine similarity between every pair", cell=50, hi="teal"), "Each cell is the actual cosine of the angle between the two word vectors. Follow one row across. The diagonal is 1 because a vector makes a zero-degree angle with itself. Scores near 0 mean nearly perpendicular directions in this toy table."),
             ),
             p("The famous party trick: take king − man + woman. Feature by feature:"),
             table(["Step", "Vector (royal, masc, fem, fruit)"], an_steps,
                   note=f"How to read it: subtracting “man” removes most of the masculine feature, adding “woman” puts in the feminine one, and the royalty of “king” survives (it ends at {g(res[0])}). The small leftovers come from “man” and “woman” not being perfectly pure."),
-            p("Which word is that result closest to? Cosine similarity with every word except the three inputs:"),
+            p("Which remaining word points most nearly in the direction of that result? Use [the triangle from Chapter 02](02-vectors-matrices.html#cosine). The largest cosine means the smallest angle. We leave the three input words out of the search."),
             table(["Word", "Cosine with king − man + woman"], [[f"**{w}**" if k == 0 else w, f"{v:.3f}"] for k, (w, v) in enumerate(sims)]),
             p(
                 f"The nearest word is **{c['analogy_nearest']}**, with cosine similarity {c['analogy_cosine']:.3f}: queen's own vector is {vec(roy)}. 👑 With real learned embeddings (word2vec, 2013) this kind of arithmetic works approximately for many relations, which surprised everyone at the time.",
