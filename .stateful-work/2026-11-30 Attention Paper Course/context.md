@@ -84,3 +84,10 @@ First browser sweep found a phone-only overflow in Chapter 08. Resolve in course
 Final #22/#23 revision covers 134 of 210 section bodies plus page leads. All 23 chapters and home, notation, glossary and paper map rebuilt. Work-summary kit 2026-12-11.2. No local port.
 
 Status #22/#23 complete. All 27 pages installed, checked and pushed to main through 19b963a. Shared write-course lesson on Windows and WSL now covers introductions to prose, diagrams, comparisons and quotations.
+
+## #24 and #25 (2026-12-13) cosine similarity
+Explain whether the Chapter 02 comparison computes the actual trigonometric cosine. Label the adjacent side and hypotenuse with their names, values and construction in the exact cat/kitten example. Preserve #dot and build a reachable explanation. Use write-course, agent-identity-common, stateful-work and powershell-syntax-gotchas.
+
+Chapter 02 #cosine added. Dot product, signed adjacent side, hypotenuse, angle and actual cosine checked against full-precision toy data. Follow-up reminders in ch05, ch08, ch12 and glossary.
+
+Status #24/#25: Ready and verified. Chapter 02 #cosine labels both right triangles and explains the first row at full precision. References in Chapter 05, Chapter 08, Chapter 12 and glossary are consistent. No local server.

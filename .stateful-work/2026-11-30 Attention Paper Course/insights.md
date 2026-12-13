@@ -188,3 +188,27 @@
 - Final comparison against 8a12819: 126 chapter section bodies plus 8 home/reference section bodies changed out of 210. Page introductions outside sections also changed, including the glossary. Original Chapter 02 #dot untouched. Preserved 36 displayed equations, 61 quotations, 81 code blocks, 142 SVGs, 187 tables, 103 expandable answers. Each of the 12 capstone readings opens with a question.
 - 27 rendered pages matched the tested copies byte for byte. Rechecked links, colours and source guards on installed files. Rechecked chapter, reference and extra reading anchors. No port used. No companion implementations changed.
 - Windows and Debian write-course explanation-craft now match at 55bdfb9bd4bec3bbada2b78ef3606191e193fa87fbbc49a42434a1e61b8b86a3. The pre-existing untracked .obsidian directory remains unrelated. Course commits d3aaced through 19b963a pushed in order with origin/main confirmed.
+
+## #24 and #25 pre-edit assessment
+- Reader enters ch02#dot or meets the term later in ch05, ch08 or the glossary. Original e870ca4 uses the dot-product identity but omits the triangle and does not distinguish the measurement from its interpretation. Its table labels de-emphasise the angle and can imply word meanings from arbitrary toy numbers. Chapter 12 uses cos for a different job.
+- Flow: raw/numbers.json supplies four vectors and six Rust dot products/cosines. build/pages/ch02.py formats checked Rust values via the kit. Chapter 05 also ranks by cosine. Keep working definitions aligned. No new Rust or Python numerical example needed outside the course builder.
+- For unequal nonzero vectors, use the first as direction and project the second onto it. The kitten projection is exactly the cat tip, an accident of these coordinates. A second pair is needed to rule out length division as a general rule. A zero vector has no direction. Negative scores imply a signed projection behind the start, and collinear vectors have no nondegenerate right triangle.
+- Restart: retain source of truth and previous anchored section, regenerate from an isolated build. No changes to other users' work. Confirm the new anchor in delivered HTML. Verify rounded displays from full precision.
+
+| Check | Expected |
+|---|---|
+| Before and after | Old section lacks adjacent and hypotenuse values. New section locates both and explains why the ratio is the actual cosine |
+| Independent calculation | Directions from atan2 and triangle coordinates agree with all six stored values. First angle 9.462322 degrees, cosine 0.986394 |
+| Edge cases | Sign, zero length and swapping arguments explained without treating cosine as probability |
+| Layout | Legible labels, no overlap, working anchors, desktop and phone checks |
+| Delivery | Source, rendered pages and state pushed on main |
+
+## #24 and #25 numerical and visual checks
+- Baseline e870ca4 lacked the numerical adjacent, hypotenuse and angle explanation. Same content test passes for the new #cosine section. Six stored pair scores agree with heading differences, signed projection divided by other length, and the cosine law from Euclidean distances. Perpendicular residual checked.
+- Cat/kitten OF 0.948683, FB 0.158114, OB 0.961769. Actual angle 9.4623 degrees, cosine 0.986394. Cat/car OF 0.490153, OB 0.970824, cosine 0.504883. Keep cat as baseline in both drawings and in the visible table. Original car/cat order gives the same cosine and a different adjacent side.
+- Full course build: 27 pages, no problems. Preserved original anchors, code, diagrams, questions and quotations. Initial Edge geometry test caught tight multiline bounds. Increased label separation and diagram height, repeated the same test. Check the latest run before deployment.
+
+## #24/#25 completion
+- Edge rerun passed at 2000, 740 and 380 CSS pixels with no label overlaps or clipped text. Checked new quiz and incoming links. Confirmed all five installed pages match tested versions and scanned them for links, colour and source issues.
+- write-course explanation-craft lesson on Windows and Debian has matching SHA256 67222d5cd01770caf89ca386645929b241c446d8a1104ee44ea01467596cb47c. Clarify a mathematical name by mapping literal function to inputs, result and purpose. Show when coinciding values could suggest a false rule.
+- No implementation or model changes. Cosine as angular similarity is distinguished from learned semantic interpretation, actual Transformer scaling and positional sines and cosines.

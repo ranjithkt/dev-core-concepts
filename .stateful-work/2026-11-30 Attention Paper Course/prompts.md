@@ -110,3 +110,20 @@ After this particular section, can you go through any other such sections, until
 
 ## [#23] 2026-12-11 22:38
 Actually look all section even before this section and improve them as well with this level of details
+
+## [#24] 2026-12-13 12:15
+Ok so I did not understand a few things here: [Image: image.png; ref=image_e2692455-1174-4af1-908f-def9cd5f6bcc]. When you say cosine similarity, did you mean we are calculating some value similar to what a cosine would produce or we are actually calculating the actual Cosine value to compare how similar a given set of two tokens are? Or something different. We need some explanation here.
+
+<t3_context version="1">
+<context kind="image" id="image_e2692455-1174-4af1-908f-def9cd5f6bcc">
+name: image.png
+mimeType: image/png
+sizeBytes: 461740
+attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-68e54738-0000-4fad-9c81-366330230d31
+</context>
+</t3_context>
+
+[Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-68e54738-0000-4fad-9c81-366330230d31.png]
+
+## [#25] 2026-12-13 12:16
+Also clearly mention what values will be the adjacent line vs hypotenuse for that cosine value calculated

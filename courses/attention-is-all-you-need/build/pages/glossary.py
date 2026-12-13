@@ -23,7 +23,7 @@ TERMS = [
     ("Checkpoint averaging", "Averaging the weights of the last few saved checkpoints into one model.", "16"),
     ("Constituency parsing", "Producing a sentence's phrase-structure tree (Table 4).", "17"),
     ("Context window", "The maximum number of tokens a model can attend over at once.", "21"),
-    ("Cosine similarity", "The dot product of two vectors divided by their lengths, from −1 to 1.", "02"),
+    ("Cosine similarity", "The cosine of the angle between two nonzero vectors. Divide their dot product by the product of their lengths. See the [labelled triangle](chapters/02-vectors-matrices.html#cosine).", "02"),
     ("Cross-attention", "Attention whose queries come from one sequence and keys and values from another (decoder to encoder).", "10"),
     ("Cross-entropy", "The loss −log p(correct token).", "04"),
     ("Decoder", "The stack that generates the output sequence, attending to its own past and to the encoder.", "13"),

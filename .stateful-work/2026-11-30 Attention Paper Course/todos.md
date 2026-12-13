@@ -149,3 +149,13 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 - [x] Fixed the already-present phone overflow in the variance derivation by explaining it in smaller steps. Final full build passed, including wide and phone checks. Verify copied files before staging.
 
 - [x] Verified installed copies against the private build, cleaned scratch, pushed 23 chapter commits with front matter and references. No outstanding course edits.
+
+## #24 and #25
+- [x] Read the Chapter 02 source, table data and companion implementation. Capture the pre-edit gap and check the same terms across the book.
+- [x] Explain the named angle, both sides and their numerical relationship to the original dot product. Guard against mistaking a coincidence for a general rule.
+- [x] Verify the side calculations independently, rebuild and inspect the actual rendered examples at phone and wide widths, then publish changes.
+
+- [x] Show OF and OB, perpendicular FB, actual cosine, full calculations and a second triangle that rules out using the whole baseline. Explain signed cases and attention.
+- [x] Rebuild all 27 pages, compare the original and new presence of labelled numerical sides and verify six scores with an independent cosine-law calculation.
+
+- [x] All browser checks passed after the label adjustment. Verified copied pages against isolated build, removed generated scratch, and propagated the lesson to write-course on Windows and WSL.

@@ -108,21 +108,84 @@ def length_rows(N):
     return rows
 
 
+def cosine_triangle(a, b):
+    """Rotate the drawing so a points right. The angle comes from the two original headings."""
+    assert math.hypot(*a) > 0 and math.hypot(*b) > 0
+    turn = math.atan2(b[1], b[0]) - math.atan2(a[1], a[0])
+    angle = abs(math.remainder(turn, math.tau))
+    hyp = math.hypot(*b)
+    adj = sum(x * y for x, y in zip(a, b)) / math.hypot(*a)
+    opposite = abs(a[0] * b[1] - a[1] * b[0]) / math.hypot(*a)
+    assert close(math.hypot(adj, opposite), hyp) and close(adj / hyp, math.cos(angle))
+    return adj, opposite, hyp, angle
+
+
+def triangle_figure(cat, candidate, triangle):
+    """Two same-scale views. The dashed perpendicular lands at F on the cat baseline."""
+    adj, opposite, hyp, angle = triangle
+    s = Svg(440, 380, f"Angle between cat and {candidate}. OF is adjacent, OB is the hypotenuse.")
+
+    def side(px, py, name, value, color, size=16):
+        s.text(px, py - 13, name, size, color, weight=750)
+        s.text(px, py + 13, f"{value:.6f}", size, color, weight=750)
+    x, scale = 30, 270
+    y = 166 + scale * opposite * 0.48
+    foot, top = x + scale * adj, y - scale * opposite
+    end = x + scale * math.hypot(*cat)
+    on_tip = close(foot, end)
+    s.text(16, 17, f"cat · {candidate}", 18, "ink", anchor="start", weight=800)
+    s.text(424, 17, f"θ = {math.degrees(angle):.2f}°", 18, "purple", anchor="end", weight=800)
+    s.path(f"M{x},{y} L{foot},{y} L{foot},{top} Z", "cream", fill="cream", sw=0)
+    s.line(x, y, end, y, "muted", 2)
+    s.line(foot, top, foot, y, "coral", 2.3, dash="5 4")
+    s.path(f"M{foot-12},{y} v-12 h12", "muted", sw=1.6)
+    s.line(x, y, foot, y, "teal", 4)
+    s.line(x, y, foot, top, "purple", 4)
+    r = 100 if on_tip else 46
+    s.path(f"M{x+r},{y} A{r},{r} 0 0 0 {x+r*math.cos(angle)},{y-r*math.sin(angle)}", "purple", sw=2)
+    s.text(x + (167 if on_tip else 60), y - (14 if on_tip else 35), "θ", 16, "purple", weight=800)
+    for px, py in ((x, y), (foot, y), (foot, top)):
+        s.circle(px, py, 4, "ink", "ink")
+    s.text(x - 7, y + 14, "O", 15, "ink", weight=800)
+    s.text(foot + 8, top - 13, f"B · {candidate}", 15, "purple", anchor="start", weight=800)
+    s.text(foot + 7, y + 15, "F · cat" if on_tip else "F", 15, "teal", anchor="start", weight=800)
+    if not on_tip:
+        s.circle(end, y, 3, "muted", "muted")
+        s.text(end + 9, y, "cat", 15, "muted", anchor="start", weight=700)
+    mx, my = (x + foot) / 2, (y + top) / 2
+    if on_tip:
+        s.line(mx, my - 5, mx, my - 42, "purple", 1.5)
+        side(mx, my - 69, "Hypotenuse OB", hyp, "purple")
+    else:
+        s.line(x + (foot - x) * 0.8, y - (y - top) * 0.8, 216, 99, "purple", 1.5)
+        side(300, 99, "Hypotenuse OB", hyp, "purple")
+        s.line(foot + 4, my, 226, my, "coral", 1.5)
+    side(365 if on_tip else 300, my, "Opposite FB", opposite, "coral", 14)
+    side(mx, y + 36, "Adjacent OF", adj, "teal")
+    if on_tip:
+        s.text(220, 295, "F lands exactly on the tip of cat.", 16, "muted", weight=600)
+    s.text(220, 359, f"cos θ ≈ {adj:.6f} ÷ {hyp:.6f} ≈ {adj/hyp:.3f}", 16, "ink", weight=800)
+    return s.render()
+
+
 def dot_rows(N):
     """Every pair: products feature by feature, the dot product, the two lengths and the cosine,
     re-derived here and checked against the crate's matrix::dot and cosine_similarity."""
     vecs = {v["name"]: v["v"] for v in N["ch02"]["vectors"]}
     rows = []
     for pr in N["ch02"]["pairs"]:
-        a, b = vecs[pr["a"]], vecs[pr["b"]]
+        left, right = pr["a"], pr["b"]
+        if right == "cat":
+            left, right = right, left
+        a, b = vecs[left], vecs[right]
         prods = [x * y for x, y in zip(a, b)]
         dot = sum(prods)
         la, lb = math.hypot(*a), math.hypot(*b)
         assert close(dot, pr["dot"]) and close(dot / (la * lb), pr["cosine"]), pr
-        reading = ("almost the same direction 😺" if pr["cosine"] > 0.9 else "opposite 🙃" if pr["cosine"] < -0.9
-                   else "unrelated-ish" if abs(pr["cosine"]) < 0.6 else "somewhat related")
-        rows.append([f"{pr['a']} · {pr['b']}", f"{dot_terms(a, b)} = {ssum(prods)} = **{g(dot)}**",
-                     f"{g(dot)} ÷ ({g(la)} × {g(lb)})", f"**{pr['cosine']:.3f}**", reading])
+        adj, _, hyp, angle = cosine_triangle(a, b)
+        rows.append([f"{left} · {right}", f"{dot_terms(a, b)} = {ssum(prods)} = **{g(dot)}**",
+                     f"{g(dot)} ÷ {la:.6f} ≈ {adj:.6f}", f"{hyp:.6f}",
+                     f"**{pr['cosine']:.3f}**", f"{math.degrees(angle):.2f}°"])
     return rows
 
 
@@ -180,6 +243,12 @@ def build(N) -> dict:
                for p in c["pairs"] if "cat" in (p["a"], p["b"])}
     kitten, car = matches["kitten"], matches["car"]
     assert kitten["dot"] > car["dot"]
+    kitten_tri = cosine_triangle(cat, vecs["kitten"])
+    car_tri = cosine_triangle(cat, vecs["car"])
+    adj, opposite, hyp, theta = kitten_tri
+    cat_len = math.hypot(*cat)
+    assert close(adj, cat_len) and 0 < car_tri[0] < cat_len
+    assert close(adj / hyp, kitten["cosine"]) and close(car_tri[0] / car_tri[2], car["cosine"])
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
@@ -234,17 +303,54 @@ def build(N) -> dict:
             eq(r"a \cdot b = \sum_{i=1}^{d} a_i b_i = a_1 b_1 + a_2 b_2 + \dots + a_d b_d", None,
                rf"Try the same loop with one more slot. For $a = (1, 2, 3)$ and $b = (4, 5, 6)$, you get $1 \times 4 + 2 \times 5 + 3 \times 6 = 4 + 10 + 18 = {c['dot_123_456']:g}$."),
             p("**Why multiply, then add?** Look at one feature at a time. If both vectors are positive there, the product is positive: they agree. If both are negative, the product is positive again: they still agree. If one is positive and the other negative, the product is negative: they disagree. Big numbers make big products, so strong features count for more than weak ones. The sum then tallies the agreement over all features into one number."),
+        ),
+        section(
+            "cosine", "📐 Cosine similarity", "What if we care only about direction?",
             p(
-                r"**What if we care only about direction?** A longer arrow can get a bigger score without turning at all. For two nonzero arrows the geometry is $a \cdot b = \lVert a \rVert \, \lVert b \rVert \cos\theta$. The first two factors are the lengths. The last one, the cosine of the angle between the arrows, is 1 for the same direction, 0 for a right angle and −1 for opposite directions. Divide the dot product by both lengths to keep just that last part. That's **cosine similarity**. Try it on all four arrows:",
+                f"Stretch the “cat” arrow to twice its length without turning it. Its dot product with “kitten” jumps from {g(kitten['dot'])} to {g(2 * kitten['dot'])}. Did the cat get twice as kitten-ish? 🐈 The angle hasn't changed. Let's measure that instead.",
+                "**Cosine similarity is the actual cosine of the angle between two nonzero vectors.** “Cosine” names the trigonometric function. “Similarity” tells you how we use its result. The closer the directions, the closer the score is to 1. We compare the vectors that represent the tokens, so the answer depends on the numbers we gave them.",
+                "**Build the triangle.** Put both tails at O and rotate the whole drawing until “cat” points right. The angle between the arrows stays the same. Call that angle θ (theta). From the tip B of “kitten”, drop a perpendicular to the line through “cat”. Call the landing point F. The little square at F marks a right angle.",
+            ),
+            figures(
+                (triangle_figure(cat, "kitten", kitten_tri),
+                 "Start at O. The teal segment OF runs along “cat”. The purple segment OB goes to “kitten”. Divide OF by OB. The dashed side FB closes the triangle."),
+                (triangle_figure(cat, "car", car_tri),
+                 "Keep the same “cat” baseline and move B to “car”. Now F falls short of the cat tip. Only the teal part counts as the adjacent side."),
+            ),
+            p(
+                f"**Adjacent side OF ≈ {adj:.6f}.** This is the shadow of “kitten” along the direction of “cat”, also called its **projection** onto that direction. The original first coordinate of “kitten”, {g(vecs['kitten'][0])}, measures along the page's horizontal axis. OF measures along the cat arrow. Here F happens to land exactly at the cat tip. In the second drawing, OF is only {car_tri[0]:.6f}, even though the cat hasn't moved.",
+                f"**Hypotenuse OB ≈ {hyp:.6f}.** It's the entire “kitten” arrow, the side across from the right angle at F. Its length comes from Pythagoras, √({g(vecs['kitten'][0])}² + {g(vecs['kitten'][1])}²). The dashed side **FB ≈ {opposite:.6f}** is opposite θ. Leave it out of the cosine ratio.",
+            ),
+            eq(r"\cos\theta = \frac{\text{adjacent}}{\text{hypotenuse}} = \frac{OF}{OB}", None,
+               f"For “cat” and “kitten”, {adj:.6f} ÷ {hyp:.6f} ≈ **{kitten['cosine']:.6f}**. Rounded to three decimal places, that's **{kitten['cosine']:.3f}** in the table."),
+            p(
+                f"**Check it with a calculator.** In degree mode, cos({math.degrees(theta):.4f}°) ≈ {math.cos(theta):.6f}. The angle is about {math.degrees(theta):.2f} degrees. Its cosine is a number with no units. A score of {kitten['cosine']:.3f} tells us the arrows nearly line up. It doesn't tell us there's a {100 * kitten['cosine']:.1f}% chance the words mean the same thing.",
+                "**How does the program find OF without drawing anything?** Imagine a ruler pointing along “cat”. To make a ruler one unit long, divide every coordinate of “cat” by its length. A dot product with that unit vector measures how far “kitten” reaches along the ruler. We can do the division after the dot product because every term shares the same divisor.",
             ),
             table(
-                ["Pair", "Dot product, feature by feature", "Cosine = dot ÷ (length × length)", "Cosine", "Reading"],
-                dot_rows(N),
-                note="Read the first row across. Divide the score you just computed by the two lengths from the Vectors section. Now compare “cat · not-cat”. Both coordinates disagree in sign, so both products are negative. Swapping the two arrows in any pair leaves the products unchanged, which is why “car · cat” matches “cat · car” above. The Rust crate computes both scores and the page checks each one.",
+                ["Step", "Using the original coordinates", "Result"],
+                [
+                    ["Measure the baseline arrow", f"‖cat‖ = √({g(cat[0])}² + {g(cat[1])}²)", f"{cat_len:.6f}"],
+                    ["Find the adjacent side", f"OF = (cat · kitten) ÷ ‖cat‖ ≈ {g(kitten['dot'])} ÷ {cat_len:.6f}", f"{adj:.6f}"],
+                    ["Measure the hypotenuse", f"OB = ‖kitten‖ = √({g(vecs['kitten'][0])}² + {g(vecs['kitten'][1])}²)", f"{hyp:.6f}"],
+                    ["Take the cosine", f"OF ÷ OB ≈ {adj:.6f} ÷ {hyp:.6f}", f"**{kitten['cosine']:.6f}**"],
+                ],
+                note="Read down the last column. The first two entries match by coincidence. Try replacing “kitten” with “car” in the second step and you'll see why the distinction matters. We round only for display.",
             ),
-            p(f"**Try stretching the arrow.** Double the cat arrow to ({g(2 * cat[0])}, {g(2 * cat[1])}). "
-              f"Its dot product with kitten doubles from {g(kitten['dot'])} to {g(2 * kitten['dot'])}, while the cosine stays {kitten['cosine']:.3f}. "
-              "The paper's attention keeps this length effect. The authors divide by a different number, the square root of how many entries each query has. Chapter 08 explains why."),
+            p("Combine those divisions. For any two nonzero vectors, call the baseline vector $a$ and the other vector $b$. The double bars mean length. This is the same right-triangle rule written in a form that works even when the vectors have hundreds of coordinates."),
+            eq(r"\cos\theta = \frac{a \cdot b}{\lVert a\rVert\,\lVert b\rVert}", None,
+               r"Equivalently, $a \cdot b = \lVert a\rVert\,\lVert b\rVert\cos\theta$. The code can compute the cosine directly with a dot product and two lengths. Use inverse cosine (acos) only if you want the angle back."),
+            p(
+                "**What if F lands behind O?** Then the angle is greater than 90° and the projection is negative. The physical length stays positive. The sign records which side of O the shadow falls on. At 90° the projection is zero. At 0° and 180° the arrows lie on one line, so the triangle flattens and the cosine is 1 and −1 respectively.",
+                "A zero vector is different. It has no direction, so the angle is undefined and the formula would divide by zero. Our Rust implementation returns an error for that input.",
+            ),
+            table(
+                ["Baseline · other", "Dot product, feature by feature", "Adjacent (signed OF) = dot ÷ baseline length", "Hypotenuse OB", "Cosine = OF ÷ OB", "Angle θ"],
+                dot_rows(N),
+                note="Use the first word as the baseline in each row. Compare “cat · kitten” with “cat · car”. The wider angle gives the smaller cosine. Swapping the words changes which arrow is the hypotenuse but leaves the angle and cosine unchanged. The build checks every score against the cosine of the angle between the original arrows.",
+            ),
+            p(f"**Back to the stretched cat.** Doubling its coordinates to ({g(2 * cat[0])}, {g(2 * cat[1])}) doubles both the dot product and the baseline length. They cancel in the division. The cosine stays {kitten['cosine']:.3f}.",
+              "**Does the Transformer use this score?** The original paper uses **scaled dot-product attention**. It divides a query-key dot product by the square root of the number of entries in a query. Both arrow lengths still affect the score. Chapter 08 explains that choice. Chapter 05 uses cosine similarity to explore which word vectors point in similar directions."),
             p(f"**At the paper's scale** attention does not compare the full 512-number vectors. The authors first shrink each token to 64 numbers for the comparison (a size they call $d_k$; Chapter 09 explains why 64), so an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them for one round of comparisons, and the paper's model runs 8 rounds side by side (called “heads”, Chapter 09) in each of its 6 stacked encoder layers (Chapter 13): {25 * 25 * 8 * 6:,} dot products before the decoder, the half that writes the translation, even starts. Your laptop does not break a sweat. 😎"),
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
         ),
@@ -351,7 +457,7 @@ def build(N) -> dict:
             menu([
                 ("Dot product", "Sum of products; grows with length and alignment.", "Luong et al. 2015 (“dot” attention).", "almost: the paper scales it"),
                 ("Scaled dot product", "Dot product divided by √d_k so its size does not grow with dimension.", "This paper; the standard choice in Transformers since.", True),
-                ("Cosine similarity", "Dot product of unit-length vectors, between −1 and 1.", "Embedding search, retrieval, RAG.", False),
+                ("Cosine similarity", "Cosine of the angle between nonzero vectors, from −1 to 1. Equal to their dot product after scaling each to unit length.", "Embedding search, retrieval, RAG.", False),
                 ("Euclidean distance", "Straight-line distance between the points; smaller is more similar.", "k-nearest neighbours, clustering.", False),
                 ("Bilinear (“general”)", "$q^T W k$: a learned matrix in the middle.", "Luong et al. 2015.", False),
                 ("Additive (MLP)", "A tiny neural network scores each pair: $v^T \\tanh(W_1 q + W_2 k)$.", "Bahdanau et al. 2014, the first widely used attention for translation.", "compared in §3.2.1"),
@@ -362,6 +468,7 @@ def build(N) -> dict:
             quiz(
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
                 ("A query gives one key a score of zero. Can that key still get the most attention?", "Yes. If all the other scores are negative, zero is the highest score. Attention compares the available scores for the same query. A score of zero does not switch a key off."),
+                ("Why can't we just divide the length of “cat” by the length of “car” to get their cosine similarity?", f"The adjacent side ends at the perpendicular from the tip of “car”. Its length is {car_tri[0]:.6f}. Dividing that by the car hypotenuse {car_tri[2]:.6f} gives about {car['cosine']:.3f}. The cat tip was the landing point only in the kitten example."),
                 ("Two nonzero vectors have a dot product of 0. What does that mean geometrically?", "They are perpendicular (orthogonal). Neither has any component in the direction of the other."),
                 (r"If $Q$ and $K$ are both $n \times d$, what is $Q K^T$ and what is in it?", r"An $n \times n$ matrix whose entry $(i, j)$ is the dot product $q_i \cdot k_j$: every query compared with every key, in one matmul."),
                 ("Why is phrasing work as one big matrix multiplication good for speed?", "GPUs (and BLAS libraries) are designed for exactly that operation: thousands of independent multiply-adds run in parallel, with heavily optimised memory access."),
