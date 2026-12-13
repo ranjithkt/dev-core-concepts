@@ -104,6 +104,8 @@ def build(N) -> dict:
     for k, key in ((1, "greedy"), (2, "beam2"), (4, "beam4")):
         assert traces[k][1] == c[key]["words"] and abs(traces[k][2] - c[key]["prob"]) < 1e-12
     digits = 20 * math.log10(37_000)
+    assert c["beam2"]["words"] == c["beam4"]["words"]
+    assert abs(c["beam2"]["prob"] - c["beam4"]["prob"]) < 1e-12
     sections = [
         section(
             "problem", "🔦 From probabilities to a sentence", "The decoder gives a distribution; we need words",
@@ -139,7 +141,8 @@ def build(N) -> dict:
                 traces[2][0],
                 note=f"How to read it: at step 2, “a cat” (0.36) overtakes “the cat”. It was the prefix “a” that greedy threw away at step 1. A sentence finished in step 3 after winning a slot, so step 4 starts with just one prefix to extend. The best finished sentence is **{c['beam2']['words']}** ({c['beam2']['prob']:.3f}); with k = 4 the search also finds {c['beam4']['words']}. Checked against the crate.",
             ),
-            p("Greedy is just beam search with k = 1. The paper used k = 4: four times the work of greedy per step, in exchange for not being fooled by one tempting early word."),
+            p("Greedy is the width-one case here. With the paper's width of 4 the decoder can keep several competing prefixes. That means extra work, but the number of live prefixes changes and their computations can run together. Four slots do not imply four times the elapsed time."),
+            p(f"**When is a wider search worth it?** On this tree, going from greedy to width two raises the best finished path's probability from {c['greedy']['prob']:.3f} to {c['beam2']['prob']:.3f}. Doubling the width again finds {c['beam4']['words']} at {c['beam4']['prob']:.3f}. You spent more search effort for the same winner. Even a perfect search would only find what this model likes best. Chapter 17 asks how well that matches a human translation."),
             code_pair("decoding.rs", "beam_search", "decoding.py", "beam_search",
                       note="Log-probabilities are added instead of multiplying probabilities: same ranking, no underflow after 50 tokens of 0.1 × 0.1 × ..."),
         ),
@@ -164,6 +167,7 @@ def build(N) -> dict:
                 {"label": "long (6 tokens, log P = −2.6)", "points": [(r[0], r[2]) for r in flip], "color": "teal", "markers": True},
             ], "Length-normalised score versus α (higher is better)", x_label="α", y_label="score", w=760, h=320, legend="bottom-left"),
                 "At α = 0 the short hypothesis wins; by α = 0.6 the long one has overtaken it."),
+            p("The two sentences kept their original probabilities. **We changed the ranking rule.** Look at the row where the longer one first overtakes the shorter one. That can rescue an answer that stopped too early. It can also reward needless words, so choose the strength on held-out translations where you can judge both errors."),
             code_pair("decoding.rs", "length_penalty", "decoding.py", "length_penalty"),
         ),
         section(
@@ -179,8 +183,9 @@ def build(N) -> dict:
                 ],
             ),
             quote("§6.1 Machine Translation", "For the base models, we used a single model obtained by averaging the last 5 checkpoints, which were written at 10-minute intervals. For the big models, we averaged the last 20 checkpoints. We used beam search with a beam size of 4 and length penalty α = 0.6 [38]. These hyperparameters were chosen after experimentation on the development set."),
-            p("Reading the table for a typical 30-token English sentence: beam search keeps 4 hypotheses, may write up to 80 tokens, and ranks finished translations with α = 0.6. For the base model, the weights it searches with are the average of the snapshots saved over the last 50 minutes (5 snapshots, 10 minutes apart) of a 12-hour run."),
+            p("Reading the table for a typical 30-token English sentence: beam search keeps 4 hypotheses, may write up to 80 tokens, and ranks finished translations with α = 0.6. For the base model, the authors averaged five snapshots from the end of a 12-hour run. Consecutive saves were ten minutes apart."),
             callout("🧮 Checkpoint averaging", "Training saves the weights regularly (every 10 minutes for the base model). Instead of using only the last snapshot, the paper averages the last 5 (base) or 20 (big) element by element. Late in training the weights wander around a good region; averaging lands nearer its centre, like a cheap ensemble with zero extra inference cost. Table 3 rows were measured without it."),
+            p("**Why average checkpoints before decoding?** An ensemble runs several models for each prediction and combines their answers. Here we combine corresponding weights once, then run a single model. In a nonlinear network those two procedures can give different answers. The saving comes from doing the extra work once, before any sentence arrives."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to turn a model into text",
