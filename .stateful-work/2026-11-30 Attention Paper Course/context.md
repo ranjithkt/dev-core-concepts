@@ -91,3 +91,8 @@ Explain whether the Chapter 02 comparison computes the actual trigonometric cosi
 Chapter 02 #cosine added. Dot product, signed adjacent side, hypotenuse, angle and actual cosine checked against full-precision toy data. Follow-up reminders in ch05, ch08, ch12 and glossary.
 
 Status #24/#25: Ready and verified. Chapter 02 #cosine labels both right triangles and explains the first row at full precision. References in Chapter 05, Chapter 08, Chapter 12 and glossary are consistent. No local server.
+
+## #26 (2026-12-13) motivation for direction
+Explain why the cosine section isolates direction, when length distorts a ranking and when magnitude matters. Preserve Chapter 02's triangles and examples.
+
+Status #26 complete. Chapter 02 #cosine gives a duplicated-log search example and a controlled ranking change. No local server.

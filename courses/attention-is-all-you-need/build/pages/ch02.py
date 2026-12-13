@@ -249,6 +249,11 @@ def build(N) -> dict:
     cat_len = math.hypot(*cat)
     assert close(adj, cat_len) and 0 < car_tri[0] < cat_len
     assert close(adj / hyp, kitten["cosine"]) and close(car_tri[0] / car_tri[2], car["cosine"])
+    longer_car = [2 * x for x in vecs["car"]]
+    longer_dot = sum(x * y for x, y in zip(cat, longer_car))
+    longer_cos = longer_dot / (cat_len * math.hypot(*longer_car))
+    assert car["dot"] < kitten["dot"] < longer_dot
+    assert close(longer_cos, car["cosine"]) and longer_cos < kitten["cosine"]
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
@@ -305,11 +310,24 @@ def build(N) -> dict:
             p("**Why multiply, then add?** Look at one feature at a time. If both vectors are positive there, the product is positive: they agree. If both are negative, the product is positive again: they still agree. If one is positive and the other negative, the product is negative: they disagree. Big numbers make big products, so strong features count for more than weak ones. The sum then tallies the agreement over all features into one number."),
         ),
         section(
-            "cosine", "📐 Cosine similarity", "What if we care only about direction?",
+            "cosine", "📐 Cosine similarity", "Should a longer arrow win?",
             p(
-                f"Stretch the “cat” arrow to twice its length without turning it. Its dot product with “kitten” jumps from {g(kitten['dot'])} to {g(2 * kitten['dot'])}. Did the cat get twice as kitten-ish? 🐈 The angle hasn't changed. Let's measure that instead.",
+                "Imagine you're searching old incident reports for a failure like today's. For each report you count how often it mentions “timeout” and “retry”. Someone pastes the same log twice. Both counts double. **Should that report jump to the top of your search results?** Copy and paste would be a suspiciously effective search optimisation. 😏",
+                "Draw those counts as an arrow. Its direction tells you the **mix** of timeouts and retries. Its length changes with the **amount** of text when you repeat the same log. If you want a similar mix, doubling every count should leave the match alone. That's what we mean by caring only about direction. If you're counting how many retries actually occurred, you need the counts too.",
+                f"**Can length really change the winner?** Go back to the toy search for “cat”. Keep “cat” and “kitten” fixed. Double just the coordinates of “car” from ({g(vecs['car'][0])}, {g(vecs['car'][1])}) to ({g(longer_car[0])}, {g(longer_car[1])}). The arrow gets longer without turning even a little. Watch what happens to the dot product.",
+            ),
+            table(
+                ["Candidate", "Original score", "After stretching only “car”"],
+                [
+                    ["kitten", f"**{kitten['dot']:.3f}**", f"{kitten['dot']:.3f}"],
+                    ["car", f"{car['dot']:.3f}", f"**{longer_dot:.3f}**"],
+                ],
+                note=f"Read down each column. “Kitten” wins the first comparison. In the second, {dot_terms(cat, longer_car)} = {longer_dot:.3f}, so “car” wins entirely because we stretched it.",
+            ) | {"minWidth": 320},
+            p(
+                "For this search we want “kitten” to keep winning. **What stayed the same when we stretched “car”?** Its angle to “cat”. A smaller angle means the arrows point more nearly the same way. We can turn that angle into a score where a larger number means a closer match.",
                 "**Cosine similarity is the actual cosine of the angle between two nonzero vectors.** “Cosine” names the trigonometric function. “Similarity” tells you how we use its result. The closer the directions, the closer the score is to 1. We compare the vectors that represent the tokens, so the answer depends on the numbers we gave them.",
-                "**Build the triangle.** Put both tails at O and rotate the whole drawing until “cat” points right. The angle between the arrows stays the same. Call that angle θ (theta). From the tip B of “kitten”, drop a perpendicular to the line through “cat”. Call the landing point F. The little square at F marks a right angle.",
+                "**Build the triangle.** Return to the original arrows. Put both tails at O and rotate the whole drawing until “cat” points right. The angle between the arrows stays the same. Call that angle θ (theta). From the tip B of “kitten”, drop a perpendicular to the line through “cat”. Call the landing point F. The little square at F marks a right angle.",
             ),
             figures(
                 (triangle_figure(cat, "kitten", kitten_tri),
@@ -349,7 +367,9 @@ def build(N) -> dict:
                 dot_rows(N),
                 note="Use the first word as the baseline in each row. Compare “cat · kitten” with “cat · car”. The wider angle gives the smaller cosine. Swapping the words changes which arrow is the hypotenuse but leaves the angle and cosine unchanged. The build checks every score against the cosine of the angle between the original arrows.",
             ),
-            p(f"**Back to the stretched cat.** Doubling its coordinates to ({g(2 * cat[0])}, {g(2 * cat[1])}) doubles both the dot product and the baseline length. They cancel in the division. The cosine stays {kitten['cosine']:.3f}.",
+            p(f"**Did we fix the search?** Stretch “car” again. Its dot product doubles, but so does its length in the denominator. The two factors cancel. Its cosine stays {longer_cos:.3f}, so “kitten” still wins at {kitten['cosine']:.3f}. 🐈",
+              f"**What if we stretched “cat” instead?** Both candidates would get twice their original dot products, {g(2 * kitten['dot'])} for “kitten” and {g(2 * car['dot'])} for “car”. The ranking would stay the same because “cat” is the common search term. Stretching just one candidate was the revealing test.",
+              "**Should we always ignore length?** The log example had a specific reason to discard scale. In a learned vector, length can carry information the model uses. It has no universal meaning such as confidence. The choice depends on what you want the score to do.",
               "**Does the Transformer use this score?** The original paper uses **scaled dot-product attention**. It divides a query-key dot product by the square root of the number of entries in a query. Both arrow lengths still affect the score. Chapter 08 explains that choice. Chapter 05 uses cosine similarity to explore which word vectors point in similar directions."),
             p(f"**At the paper's scale** attention does not compare the full 512-number vectors. The authors first shrink each token to 64 numbers for the comparison (a size they call $d_k$; Chapter 09 explains why 64), so an attention score is the dot product of two 64-number vectors: 64 multiplications, then the additions. A 25-token sentence needs 25 × 25 = {25 * 25:,} of them for one round of comparisons, and the paper's model runs 8 rounds side by side (called “heads”, Chapter 09) in each of its 6 stacked encoder layers (Chapter 13): {25 * 25 * 8 * 6:,} dot products before the decoder, the half that writes the translation, even starts. Your laptop does not break a sweat. 😎"),
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
@@ -453,7 +473,7 @@ def build(N) -> dict:
         ),
         section(
             "menu", "🧭 The bigger menu", "Ways to measure similarity",
-            p("Stretching the “cat” arrow changed its dot product with “kitten” even though the arrow still pointed the same way. Would you want that to change a search result? Keep that choice in mind as you compare scores that use length, scores that ignore it and methods that learn their own comparison."),
+            p("Remember how “car” overtook “kitten” when we stretched just the car arrow? Compare the scoring rules below by asking which ones would let that happen. A useful first test is whether doubling a candidate's coordinates should change the result."),
             menu([
                 ("Dot product", "Sum of products; grows with length and alignment.", "Luong et al. 2015 (“dot” attention).", "almost: the paper scales it"),
                 ("Scaled dot product", "Dot product divided by √d_k so its size does not grow with dimension.", "This paper; the standard choice in Transformers since.", True),
@@ -468,6 +488,7 @@ def build(N) -> dict:
             quiz(
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
                 ("A query gives one key a score of zero. Can that key still get the most attention?", "Yes. If all the other scores are negative, zero is the highest score. Attention compares the available scores for the same query. A score of zero does not switch a key off."),
+                ("A report contains the same log twice. Which score keeps the match unchanged when all its counts double, and why?", "Cosine similarity. All the counts grew in the same proportion, so the direction stayed the same. The raw dot product with a fixed query would double."),
                 ("Why can't we just divide the length of “cat” by the length of “car” to get their cosine similarity?", f"The adjacent side ends at the perpendicular from the tip of “car”. Its length is {car_tri[0]:.6f}. Dividing that by the car hypotenuse {car_tri[2]:.6f} gives about {car['cosine']:.3f}. The cat tip was the landing point only in the kitten example."),
                 ("Two nonzero vectors have a dot product of 0. What does that mean geometrically?", "They are perpendicular (orthogonal). Neither has any component in the direction of the other."),
                 (r"If $Q$ and $K$ are both $n \times d$, what is $Q K^T$ and what is in it?", r"An $n \times n$ matrix whose entry $(i, j)$ is the dot product $q_i \cdot k_j$: every query compared with every key, in one matmul."),

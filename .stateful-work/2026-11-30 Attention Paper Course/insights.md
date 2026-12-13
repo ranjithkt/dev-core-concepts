@@ -212,3 +212,20 @@
 - Edge rerun passed at 2000, 740 and 380 CSS pixels with no label overlaps or clipped text. Checked new quiz and incoming links. Confirmed all five installed pages match tested versions and scanned them for links, colour and source issues.
 - write-course explanation-craft lesson on Windows and Debian has matching SHA256 67222d5cd01770caf89ca386645929b241c446d8a1104ee44ea01467596cb47c. Clarify a mathematical name by mapping literal function to inputs, result and purpose. Show when coinciding values could suggest a false rule.
 - No implementation or model changes. Cosine as angular similarity is distinguished from learned semantic interpretation, actual Transformer scaling and positional sines and cosines.
+
+## #26 pre-edit assessment
+- Baseline 3fc762b. Stretching the shared cat query changes scores but leaves the ordering fixed. The comparison menu also uses this example, missing why a reader might reject a ranking.
+- Reader path: #dot sets up the candidates. #cosine and the menu need the decision. Chapter 05 and glossary link directly here. Compare a duplicated log's mix with the count of events. No general assumption that a learned length is confidence.
+- Experiment: doubling car changes 0.465 to 0.93 and overtakes the unchanged kitten score 0.9. Both angles stay fixed. Keep the distinct role of attention.
+- Restart: derive values via the existing data in build/pages/ch02.py and regenerate privately. Keep anchors and examples. Two command preflights caught incorrect quoting and a missing parenthesis before execution. Used literal prompt and simpler append.
+
+|Check|Expected|
+|---|---|
+|Motivation|Show the ranking problem before the trigonometry|
+|Numbers|Scaling the candidate flips raw ranking only, scaling query affects both scores|
+|Delivery|Diagrams retained, math and navigation valid on wide and narrow screens|
+
+## #26 delivery
+- Original lead lacked a ranking failure. The new lead now shows 0.465 changing to 0.930 while the kitten stays at 0.900. The cosine of the direction difference remains about 0.505 against 0.986. Independently confirmed both scores by subtracting headings and taking cosine. Repeated with both candidates fixed and the query doubled. Only scaling the candidate flips the ranking.
+- Private Chapter 02 build clean. All 27 delivered pages pass scan. Code, diagrams, formulas and anchor set unchanged. Edge showed the entire result table at 380 and 2000 px. New quiz answer toggled at both widths. Private scratch removed.
+- Teaching lesson appended to write-course on Windows and WSL (matching hash 815cc6483be6e9448ea7cbc508970c61c643d8814ac6acbbfe4d02cfabdf4d2d). A change of score alone did not show why a user would care. Change the candidate to expose the decision.

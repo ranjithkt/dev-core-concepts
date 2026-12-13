@@ -127,3 +127,6 @@ attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-68e54738-0000-4fad-9c81-36633
 
 ## [#25] 2026-12-13 12:16
 Also clearly mention what values will be the adjacent line vs hypotenuse for that cosine value calculated
+
+## [#26] 2026-12-13 12:26
+Ok thanks. One more thing. I did not understand the intent of "What if we care only about direction?" this question. Why do ask this question of caring about direction only?

@@ -159,3 +159,9 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 - [x] Rebuild all 27 pages, compare the original and new presence of labelled numerical sides and verify six scores with an independent cosine-law calculation.
 
 - [x] All browser checks passed after the label adjustment. Verified copied pages against isolated build, removed generated scratch, and propagated the lesson to write-course on Windows and WSL.
+
+## #26
+- [x] Reproduce previous explanation and compare stretching the shared query with stretching one candidate.
+- [x] Introduce the need, demonstrate the ranking effect, and verify arithmetic, diagrams, links and layout before publishing.
+
+- [x] Verified the different outcomes, preserved all existing diagrams and equations, checked the new table and quiz in Edge and copied back only the affected chapter.
