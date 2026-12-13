@@ -148,6 +148,7 @@ def build(N) -> dict:
             ),
             quote("§3.1 Encoder and Decoder Stacks", "Encoder: The encoder is composed of a stack of N = 6 identical layers. Each layer has two sub-layers. ... Decoder: The decoder is also composed of a stack of N = 6 identical layers. In addition to the two sub-layers in each encoder layer, the decoder inserts a third sub-layer, which performs multi-head attention over the output of the encoder stack."),
             callout("🧷 One subtle wiring detail", "Every decoder layer's cross-attention reads the **final** encoder output, not the output of the encoder layer at the same depth. The encoder runs once per source sentence; its output (the “memory”) is then reused by all six decoder layers, at every generation step."),
+            p("**What does “identical layers” mean here?** Imagine constructing a list of blocks by calling the same constructor for each one. The shapes and operations match, but each instance owns its weights. Reusing one instance at every depth would force weight sharing and change the parameter count. Within a layer the same feed-forward weights really are reused across positions."),
         ),
         section(
             "forward", "🚶 One sentence through the whole model", "A tiny Transformer with every shape tracked",
@@ -179,6 +180,7 @@ def build(N) -> dict:
             code_pair("transformer.rs", "embed", "transformer.py", "forward_builtin",
                       note=f"Left: the Rust embedding step. Right: the same model assembled from PyTorch's own `nn.TransformerEncoderLayer` and `nn.TransformerDecoderLayer`, loaded with the Rust weights. The cross-check measures a maximum logit difference of **{torch_diff}** between them: our from-scratch Transformer and PyTorch's built-in one are the same machine."),
             code_rust("transformer.rs", "decoder_layer"),
+            p(f"**Stop at this breakpoint.** With the English source fixed, append a German token to the prefix. The encoder's memory stays {len(c['memory'])} rows long. The decoder now has {len(c['tgt'])+1} input positions, up from {len(c['tgt'])}. Its new last row supplies the next prediction. If your encoder had to read the German token to do that, the two stacks would be wired backwards."),
             p("**Generating.** Greedy decoding (Chapter 16) runs the whole decoder again for every new token: feed the prefix, take the most likely next token, append it, repeat."),
             table(
                 ["Step", "Prefix fed to the decoder", "Most likely next token"],
@@ -226,6 +228,7 @@ def build(N) -> dict:
                 note="Our arithmetic lands within about 1 to 4 million of every count in Table 3, big model included (214.2 vs 213). The paper does not list exactly what it counted: the real vocabulary size after BPE (“about 37000”), biases in the attention projections, and other implementation details of tensor2tensor would each move these numbers slightly. The orders of magnitude and every trend match.",
             ),
             callout("🤓 Honesty note", "We could have tweaked the vocabulary size until our base count said exactly 65 million. We did not: the paper only says “about 37000 tokens”, and guessing a number to make a table match is how bugs hide. Close and explained beats exact and fudged."),
+            p("**Which numbers survive a request?** Save the trained model and open it tomorrow. The word table and projection weights must come back. The grid of scores for yesterday's sentence can be thrown away. A longer sentence makes a larger grid while using exactly the same learned weights. That distinction will matter again when a long chat runs out of memory."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Encoder-decoder and its cousins",
