@@ -102,7 +102,9 @@ def build(N) -> dict:
             "equation", "⚖️ Equation 1", "Every symbol, named",
             p("In Chapter 07, “the” gave more weight to “cat” than to “sat”. A wider model adds up more terms in each dot product. **Should adding coordinates make attention more certain, even before the model has learned anything useful?** If the gaps between scores grow, softmax can give almost the entire mix to one word. Look for the division just before softmax that keeps this effect in check."),
             p("The authors call this operation **scaled dot-product attention** and number it equation 1 in section 3.2.1. Find $QK^T$ in the numerator. That's our familiar grid `S`. Each cell still starts as `score(Q[i], K[j])`. The new step divides every raw score by the same number before softmax sees the row."),
+            p("Why does the divisor use the width of the key? Count what goes into **one** score. Each matched pair of coordinates contributes one product to its sum. A longer sentence gives us more scores. A wider key gives us more terms inside each score. The square root is correcting for the second effect."),
             eq(r"\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^{T}}{\sqrt{d_k}}\right) V", "(1)"),
+            p("Read the subscripts as units. The number of questions is `n_q`. The number of candidate records is `n_k`. Each record pairs one key with one value. The key width `d_k` also fixes the query width. The value width `d_v` tells us the size of the answer. Different letters matter even when the toy numbers happen to match."),
             p("Read it from the inside out, the way the computer runs it: multiply $Q$ by $K^T$, divide every entry by $\\sqrt{d_k}$, softmax each row, multiply by $V$. In type-signature terms it is `fn attention(q: [n_q × d_k], k: [n_k × d_k], v: [n_k × d_v]) -> [n_q × d_v]`: one output row per query, as wide as a value."),
             table(
                 ["Symbol", "Shape", "Meaning", "Seen in"],
@@ -218,6 +220,7 @@ def build(N) -> dict:
         ),
         section(
             "matrix", "🧮 All queries at once", "Why this is fast, and what it costs",
+            p("A grid shape and the cost of building it answer different questions. In the next calculation, the first two factors count output cells. The third counts how many coordinate pairs go into each cell. That last factor affects the work but disappears from the result."),
             p("Can a GPU start working on the last query while it's still working on the first? Count the independent dot products, then look for the point where one operation really does need another one's result."),
             p(
                 r"For a sentence of $n$ tokens, $QK^T$ is $n \times n$: $n^2$ dot products of length $d_k$, so about $n^2 d_k$ multiply-adds; weights $\times V$ costs about $n^2 d_v$ more. Within each of the two stages the entries are independent, so a GPU computes them in parallel (the second stage waits for the first stage's softmax). That $n^2$ is both the superpower (every pair connected in one step) and the cost that makes long contexts expensive (Chapters 14 and 21).",
