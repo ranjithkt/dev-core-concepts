@@ -133,6 +133,10 @@ def build(N) -> dict:
     add_rows, add_qp, add_w = additive_rows(c, q, k, tok)
     paths = N["ch14"]["n50"]
     forget = 0.98
+    in_width = len(c["rnn_x"][0])
+    memory_width = len(states[0])
+    assert len(c['rnn_w_x']) == in_width and len(c['rnn_w_h']) == memory_width
+    assert all(len(row) == memory_width for row in c['rnn_w_x'] + c['rnn_w_h'])
     sections = [
         section(
             "rnn", "🔁 Recurrent networks", "Reading one token at a time, with a running summary",
@@ -140,10 +144,12 @@ def build(N) -> dict:
             p(
                 "Before 2017, the go-to architecture for sequences was the **recurrent neural network** (RNN). It walks along the sentence and keeps a **hidden state** $h_t$, a vector that summarises everything read so far. Each step mixes the new token into the summary using the same weights:",
             ),
+            p("The new token and the old summary can have different widths. To **add** their contributions, though, both have to produce a row as wide as the next summary. That's why there are two weight matrices in the equation. One reads the token. The other reads yesterday's summary. Each writes into the same set of output slots."),
             eq(r"h_t = \tanh\!\big(x_t W_x + h_{t-1} W_h + b\big)", None,
                r"The paper's own introduction (§1) describes these models in exactly these terms: recurrent models “generate a sequence of hidden states $h_t$, as a function of the previous hidden state $h_{t-1}$ and the input for position $t$”."),
             p("Think of reading a novel while keeping a one-paragraph summary in your head, rewritten after every word. The summary is all you carry forward: you cannot look back at page 3, and you cannot start chapter 10 before finishing chapter 9."),
             figure(unrolled(), "The same cell applied at every step, passing its state to the right. How to read it: orange arrows bring in each input, coral arrows carry the summary to the next step, teal arrows are the states you can read out. Lovely for streaming; terrible for parallel hardware."),
+            p(f"In this toy run the input carries {in_width} number and we chose {memory_width} memory slots. So the token map has shape {in_width} × {memory_width}. The summary map reads {memory_width} old slots and makes {memory_width} new ones, giving {memory_width} × {memory_width}. Repeating the loop {len(states)} times reuses both maps."),
             p(f"**Worked by hand.** A tiny RNN with a 1-number input and a 2-number state. Its weights: $W_x$ = {vec(c['rnn_w_x'][0])}, $W_h$ has rows {vec(c['rnn_w_h'][0])} and {vec(c['rnn_w_h'][1])}, $b$ = {vec(c['rnn_b'])}, and the state starts at $h_0$ = (0, 0). Every step does the same four things:"),
             table(
                 ["Step t", "Input xₜ", "xₜ · W_x", "hₜ₋₁ · W_h", "Sum + b", "hₜ = tanh(sum)"],
@@ -178,6 +184,7 @@ def build(N) -> dict:
         section(
             "lstm", "🛤️ LSTMs and GRUs", "Gates as a partial fix",
             p("Suppose the first word tells us that the subject is plural. We may need that fact much later when choosing a verb. Rewriting the whole summary at every step puts it at risk. **Can we leave one item alone until we have a reason to change it?** Follow the horizontal memory path and look for the switches that decide what stays, what gets written and what gets read."),
+            p("Why are the gates vectors? Imagine having to keep the subject's number while updating the current verb. A single switch for the whole memory would force both decisions together. A separate gate value at each memory slot lets the network keep one coordinate while replacing another."),
             figure(lstm(), "Long short-term memory (Hochreiter and Schmidhuber 1997, the paper's reference [13]) adds a memory “conveyor belt” whose updates are mostly additive, so gradients survive many more steps. The GRU (reference [7]) is a lighter two-gate cousin."),
             p(r"The LSTM keeps a second vector, the **cell state** $c_t$, and updates it with two element-wise multiplications ($\odot$, multiply matching entries) and an addition:"),
             eq(r"c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t \qquad h_t = o_t \odot \tanh(c_t)", None,
