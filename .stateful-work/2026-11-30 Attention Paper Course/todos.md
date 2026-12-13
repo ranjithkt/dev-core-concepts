@@ -184,3 +184,16 @@ Pattern (ref: ch01 bpe): plain-words goal + analogy; step by step on tiny number
 - [x] All five new comparisons fit at 380 and 2000 px. Matched the 21 installed chapters byte for byte. All 27 pages passed link and formatting scans.
 
 - [x] All content commits pushed in order. PyTorch reconfirmed all twelve comparison rows from the installed pages and independently reproduced the sampling exercise.
+
+## #28
+- [x] Trace existing score notation, matrix shapes, raw vectors and later uses. Separate score from cosine and from the later learned projections.
+- [x] Carry the same calls and values through the matrix example, expose which row and column create a chosen cell, and reconnect notation where the paper uses it.
+- [x] Verify every new cell against independent multiplication, direct navigation, touch and keyboard interaction, phone and wide layouts, and preserved examples. Publish course and teaching lesson.
+
+- [x] Carry score(question, candidate) through a row, grid and paper notation. Added a keyboard-accessible diagram without a server. Keep four-coordinate sentence data separate from scoring demonstration.
+- [x] Verify the generated labels and figures in a browser and check the colour, keyboard operation, raw values, output cells and cross-chapter anchors.
+
+- [x] Checked the first interactive version at 380, 950 and 2000 px, including tap, mouse and keyboard. Refine wrong-orientation and feature-count explanations.
+- [x] Rebuild and check final arithmetic, viewports and retained chapter elements.
+
+- [x] All numerical and reading checks passed. Four verified pages installed. Shared write-course lesson updated on both systems.

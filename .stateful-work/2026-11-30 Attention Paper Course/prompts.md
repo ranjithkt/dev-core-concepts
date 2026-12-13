@@ -133,3 +133,25 @@ Ok thanks. One more thing. I did not understand the intent of "What if we care o
 
 ## [#27] 2026-12-13 12:37
 Ok so can you check all remaining sections in the course and see if this level of clarification is needed and if so, please provide and update the course.
+
+## [#28] 2026-12-13 14:15
+Since I am digesting lots of concepts, sometimes if you put something to correlate with earlier concepts introduced, it is a bit unclear if we use two different conventions on those two different places. Here [Image: image.png; ref=image_1b3cc5bf-5e22-4838-95a9-21f20eabb9bf] Can you again put the same convention of score(cat, candidate) [Image: image.png; ref=image_d27b3460-8280-42b7-86e6-0e68e6663190] kind of questioning or convention and how all of those questions we combine into a matrix and then their dot product would be the matrix multiplication. That way it would be much clear to corelate. If needed, you can change both places or increment complexity on top existing concept and so on. You decide the best way to do this.
+
+<t3_context version="1">
+<context kind="image" id="image_1b3cc5bf-5e22-4838-95a9-21f20eabb9bf">
+name: image.png
+mimeType: image/png
+sizeBytes: 556539
+attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-0da7c696-8536-4bd1-8e85-e5816fbfc2e8
+</context>
+<context kind="image" id="image_d27b3460-8280-42b7-86e6-0e68e6663190">
+name: image.png
+mimeType: image/png
+sizeBytes: 151190
+attachmentId: bd13532c-d1fe-46e7-94ae-225eda845661-b53c99a5-8054-4db3-8b95-e4b419305a69
+</context>
+</t3_context>
+
+[Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-0da7c696-8536-4bd1-8e85-e5816fbfc2e8.png]
+
+[Attached image "image.png" is saved at: C:\Users\ranji\.t3\userdata\attachments\bd13532c-d1fe-46e7-94ae-225eda845661-b53c99a5-8054-4db3-8b95-e4b419305a69.png]

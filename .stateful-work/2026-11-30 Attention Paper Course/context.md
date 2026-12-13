@@ -111,3 +111,12 @@ Before/after comparison covers 176 remaining sections, with 80 changed across 21
 Revised 80 of 176 sections from matrices through the capstone. All 21 chapter sources and HTML files ready. Tested against f86dda2 and copied only those verified outputs.
 
 Status #27 complete. All 21 revised chapters published on main through 339129c, independently checked. No action needed before reading.
+
+## #28 (2026-12-13) keep score(cat, candidate) through matrix multiplication
+The reader wants a single convention across the two Chapter 02 screenshots. Carry scalar calls into a row and a labelled score grid, then map the diagram and the later QKᵀ notation back to the same arguments. Baseline 700d994. Skills: agent-identity-common, stateful-work, write-course, powershell-syntax-gotchas.
+
+Chapter 02 uses two fixed lists through a new interactive score grid. The separate sentence example now follows the rectangular example. Chapters 06 to 08 reconnect the arguments to Q and K.
+
+First interaction pass complete. Added orientation counterexample and carried the same coordinate through the original whole-number example.
+
+Status #28 verified. Chapter 02 #matmul contains the selectable score grid, with the same convention in Chapters 06, 07 and 08. Retained the original integer example, diagrams and cosine lesson.

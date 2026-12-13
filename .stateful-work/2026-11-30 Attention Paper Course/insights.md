@@ -270,3 +270,31 @@
 ## #27 completed
 - PyTorch independently checked all 12 numeric rows from new tables in 07, 08, 10, 15 and 19 against their rendered cells. Cumulative probability lookup in 21 selected D, B, C with the same draw, matching the explanation.
 - Main and origin/main both 339129c after 21 chapter commits, starting at 5c6c619. Only the unrelated pre-existing untracked .obsidian directory remains. Original companion code unchanged.
+
+## #28 pre-edit assessment
+- At 700d994 only #dot names score(cat, candidate). Neither call appears in #matmul. There is an intervening cosine example and a switch to the four-feature sentence, then unrelated integer grids with new axes. The word "question" needs an explicit input and a location in the result.
+- Reader routes: sequential, direct #matmul, or Chapter 07/08 link. Keep the earlier numbers from raw/numbers.json in the generator. Use cat and car as questions, kitten and car as candidates. Cat row [0.9, 0.465], car row [0.5975, 0.9425]. The last dot is a squared length. Make the self-comparison intentional.
+- Representation: one vector per row in storage. B holds candidate columns for the multiply only. The result row names the first argument, column names the second. The square toy can hide a transposition failure. Preserve rectangular case, Q and K with token counts distinct from feature counts, and original captions and math where still valid.
+- Build flow: Chapter 02 via build/pages/ch02.py, shared core blocks, work-summary renderer. Page-specific selectable diagram must work offline without a service or a shared kit change. Keep arithmetic and mapping accessible without interaction too. Match the direct raw-score references in ch06 to ch08. Other uses of scores, such as beam search, have different semantics.
+- Regression risks: generic integer values can look like word coordinates, or a row may be mistaken for a dot between whole matrices. Separate input labels, feature order and indices, explicitly call out later examples. Shape-only or screenshot-only checks cannot establish correct argument order. Preserve prior result in Git. Build privately and compare generated output before copying.
+- Reusable rule: when the same computation is repackaged, carry a named input and result across each representation before changing data. The reader's two examples are the source. Apply only when roles match.
+
+|Check|Expected result|
+|---|---|
+|Original versus new|Same score calls at both anchors. Second question changes only first argument|
+|Numerical|Check named, rectangular and QKᵀ cells against independent PyTorch, including a wrong orientation control|
+|Reading|Same axes for highlights and individual calls. Use keyboard and pointer at wide and mobile widths|
+|Persistence|All anchors and prior examples still present, no new dependencies or service. Build, stage and push verified pages|
+
+## #28 draft
+- Added build/lib/score_grid.py, a Chapter 02-specific kit block with native radio inputs and scoped CSS. Chapter 02 keeps #dot, #cosine, #matrices, #matmul and #transpose. A separate #sentence introduces the changed four-feature example after the earlier score demonstration. The examples trace the same top right cell across toy, rectangular and attention inputs.
+- PowerShell preflight caught a typographic apostrophe in the edit text. Switched to a Unicode escape. The in-memory edit then rejected its own delimiter check. Fixed the placeholder guard before writing anything and applied the validated edit.
+
+## #28 first checks
+- All four affected chapters built cleanly. Each of four selectable cells matched its formula, highlighted A row, B column and output position on desktop, tablet and phone. Arrow-key navigation passed. The first table and interactive grid fit narrow screens, and the two original COSINE drawings are untouched.
+- Added concrete orientation check: if candidates stay in rows, the top-right result uses mixed features from kitten and car. Distinguish this wrong product from the correctly labelled output. The original rectangular diagram now has an explicit score call using the same indices.
+
+## #28 verification
+- Baseline 700d994 failed the same-call test at #dot and #matmul. The revised version passes there and at #transpose. PyTorch confirmed all four named cells, all four integer example cells and the nine QKᵀ entries plus scaling. Top right is 0.465, then 64 with fresh inputs, then 6 in the sentence example. Omitting the transpose gives 0.69 in the named grid.
+- Original element comparison caught missing inline QKᵀ, i, j and n × n in Chapters 06 and 07. Restored them and repeated all checks. Full isolated build 27 pages, zero issues. Original maths, figures, code, quotations, quizzes and anchors retained. All links and colours scanned, no port used.
+- Edge: 380px tap and 950/2000px mouse, all four selections, arrow keys and correct highlighted source row and candidate column. Verified the chapter links and the rendered mobile and desktop examples. Installed four byte-identical outputs and removed the scratch folder. Added the representation continuity lesson to write-course on Windows and Debian (matching SHA256 88941edb690d0738f838062fdb7c0b202676d912f68d94bccc98f6855bc38694).

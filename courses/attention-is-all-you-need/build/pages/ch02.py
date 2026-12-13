@@ -3,7 +3,7 @@
 import math
 import random
 
-from lib import course
+from lib import course, score_grid
 from lib.core import bullets, callout, code_pair, code_text, eq, figure, figures, menu, p, quiz, section, table
 from lib.svg import Svg, heatmap
 
@@ -197,7 +197,7 @@ def matmul_rows(N):
             col = [b[k][j] for k in range(len(b))]
             v = sum(x * y for x, y in zip(a[i], col))
             assert close(v, ab[i][j])
-            rows.append([f"({i}, {j})", "(" + ", ".join(g(x) for x in a[i]) + ")", "(" + ", ".join(g(x) for x in col) + ")",
+            rows.append([f"S[{i}, {j}]", "(" + ", ".join(g(x) for x in a[i]) + ")", "(" + ", ".join(g(x) for x in col) + ")",
                          dot_terms(a[i], col), f"**{g(v)}**"])
     return rows
 
@@ -254,6 +254,21 @@ def build(N) -> dict:
     longer_cos = longer_dot / (cat_len * math.hypot(*longer_car))
     assert car["dot"] < kitten["dot"] < longer_dot
     assert close(longer_cos, car["cosine"]) and longer_cos < kitten["cosine"]
+    questions, candidates = ("cat", "car"), ("kitten", "car")
+    scores = [[math.fsum(a * b for a, b in zip(vecs[left], vecs[right], strict=True))
+               for right in candidates] for left in questions]
+    stored = {frozenset((p["a"], p["b"])): p["dot"] for p in c["pairs"]}
+    for i, left in enumerate(questions):
+        for j, right in enumerate(candidates):
+            expected = math.hypot(*vecs[left])**2 if left == right else stored[frozenset((left, right))]
+            assert close(scores[i][j], expected)
+    assert q == N["ch07"]["q"] and tok == N["ch07"]["tokens"]
+    first, second = ([g(value) for value in row] for row in scores)
+    mixed = [vecs[name][1] for name in candidates]
+    wrong = math.fsum(a * b for a, b in zip(cat, mixed, strict=True))
+    assert not close(wrong, scores[0][1])
+    example_row = [int(v) for v in c["matmul_a"][0]]
+    example_col = [int(row[1]) for row in c["matmul_b"]]
     sections = [
         section(
             "vectors", "📏 Vectors", "A vector is a fixed-size array of numbers",
@@ -274,7 +289,7 @@ def build(N) -> dict:
                 note="How to read it: every row describes exactly one point. Adding a number to the vector does not add a point; it adds a direction the point can move in. “Dimension”, “coordinate”, “feature” and “entry” all name the same thing here: one slot of the array.",
             ),
             figure(strip_figure(), "The same idea as a picture: “cat” becomes one row of 512 numbers. Dimension 1 holds the first number, dimension 512 the last. The arrows below are the same thing with only 2 slots, so they fit on the page."),
-            p("And a sentence? Each token is its own point, so a 25-token sentence is **25 points**, each with **512 coordinates**: 25 rows of 512 numbers, the 25 × 512 matrix of the “Matrices” section below. The number of tokens can change from sentence to sentence; the 512 never does, because every token's vector has the same fixed size (the `d` in `[f64; d]`)."),
+            p("And a sentence? Each token is its own point, so a 25-token sentence is **25 points**, each with **512 coordinates**. Stack those rows and you get the 25 × 512 matrix in [the sentence example](02-vectors-matrices.html#sentence). The number of tokens can change from sentence to sentence. Each token still has the same fixed width in this model."),
             figures(
                 (vectors_figure(N), "Four toy word vectors with 2 features each. How to read it: four tokens, so four points (four arrows); each has 2 numbers, so the space has 2 dimensions. Every arrow starts at the centre; go right by the first number and up by the second (negative numbers go left and down). Cat and kitten point almost the same way; car points elsewhere; not-cat points the opposite way."),
             ),
@@ -289,17 +304,18 @@ def build(N) -> dict:
         section(
             "dot", "⚡ The dot product", "Which arrow is a better match for “cat”?",
             p(
-                "In the drawing, “cat” and “kitten” point almost the same way. “Car” veers off. **How could a program compare those arrows using only their coordinates?** Imagine writing `score(cat, candidate)`. It takes two vectors and returns one number. We can call it for each candidate, even when there are far too many dimensions to draw. 📐",
+                "In the drawing, “cat” and “kitten” point almost the same way. “Car” veers off. **How could a program compare those arrows using only their coordinates?** Imagine writing `score(cat, candidate)`. The first argument is the vector we are asking about. The second is the vector we are checking against it. Each call returns one number. We can call it for each candidate, even when there are far too many dimensions to draw. 📐",
                 "**Why would a translator need scores?** Read “The cat sat on the mat because it was tired.” To make sense of “it”, you'd probably look back at “cat”. The Transformer has a way to use context like that, called **attention**. It scores how well each word fits what “it” is looking for, then uses those scores to decide how much information to take from each word.",
-                f"Let's try the scoring part on our toy arrows. Start with “cat” ({g(cat[0])}, {g(cat[1])}) and “kitten” ({g(vecs['kitten'][0])}, {g(vecs['kitten'][1])}). **Multiply the first coordinates together, multiply the second coordinates together, then add the products.** The result is the **dot product**. The dot in “cat · kitten” stands for that whole operation.",
+                f"Let's try the scoring part on our toy arrows. Start with “cat” ({g(cat[0])}, {g(cat[1])}) and “kitten” ({g(vecs['kitten'][0])}, {g(vecs['kitten'][1])}). **Multiply the first coordinates together, multiply the second coordinates together, then add the products.** The result is the **dot product**. From here on, `score(question, candidate)` means this raw dot product. Think of `cat` and `kitten` as variables holding those arrays.",
             ),
             table(
-                ["Pair", "Multiply, then add", "Score"],
-                [[f"cat · {name}", f"{dot_terms(cat, vecs[name])} = {ssum([a * b for a, b in zip(cat, vecs[name])])}",
+                ["Call", "Multiply, then add", "Score"],
+                [[f"`score(cat, {name})`", f"{dot_terms(cat, vecs[name])} = {ssum([a * b for a, b in zip(cat, vecs[name])])}",
                   f"**{g(matches[name]['dot'])}**"]
                  for name in ("kitten", "car")],
-                note="Keep “cat” fixed and read across each row. The first coordinate gives “kitten” a big lead. “Car” gains ground on the second coordinate, but can’t catch up.",
+                note="Read down the first column. Each call keeps the same first argument, “cat”, and supplies a different candidate. `score(cat, kitten)` is another way to write cat · kitten. The first coordinate gives “kitten” a lead that “car” can't make up on the second.",
             ) | {"minWidth": 320},
+            p(f"**Keep these results together.** In candidate order `[kitten, car]`, the two calls give one row `[{first[0]}, {first[1]}]`. If we want to ask the same question about a different word, we can put its answers on the next row. That's the idea we'll use in [matrix multiplication](02-vectors-matrices.html#matmul)."),
             p(
                 f"**“Kitten” wins this comparison** because {g(kitten['dot'])} is larger than {g(car['dot'])}. Does that mean a {g(kitten['dot'] * 100)}% chance of kitten? 🐈 No. A score can be negative or greater than one. It only makes sense as a preference when you compare it with the other scores for the same question.",
                 "Back to the tired cat. “It” and “cat” can go together even though they mean different things. For this comparison, the model learns to make two kinds of vector. A **query** describes what a token is looking for. A **key** describes what a candidate offers. Attention takes the dot product of the query for “it” with the key for “cat”, then with the key for “mat”, and so on. Chapter 07 shows how it turns those scores into weights.",
@@ -375,10 +391,70 @@ def build(N) -> dict:
             code_pair("matrix.rs", "dot", "basics.py", "dot"),
         ),
         section(
-            "matrices", "🧮 Matrices", "A sentence is a matrix: one row per token",
+            "matrices", "🧮 Matrices", "Stack the inputs, one vector per row",
             p(
-                "So far our scoring function has taken a pair of vectors. To score a whole sentence, we need to keep track of **which vector belongs to which token**. Stack the vectors in sentence order and the row number does that bookkeeping for us.",
-                "A **matrix** is a grid of numbers with a shape `rows × cols`. The paper's convention (and ours): **one row per token**. A sentence of $n$ tokens, each a $d_{\\text{model}}$-vector, is an $n \\times d_{\\text{model}}$ matrix. Our running example, used from here to Chapter 10, is the three-token sentence “the cat sat” with just 4 features per token:",
+                "Let's go back to `score(cat, candidate)` with the **original** arrows. We asked “Which candidate matches cat better, kitten or car?” Now ask “Which candidate matches car better, kitten or car?” Only the first argument changes. Our questions are `[cat, car]` and our candidates are `[kitten, car]`.",
+                "A **matrix** is a grid of numbers. Stack the vectors in each list as rows. Its **shape** is `rows × columns`. Here a row holds a whole vector and a column holds one coordinate across the list.",
+            ),
+            table(
+                ["Index", "Questions · first argument", "Candidates · second argument"],
+                [[str(i), f"**{left}** ({', '.join(g(v) for v in vecs[left])})",
+                  f"**{right}** ({', '.join(g(v) for v in vecs[right])})"]
+                 for i, (left, right) in enumerate(zip(questions, candidates, strict=True))],
+                note="Read down each list independently. “Car” is allowed in both lists. An index tells us where a vector is stored. It doesn't restrict which candidate we can compare it with.",
+            ) | {"minWidth": 320},
+            p("**A trap for anyone reaching for `zip`.** Pairing only the entries on the same line would skip `score(cat, car)` and `score(car, kitten)`. We want every question against **every** candidate. Think of two nested loops, with the candidate loop starting over for each question."),
+        ),
+        section(
+            "matmul", "✖️ Matrix multiplication", "Many dot products in one go",
+            p(
+                f"**One call gives one number.** Our [dot-product example](02-vectors-matrices.html#dot) gave `score(cat, kitten) = {first[0]}` and `score(cat, car) = {first[1]}`. We're using the original vectors and the raw dot product again. The cosine section asked a different question about those same arrows.",
+                f"**One question gives one row.** Keep `cat` fixed and run `score(cat, candidate)` for each candidate in `[kitten, car]`. Put the answers side by side in that order and you get `[{first[0]}, {first[1]}]`.",
+                f"**One more question gives one more row.** Change only the first argument. Call `score(car, candidate)` for each candidate in the same order and you get `[{second[0]}, {second[1]}]`. Stack the rows and call the result `S`.",
+            ),
+            table(
+                ["Question", "Candidate · kitten", "Candidate · car"],
+                [[f"**{left}**"] + [f"`score({left}, {right})` = **{g(scores[i][j])}**"
+                                   for j, right in enumerate(candidates)]
+                 for i, left in enumerate(questions)],
+                note=f"Pick a row for the first argument and a column for the second. The top row is exactly the two answers from earlier. Bottom right is a real call too. `score(car, car)` multiplies each coordinate by itself and adds them, giving the squared length, {second[1]}.",
+            ) | {"minWidth": 320},
+            p(
+                "**Where does matrix multiplication come in?** We just drew the answers. Now lay out the inputs so the computer can fill in those same cells. Call the question matrix `A`. Keep each question in a **row**. For the right-hand matrix `B`, turn each candidate into a **column**, preserving its coordinate order. That turn is called a **transpose**.",
+                f"Start at `S[0, 1] = score(cat, car) = {first[1]}`. We count from zero, just like array indices. Read row 0 of A (“cat”) across and column 1 of B (“car”) down. Multiply the first coordinates (f1), multiply the second ones (f2), then add. **Select any score** to trace its call, or tab to the selected score and use the arrow keys. 🐈",
+            ),
+            score_grid.score_grid(questions, candidates, vecs, scores, g),
+            p(
+                "**Those four calls are the matrix multiplication.** Write `S = A @ B` to compute the whole grid. Write `S[i, j] = score(questions[i], candidates[j])` to explain one cell. The outer loop picks a question, the inner loop picks a candidate, and `score` walks their matching features.",
+                f"**Why turn the candidates?** If both lists start out as rows, write `S = questions @ candidates.T`. The `.T` turns the candidate rows into the columns of B. Skip it and column 1 contains {g(mixed[0])} from “kitten” and {g(mixed[1])} from “car”. Now the top-right cell gives {dot_terms(cat, mixed)} = {g(wrong)} instead of {first[1]}. The shapes fit, the code runs, and you've scored a creature nobody asked for. 🐛",
+            ),
+            p(
+                "**What changes with three features?** The next picture uses fresh whole numbers. There are still two questions and two candidates, so we still get four answers. Each call now multiplies three pairs of numbers.",
+                f"Follow the same top-right cell. Read row 0 of A and column 1 of B as the two arguments in `S[0, 1] = score({example_row}, {example_col}) = {g(c['matmul_ab'][0][1])}`. That's where the purple number below comes from.",
+            ),
+            figure(matmul_figure(N), "The coral row supplies the first argument to `score`. The teal column supplies the second. The purple cell holds their answer. Read (2 × 3) @ (3 × 2) as two questions, three features each, two candidates."),
+            p(r"**Translate the loop into the paper's notation.** In code `S[i, j] = score(questions[i], candidates[j])`. In the formula $i$ and $j$ still pick the row and column. Only $k$ moves while we compute this one answer. We write the product $AB$ in maths and `A @ B` in code. The formula counts from 1, so our code cell `S[0, 1]` is $(AB)_{1,2}$."),
+            eq(r"(AB)_{ij} = \sum_{k=1}^{m} A_{ik} B_{kj} \qquad A \in \mathbb{R}^{n \times m},\; B \in \mathbb{R}^{m \times p},\; AB \in \mathbb{R}^{n \times p}", None,
+               r"$\mathbb{R}^{n \times m}$ is math for “an $n$ by $m$ grid of real numbers”: read it as the type `Matrix<n, m>`. The sum over $k$ walks along row $i$ of $A$ and down column $j$ of $B$ at the same time."),
+            p("Here are all four calls with the three-coordinate inputs. The left column uses code indices again."),
+            table(
+                ["S[i, j]", "Question · row i of A", "Candidate · column j of B", "score(question, candidate)", "Value"],
+                matmul_rows(N),
+                note=f"Each output entry is one dot product. 2 rows × 2 columns = 4 dot products of 3 multiplications each: {2 * 3 * 2} multiply-adds. In general (n × m) @ (m × p) costs n × m × p multiply-adds, which is the number to remember when Chapter 14 compares costs.",
+            ),
+            p(
+                "**Order matters.** A B is 2 × 2, but B A would be (3 × 2) @ (2 × 3) = 3 × 3: a different object entirely. Unlike ordinary numbers, A B and B A are usually not equal, and often only one of them type-checks.",
+                "That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1, the paper's section on attention). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️",
+                f"**At the paper's scale:** the authors' model multiplies every token's 512 numbers by 512 × 512 weight matrices again and again (the next section shows what such a multiplication does). One of them, for a 25-token sentence, is (25 × 512) @ (512 × 512): {25 * 512 * 512:,} multiply-adds. The authors trained on NVIDIA P100 graphics cards, a 2016 design, and the paper assumes each manages about 9.5 trillion floating-point operations per second (its footnote 5). A multiply-add counts as two, so that whole multiplication is about {2 * 25 * 512 * 512 / 9.5e12 * 1e6:.1f} microseconds of arithmetic.",
+            ),
+            code_pair("matrix.rs", "matmul", "basics.py", "matmul",
+                      note="The Rust version is the triple loop in disguise: `n × p` outputs, each a sum over `m` products. Real libraries use the same math with cache-friendly blocking and thousands of GPU threads."),
+        ),
+        section(
+            "sentence", "🧮 The sentence matrix", "One row per token in “the cat sat”",
+            p(
+                "We've practised `score(question, candidate)` with two hand-picked lists. Where will those lists come from in a translator? Start with a single list, the tokens of the input sentence. Each token gets a row in a matrix called X. We'll make two different lists from X in a moment.",
+                "A **matrix** is a grid of numbers with a shape `rows × cols`. The paper's convention (and ours): **one row per token**. A sentence of $n$ tokens, each a $d_{\\text{model}}$-vector, is an $n \\times d_{\\text{model}}$ matrix. We now switch to the sentence “the cat sat” and use four small whole numbers per token so we can follow every calculation through Chapter 10. The new “cat” row belongs to this example. It replaces the earlier two-coordinate toy arrow.",
             ),
             figure(heatmap(x, tok, ["f1", "f2", "f3", "f4"], "X: the running example", cell=56, digits=0, hi="orange"),
                    f"X has shape 3 × 4: three tokens, four features each. How to read it: one row per token, one column per feature, darker = bigger. Row “cat” is ({', '.join(g(v) for v in x[1])}). Small whole numbers so you can multiply along by hand."),
@@ -393,29 +469,9 @@ def build(N) -> dict:
             p(f"**At the paper's scale** a 25-token sentence is a 25 × 512 matrix of {25 * 512:,} numbers. Each layer of the encoder, the part that reads the sentence, takes this matrix and gives back a matrix of the same shape."),
         ),
         section(
-            "matmul", "✖️ Matrix multiplication", "Many dot products in one go",
-            p("Remember calling our scoring function once for “kitten” and again for “car”? Suppose we have a whole list of questions and a whole list of candidates. We want **one score for every pair**. Put each question in a row of A and each candidate in a column of B. Matrix multiplication fills in the whole grid. Follow the coloured row and column below to see where one score lands."),
-            figure(matmul_figure(N), "Entry (i, j) of the product is the dot product of row i of the left matrix with column j of the right one. How to read it: the coral row of A and the teal column of B produce the purple cell. A 2 × 3 times a 3 × 2 gives a 2 × 2."),
-            eq(r"(AB)_{ij} = \sum_{k=1}^{m} A_{ik} B_{kj} \qquad A \in \mathbb{R}^{n \times m},\; B \in \mathbb{R}^{m \times p},\; AB \in \mathbb{R}^{n \times p}", None,
-               r"$\mathbb{R}^{n \times m}$ is math for “an $n$ by $m$ grid of real numbers”: read it as the type `Matrix<n, m>`. The sum over $k$ walks along row $i$ of $A$ and down column $j$ of $B$ at the same time."),
-            p("All four entries of A B, worked:"),
-            table(
-                ["Entry (i, j)", "Row i of A", "Column j of B", "Dot product, worked", "Value"],
-                matmul_rows(N),
-                note=f"Each output entry is one dot product. 2 rows × 2 columns = 4 dot products of 3 multiplications each: {2 * 3 * 2} multiply-adds. In general (n × m) @ (m × p) costs n × m × p multiply-adds, which is the number to remember when Chapter 14 compares costs.",
-            ),
-            p(
-                "**Order matters.** A B is 2 × 2, but B A would be (3 × 2) @ (2 × 3) = 3 × 3: a different object entirely. Unlike ordinary numbers, A B and B A are usually not equal, and often only one of them type-checks.",
-                "That one operation is the workhorse of the entire paper. GPUs are built to do it absurdly fast, which is why the authors kept saying their design is fast “since it can be implemented using highly optimized matrix multiplication code” (§3.2.1, the paper's section on attention). If you can phrase your algorithm as a big matmul, the hardware will love you. ❤️",
-                f"**At the paper's scale:** the authors' model multiplies every token's 512 numbers by 512 × 512 weight matrices again and again (the next section shows what such a multiplication does). One of them, for a 25-token sentence, is (25 × 512) @ (512 × 512): {25 * 512 * 512:,} multiply-adds. The authors trained on NVIDIA P100 graphics cards, a 2016 design, and the paper assumes each manages about 9.5 trillion floating-point operations per second (its footnote 5). A multiply-add counts as two, so that whole multiplication is about {2 * 25 * 512 * 512 / 9.5e12 * 1e6:.1f} microseconds of arithmetic.",
-            ),
-            code_pair("matrix.rs", "matmul", "basics.py", "matmul",
-                      note="The Rust version is the triple loop in disguise: `n × p` outputs, each a sum over `m` products. Real libraries use the same math with cache-friendly blocking and thousands of GPU threads."),
-        ),
-        section(
             "projection", "🔦 Projections", "Multiplying by a weight matrix is a learned transformation",
             p(
-                "We said attention needs a query for “it” and a key for “cat”. So far we have just one vector per token. **How do we make different vectors for different jobs?** Use the same row-by-column operation again, this time with a column of instructions for building each new feature. That's a **projection**.",
+                "Which inputs should go into `score(question, candidate)` for this sentence? Attention calls the first vector a **query** and the second a **key**. We have only one row per token in X. **How do we make different vectors for different jobs?** Use the same row-by-column operation again, this time with a column of instructions for building each new feature. That's a **projection**.",
                 "Multiplying the sentence matrix by a weight matrix $W$ transforms every token vector at once: $XW$ applies the same linear map to each row. If $W$ is $4 \\times 2$, every 4-number token becomes a 2-number token. The numbers inside $W$ are **parameters**: knobs the model learns during training (Chapter 03). The paper is full of these, all named $W$ with decorations: $W^Q$, $W^K$, $W^V$, $W^O$, $W_1$, $W_2$.",
                 f"**Read each column of W as a recipe.** Output feature $j$ is a weighted sum of the input features, with the weights taken from column $j$ of $W$. In our $W^Q$, column 1 is the recipe q1 = {recipe(wq, 0)} and column 2 is q2 = {recipe(wq, 1)}. A trained model's recipes mix every input feature with odd weights like 0.137 or -0.82; ours are 0s and 1s so you can follow along.",
                 "Here is the first projection of our running example. $W^Q$ turns each token into a **query** (Chapter 07 explains what a query is for):",
@@ -440,7 +496,7 @@ def build(N) -> dict:
         section(
             "transpose", "🔄 Transpose", "Turning rows into columns, and every pairwise dot product at once",
             p(
-                "One last snag. We built a query for each token and can build a key the same way. Both tables store tokens in **rows**. Matrix multiplication pairs a row with a **column**. How do we turn each key into a column without changing any of its numbers?",
+                "We already know the operation. Replace `questions` with the query rows `Q`, and `candidates` with the key rows `K`. So `questions @ candidates.T` becomes `Q @ K.T`. The paper writes this as $QK^T$. We still compute `score(Q[i], K[j])` for each cell. The inputs are now projections of X. Our toy weights are hand-picked. A trained model learns those weights.",
                 r"The **transpose** $K^T$ flips a matrix over its diagonal: rows become columns. Why care? If $Q$ is $n \times d$ (one query per token) and $K$ is $n \times d$ (one key per token), then $Q K^T$ is $n \times n$ and entry $(i, j)$ is $q_i \cdot k_j$: **every pairwise dot product, in one matmul**. That is the opening move of attention. Remember this sentence; it is the whole trick of Chapter 07. 🎯",
                 r"Step by step on the running example. Chapter 07 makes the **keys** with a second weight matrix $W^K$, exactly the way we just made $Q$; here they are ready-made:",
             ),
@@ -450,9 +506,10 @@ def build(N) -> dict:
                 (heatmap(N["ch07"]["raw_scores"], tok, tok, "Q K^T", cell=50, digits=0, hi="purple"), "Q Kᵀ (3 × 3): all scores"),
             ),
             p("A useful debugging trick is to name the output axes before doing the multiplication. We want a row for each question and a column for each candidate. In QKᵀ the feature index disappears into each dot product. KᵀQ also multiplies successfully, but it sums over **tokens** and leaves a grid of feature pairs. Valid arithmetic, entirely the wrong question. 🙃"),
+            p(f"**Trace the same cell again.** Row 0 now asks about “the” and column 1 checks “cat”. `S[0, 1] = score(Q[0], K[1])` uses {dot_terms(q[0], N['ch07']['k'][1])} = **{g(N['ch07']['raw_scores'][0][1])}**. That's a raw score. Chapter 07 turns a whole row into weights."),
             p("All nine entries of $Q K^T$, worked:"),
             table(
-                ["Query (row of Q)", "Key (row of K)", "q · k, worked", "Score"],
+                ["Query (row of Q)", "Key (row of K)", "score(Q[i], K[j])", "S[i, j]"],
                 qk_rows(N, tok),
                 note="How to read it: the row says whose query is asking, the column whose key is being checked; a big score means a good match. The shapes type-check: (3 × 2) @ (2 × 3) = 3 × 3. Chapter 07 turns each row of these scores into attention weights. Every score was re-derived here and checked against the crate.",
             ),
@@ -489,6 +546,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Vectors and matrices",
             quiz(
+                ("We add a third candidate and keep the same two questions. Which cells change?", "Append the new candidate as a column of B. The result gains one column with a call for each question. Every previous raw score stays put. Later, softmax will redistribute the weights when it sees the new candidate."),
                 ("Which product gives a score for every pair of tokens, QKᵀ or KᵀQ?", "QKᵀ keeps both token axes. KᵀQ keeps both feature axes. With as many features as tokens, even the result sizes would look identical. Check what one cell sums over."),
                 ("What is the shape of (5 × 512) @ (512 × 64)?", "5 × 64. The inner sizes (512) match and disappear; the outer sizes remain. Five tokens, each now a 64-number vector."),
                 ("A query gives one key a score of zero. Can that key still get the most attention?", "Yes. If all the other scores are negative, zero is the highest score. Attention compares the available scores for the same query. A score of zero does not switch a key off."),
@@ -500,7 +558,7 @@ def build(N) -> dict:
             ),
         ),
     ]
-    return course.chapter_page(
+    page = course.chapter_page(
         "02-vectors-matrices",
         paint="dot products all the way down",
         lede="How can a word like “it” use a clue from “cat” earlier in a sentence? We'll give each token an array of numbers, score one pair, then score all the pairs at once. Along the way, you'll learn to read a matrix shape like a type signature. 📐",
@@ -512,3 +570,5 @@ def build(N) -> dict:
         sections=sections,
         joke="There are 10 kinds of people: those who check matrix shapes, and those who get RuntimeErrors. 🧮",
     )
+    page["extraCss"] += score_grid.CSS
+    return page
