@@ -137,6 +137,7 @@ def build(N) -> dict:
             ),
             code_pair("layers.rs", "ffn_forward", "layers.py", "ffn"),
             callout("🏋️ Where the parameters live", f"Per encoder layer, the FFN has $2 \\times 512 \\times 2048$ weights plus biases, {pb['feed_forward']:,} numbers in our count: {pb['feed_forward'] / pb['attention_block']:.1f} times the attention block's {pb['attention_block']:,} (in a decoder layer the two attention blocks together roughly match the FFN). So FFNs hold a big share of the model's capacity; interpretability research often finds stored associations there, though a parameter count alone cannot prove where knowledge lives. Table 3 (C) agrees that width matters: $d_{{ff}} = 1024$ drops the BLEU to {dff[1024]}, $d_{{ff}} = 4096$ raises it to {dff[4096]} (base: {base_row[3]})."),
+            p("**Check who can affect whom.** Hold the rows entering the feed-forward network fixed except for “cat”. Recompute just that block. The “sat” row stays unchanged because the same function is applied independently at each position. Change “cat” before a self-attention block instead and the “sat” row can change too. That is the practical difference between transforming a row and sharing information across rows."),
         ),
         section(
             "residual", "↪️ Residual connections", "Let information skip around each sub-layer",
@@ -146,7 +147,7 @@ def build(N) -> dict:
                 "Deep networks used to get **worse** as you added layers: signals and gradients had to squeeze through every transformation, fading on the way (Chapter 06's problem, vertically this time). Residual connections, invented for image networks in 2015 and 2016, fix it with an addition: the input skips around the sub-layer, which only has to learn a **change** to its input. Gradients flow back through the addition without having to pass through the sub-layer. (In the paper's Post-LN layout they still pass through each LayerNorm; the Pre-LN layout of later models, Chapter 19, gives a completely uninterrupted path.) A Transformer layer stack is a highway with on-ramps, not a series of tunnels. 🛣️",
                 r"**Why the gradient survives, in one line of calculus.** The slope of $x + f(x)$ with respect to $x$ is $1 + f'(x)$. Even if the sub-layer's own slope $f'(x)$ is tiny, the 1 from the skip path carries the signal through. " +
                 f"Illustration: if every sub-layer had a slope of {slope}, a stack of {depth} sub-layers without skips would pass {slope}^{depth} = {slope ** depth:.0e} of the gradient back to the bottom; with skips each step multiplies by {1 + slope}, giving {(1 + slope) ** depth:.2f}. (Illustrative numbers; real slopes are matrices.)",
-                "**Doing nothing is easy.** A sub-layer that has nothing useful to add can learn to output roughly zero, and then its input passes through unchanged. Without the skip, “pass the input through” would have to be learned as an exact identity mapping, which is surprisingly hard for a stack of weight matrices and ReLUs.",
+                "**Doing nothing is easy.** A sub-layer that has nothing useful to add can learn to output roughly zero, and then the addition passes the input through unchanged. The subsequent LayerNorm can still change it. Without the skip, “pass the input through” would have to be learned as an exact identity mapping, which is surprisingly hard for a stack of weight matrices and ReLUs.",
                 r"Practical consequence: everything must have the same width so it can be added. That is why every sub-layer and the embeddings output $d_{\text{model}} = 512$ numbers per token (§3.1).",
             ),
         ),
@@ -182,6 +183,7 @@ def build(N) -> dict:
                 addnorm_rows(c, tok),
                 note="How to read it: “cat”'s sub-layer output is all zeros, the “nothing to add” case from the residual section, so its result is just LayerNorm of its own input. Every row was re-derived here and checked against the crate and PyTorch.",
             ),
+            p(f"**Does the shortcut really copy the row?** For “cat”, the sub-layer contributes zero. At the plus sign, its first feature is still {c['addnorm_sum'][1][0]:g}. At the exit of the whole box it's {c['addnorm_out'][1][0]:.3f}. The addition preserved the input, then normalisation changed it. If your test expects the original row at the end of this box, it's testing the wrong boundary."),
             figures(
                 (heatmap(c["addnorm_x"], tok, ["f1", "f2", "f3", "f4"], "x", cell=52, digits=1, hi="orange"), "x"),
                 (heatmap(c["addnorm_sub"], tok, ["f1", "f2", "f3", "f4"], "Sublayer(x)", cell=52, digits=1, hi="purple", scale="div"), "Sublayer(x)"),
@@ -198,7 +200,7 @@ def build(N) -> dict:
                 "**Dropout** (an idea from Srivastava et al. 2014, which the paper cites as reference [33]) zeroes each number with a small probability during training. The paper calls that probability $P_{drop}$ and uses 0.1 for the base model: each number has a 1-in-10 chance of being switched off. It does this only during training, and scales the survivors by $1/(1 - P_{drop})$ so the average stays the same. The network cannot rely on any single feature, so it learns redundant, more general patterns. At inference time dropout is switched off. Think of a team where any member may be off sick on any given day: everyone has to understand enough of the others' work to cover.",
                 f"**Worked.** With $P_{{drop}} = 0.1$ on ten 1s, the crate's seeded run zeroes {d01.count(0.0)} of them and scales the other {len(d01) - d01.count(0.0)} to 1/0.9 ≈ {1 / 0.9:.3f}: {', '.join(f'{v:.3g}' for v in d01)}. Their total is {sum(d01):.4g}, the same as before. "
                 f"With $P_{{drop}} = 0.5$ the survivors are doubled: {', '.join(f'{v:.3g}' for v in d05)}, total {sum(d05):.4g}. On a tiny sample the total wobbles; over 100,000 entries at 0.1 the mean is {c['dropout_mean_100k']:.4f}.",
-                r"**Why scale by $1/(1 - P_{drop})$?** Each number survives with probability $1 - P_{drop}$ and is then multiplied by $1/(1 - P_{drop})$, so its expected value is $(1 - P_{drop}) \times \frac{1}{1 - P_{drop}} = 1$ times its original value. The next layer sees the same average signal during training as it will at inference time, when nothing is dropped.",
+                r"**Why boost the survivors?** The multiplier is $1/(1 - P_{drop})$. Each number survives with probability $1 - P_{drop}$ and is then multiplied by $1/(1 - P_{drop})$, so its expected value is $(1 - P_{drop}) \times \frac{1}{1 - P_{drop}} = 1$ times its original value. The next layer sees the same average signal during training as it will at inference time, when nothing is dropped.",
             ),
             code_pair("layers.rs", "dropout", "layers.py", "dropout"),
             quote("§5.4 Regularization", "Residual Dropout: We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized. In addition, we apply dropout to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model, we use a rate of Pdrop = 0.1."),
@@ -206,8 +208,9 @@ def build(N) -> dict:
             table(
                 ["Table 3 row", "P_drop", "PPL (dev)", "BLEU (dev)"],
                 [["base", "0.1", f"{base_row[2]:.2f}", f"{base_row[3]:.1f}"]] + [[r[0], str(r[1]["P_drop"]), f"{r[2]:.2f}", f"{r[3]:.1f}"] for r in rows_d if "P_drop" in r[1]],
-                note=f"Without dropout the base model loses {base_row[3] - no_drop[3]:.1f} BLEU (overfitting); 0.2 is also slightly worse than 0.1. The big model used 0.3, and 0.1 for English-French (§6.1).",
+                note=f"Without dropout the base model loses {base_row[3] - no_drop[3]:.1f} BLEU, consistent with overfitting. A rate of 0.2 is also slightly worse than 0.1. The big model used 0.3, and 0.1 for English-French (§6.1).",
             ),
+            p("**One prediction or an average over many?** The rescaling compensates for the expected number of missing entries. It doesn't promise that a particular training pass preserves the total. During ordinary evaluation the random removal and its compensating scale both disappear. Leaving either one on changes the experiment."),
         ),
         section(
             "menu", "🧭 The bigger menu", "Normalisation, its placement, and feed-forward variants",
