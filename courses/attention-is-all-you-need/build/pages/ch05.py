@@ -99,6 +99,10 @@ def build(N) -> dict:
     vocab, d = 37_000, 512
     res, an_steps, sims = analogy_rows(c)
     roy = c["table"][words.index("queen")]
+    apple, mango = (words.index(w) for w in ("apple", "mango"))
+    fruit_score = cos(c["table"][apple], c["table"][mango])
+    assert close(fruit_score, c["cosine"][apple][mango]) and close(fruit_score, 1.0)
+    assert c["table"][apple] != c["table"][mango]
     sections = [
         section(
             "why", "🧲 Why embeddings", "A token id is a primary key, not a meaning",
@@ -115,6 +119,7 @@ def build(N) -> dict:
             ),
             p(f"**At the paper's scale** the table is {vocab:,} × {d} = {vocab * d:,} learned numbers, {vocab * d / base['total']:.0%} of the whole base model by our count, or about {vocab * d * 4 / 1e6:.0f} MB in 32-bit floats. A 25-token sentence becomes a 25 × {d} matrix."),
             code_pair("matrix.rs", "gather_rows", "basics.py", "embedding"),
+            p("**Try renumbering the vocabulary.** Swap the IDs of “apple” and “mango” and move their table rows with them. Looking up “apple” still returns exactly the old apple vector. Change the IDs alone and the model quietly reads mango features for “apple”. A tokenizer and its embedding table have to agree on the same row numbers."),
         ),
         section(
             "onehot", "1️⃣ Lookup is a matrix multiply", "One-hot vectors, and why nobody actually builds them",
@@ -140,6 +145,7 @@ def build(N) -> dict:
                 (heatmap(c["table"], words, ["royal", "masc", "fem", "fruit"], "Toy embedding table", cell=58, hi="purple"), "The toy table: 7 words × 4 features. How to read it: one row per word, darker = more of that feature."),
                 (heatmap(c["cosine"], words, [w[:5] for w in words], "Cosine similarity between every pair", cell=50, hi="teal"), "Each cell is the actual cosine of the angle between the two word vectors. Follow one row across. The diagonal is 1 because a vector makes a zero-degree angle with itself. Scores near 0 mean nearly perpendicular directions in this toy table."),
             ),
+            p(f"**Can cosine tell these fruits apart?** Read the “apple” row {vec(c['table'][apple])} and the “mango” row {vec(c['table'][mango])}. Only the fruit coordinate is active. They differ in length but point the same way, so their cosine is {fruit_score:.3f}. Excellent if the question is “fruit or royalty?” Useless if you're ordering a specific smoothie. 🥭 The toy table kept a difference in length. Choosing cosine deliberately discards that last clue."),
             p("The famous party trick: take king − man + woman. Feature by feature:"),
             table(["Step", "Vector (royal, masc, fem, fruit)"], an_steps,
                   note=f"How to read it: subtracting “man” removes most of the masculine feature, adding “woman” puts in the feminine one, and the royalty of “king” survives (it ends at {g(res[0])}). The small leftovers come from “man” and “woman” not being perfectly pure."),
@@ -184,6 +190,7 @@ def build(N) -> dict:
             p(
                 f"Why tie? The paper did not invent the trick; it cites an earlier study, Press and Wolf (2016, the paper's reference [30]), and inherits its two reasons. It saves parameters: without tying, the base model would need two more {vocab:,} × {d} tables, {(N['ch13']['untied_base_total'] - base['total']) / 1e6:.1f} million extra numbers, {(N['ch13']['untied_base_total'] - base['total']) / base['total']:.0%} of the model again. And it tends to improve quality, because the output layer benefits from everything the embeddings learned (and vice versa: every output prediction also trains the input table).",
             ),
+            p("Think of two fields holding references to the same array versus two arrays that happen to start with identical contents. In the first case an update to the row for “queen” also changes the vector used to score “queen” on output. In the second, the two roles can drift apart. Tying saves storage and requires the two jobs to agree on a representation."),
             code_pair("transformer.rs", "logits", "transformer.py", "forward_by_hand",
                       note="Left: the Rust model's output layer is literally `h @ Eᵀ`. Right: the last line of the PyTorch forward pass does the same (`y @ E.T`). The full forward pass is Chapter 13."),
         ),
@@ -224,9 +231,10 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "Embeddings",
             quiz(
+                ("Could two different vocabulary entries have cosine similarity 1?", "Yes. Look at apple and mango. Any two nonzero rows that are positive multiples of each other point in the same direction. Their IDs, lengths and dot products with another vector can still differ."),
                 ("What shape is the paper's embedding table, and how many numbers is that?", "37,000 × 512 for English-German: about 18.9 million parameters, nearly a third of the 65M base model."),
                 ("Why is “lookup = one-hot × table” useful to know if nobody computes it that way?", "It shows the embedding is an ordinary linear layer, trained by ordinary backprop, and it explains why the same matrix, transposed, can produce output logits."),
-                ("With tied weights, which token gets the highest logit?", "The one whose embedding has the largest dot product with the decoder's final vector h: the token pointing most in h's direction (scaled by its length)."),
+                ("With tied weights, which token gets the highest logit?", "The row with the largest dot product against the decoder's final vector h. Direction and length both matter, so the winner can differ from the nearest row by cosine."),
                 ("Why multiply embeddings by √d_model?", "So that, when the positional encoding (length about 16 at d_model = 512) is added, the token's identity is not drowned out. This is the common interpretation; the paper does not explain it."),
             ),
         ),
