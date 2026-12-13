@@ -116,16 +116,30 @@ def build(N) -> dict:
     slope, depth = 0.01, 12
     first, second = c["ln_rows"][:2]
     assert all(f"{a:.3f}" == f"{b:.3f}" for a, b in zip(*c["ln_out"][:2]))
+    d, inner = paper.TABLE3_BASE["d_model"], paper.TABLE3_BASE["d_ff"]
+    up_weights, down_weights = d * inner, inner * d
+    assert up_weights + inner + down_weights + d == pb["feed_forward"]
+    assert 2 * d == pb["layer_norm"]
     sections = [
         section(
             "ffn", "🧱 The feed-forward network", "Equation 2: a little two-layer network for each token",
             p("Attention has delivered a mix of clues to each position. Now what? Imagine a feature that should fire only when a word looks like a pronoun **and** its context suggests an animal. We need a way to combine features within a token now that attention has moved information between tokens. Chapter 03's little network can do that."),
-            p("Every token goes through the same small neural network within a layer. The paper calls it the **position-wise feed-forward network**, FFN for short, and writes it as its equation 2:"),
+            p("Every token goes through the same small neural network within a layer. The paper calls it the **position-wise feed-forward network**, FFN for short. Equation 2 describes what happens to one row."),
+            p("Follow one token. [Chapter 02](02-vectors-matrices.html#weights) used one recipe per new feature. Here we do that **twice**. The first bank of recipes creates temporary features. ReLU keeps positive values and sets negative ones to zero, so the number of slots stays the same. A second bank uses those slots to write a row we can add to the original input. In the equation, each W holds the recipes and each b supplies one offset per output."),
             eq(r"\text{FFN}(x) = \max(0,\; x W_1 + b_1)\, W_2 + b_2", "(2)"),
             p(
                 r"After attention has let tokens exchange information, every token goes through the same small neural network **on its own**. $W_1$ widens each token's 512 numbers to 2,048 (another of the authors' dials, which they call $d_{ff}$; four times the token width is a common rule of thumb, and their Table 3 also tries 1,024 and 4,096), ReLU zeroes the negatives (Chapter 03), $W_2$ shrinks it back to 512. Attention is the meeting where everyone shares notes; the FFN is each attendee going back to their desk to think about what they heard. 🗒️",
                 "Why widen, then shrink? Think of the 2,048 middle numbers as 2,048 little **detectors**, each a weighted recipe over the token's 512 features (a column of $W_1$, Chapter 02). ReLU lets a detector speak only when its recipe comes out positive and silences it otherwise. $W_2$ then writes back a mix of whatever the detectors that fired have to say. More detectors means more patterns the layer can recognise.",
             ),
+            p(f"**Derive the two shapes.** The authors picked {inner:,} temporary features. The shortcut requires {d} final features. For each row below, read the first number as how many inputs one recipe examines and the second as how many recipes we need."),
+            table(
+                ["Job", "Weight matrix", "Weights", "Biases"],
+                [
+                    ["Detect", f"{d} × {inner:,}", f"{up_weights:,}", f"{inner:,}"],
+                    ["Write back", f"{inner:,} × {d}", f"{down_weights:,}", f"{d}"],
+                ],
+                note=f"The two weight counts match because the dimensions trade places. The two matrices are learned separately. Add the biases once per output feature to get {pb['feed_forward']:,} parameters. Applying them to a longer sentence adds work, not more parameters.",
+            ) | {"minWidth": 320},
             figure(ffn_fig(), "Position-wise means per token: the three rows never mix inside the FFN. How to read it: each row is one token taking the same path left to right. Mixing across positions happens only in attention."),
             quote("§3.3 Position-wise Feed-Forward Networks", "While the linear transformations are the same across different positions, they use different parameters from layer to layer. Another way of describing this is as two convolutions with kernel size 1."),
             p("(“Convolutions with kernel size 1” is the same thing in convolution language: a convolution that looks at a window of just one position, sliding along the sentence, is exactly a per-token linear layer.)"),
@@ -157,6 +171,7 @@ def build(N) -> dict:
                 f"The skip connection just added two vectors. The result still fits in the same array, but its numbers can get much bigger. Imagine the next layer receives {vec(first)} for one token and {vec(second)} for another. The features rise in exactly the same pattern. **Should the second row have a much bigger effect just because its numbers are larger?**",
                 "Remember how stretching the “cat” arrow changed its dot product in Chapter 02? Repeated additions can change the scale of the next layer's inputs, too. **LayerNorm** gives that layer a predictable starting point. Within each row, it asks how far each feature sits above or below the average, measured in units of that row's own spread. Then the model can learn how much to amplify or shift each feature.",
             ),
+            p(f"Another square matrix here? No. LayerNorm calculates the mean and spread from the current row. Once it has rescaled that row, feature j gets its own learned multiplier and offset. That pair acts on just feature j. With {d} features we store {d} multipliers and {d} offsets, a total of {2*d:,}. The mean and spread get recomputed for every token."),
             eq(r"\text{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta, \qquad \mu = \frac{1}{d}\sum_i x_i,\quad \sigma^2 = \frac{1}{d}\sum_i (x_i - \mu)^2", None,
                r"For **each token separately**: subtract the mean of its $d$ features, divide by their standard deviation, then apply a learned per-feature scale $\gamma$ and shift $\beta$. $\odot$ is element-wise multiplication; $\epsilon$ is a tiny constant against division by zero (the paper does not state it; we use PyTorch's $10^{-5}$)."),
             p("Three token vectors through it, every step (at the start of training $\\gamma$ is all 1s and $\\beta$ all 0s, so they change nothing yet):"),
@@ -236,6 +251,7 @@ def build(N) -> dict:
         section(
             "quiz", "❓ Quick check", "The plumbing",
             quiz(
+                ("The hidden width triples and the input and final widths stay fixed. Which bias grows?", "The first bias triples because each new hidden feature gets one offset. The second bias still has one offset per final feature. Both weight matrices triple in size."),
                 ("What does “position-wise” mean for the FFN?", "The same two-layer network is applied to every token's vector independently; tokens do not interact inside it."),
                 ("Why must every sub-layer output exactly d_model numbers per token?", "Because of the residual connections: x + Sublayer(x) only makes sense if both have the same shape."),
                 ("LayerNorm turns (1, 2, 3, 4) and (10, 20, 30, 40) into what?", "Essentially the same vector, about (−1.34, −0.45, 0.45, 1.34) before γ and β (identical up to the tiny ε): LayerNorm removes the mean and the scale."),
