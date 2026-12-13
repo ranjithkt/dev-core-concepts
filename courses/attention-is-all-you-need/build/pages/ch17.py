@@ -87,6 +87,13 @@ def build(N) -> dict:
     def change(d):
         return ", ".join(f"{k} = {v}" for k, v in d.items()) or "(base settings)"
 
+    settings = paper.TABLE3_BASE
+    short_key = min(r[1]["d_k"] for r in t3 if r[0] == "(B)")
+    key_columns = settings["h"] * short_key
+    saved_per_block = 2 * settings["d_model"] * (settings["h"] * settings["d_k"] - key_columns)
+    block_count = 3 * settings["N"]
+    smaller = next(r for r in N["ch13"]["table3"] if r["row"] == f"(B) d_k = {short_key}")
+    assert math.isclose((N["ch13"]["base"]["total"] - block_count * saved_per_block)/1e6, smaller["ours_millions"])
     sections = [
         section(
             "bleu", "🏆 BLEU", "The score in Tables 2 and 3, explained",
@@ -148,7 +155,8 @@ def build(N) -> dict:
         section(
             "table3", "🧪 Table 3: the ablations", "What each design choice is worth",
             p("Table 2 compared entire systems. That can't tell us whether using several heads actually helped. **What if we kept the same training setup and changed just the number of heads?** An experiment that removes or changes part of a system to measure its effect is called an **ablation**. Check which other settings have to change with it before you credit a single knob."),
-            p(f"**Try one row.** Row (C) with $d_{{\\text{{model}}}} = 1024$ widens the model; since $h$ stays 8, it also sets $d_k = d_v = {wide[1]['d_k']}$. Everything else is the base model. Its perplexity falls from {t3[0][2]} to {wide[2]} and its BLEU rises from {t3[0][3]} to {wide[3]}, at {wide[4]} million parameters instead of {t3[0][4]}: wider helps, at a price. Every row below reads the same way, against the base row."),
+            p(f"**An experiment where the matrix stops being square.** Look at the narrower of the two trials in group (B). Keep the number of heads $h$ at {settings['h']} and the model width at {settings['d_model']}, but give each query and key only {short_key} coordinates. Together the heads need {settings['h']} × {short_key} = {key_columns} output columns per role. The packed query and key matrices are each {settings['d_model']} × {key_columns}. The value width hasn't changed, so the output mixer stays square. Chapter 02's two dimensions really can move independently."),
+            p(f"**Try one row.** Row (C) with $d_{{\\text{{model}}}} = 1024$ widens the model. In that experiment the authors divide the new width evenly among the same eight heads, so they also set $d_k = d_v = {wide[1]['d_k']}$. Everything else is the base model. Its perplexity falls from {t3[0][2]} to {wide[2]} and its BLEU rises from {t3[0][3]} to {wide[3]}, at {wide[4]} million parameters instead of {t3[0][4]}: wider helps, at a price. Every row below reads the same way, against the base row."),
             p("Table 3 changes one setting, or one coupled group of settings, at a time and measures English-German quality on the development set (newstest2013), without checkpoint averaging. It is the paper's evidence for each choice you have learned:"),
             table(
                 ["Group", "Change from base", "PPL (dev)", "BLEU (dev)", "Params (M)", "Lesson"],
@@ -160,6 +168,7 @@ def build(N) -> dict:
                 "Every Table 3 row: perplexity versus BLEU", x_label="perplexity (dev, lower is better)", y_label="BLEU (dev)", legend=None, h=340,
                 annotations=[(4.33, 26.4, "big", "#006f69"), (6.11, 23.7, "N = 2", "#b83d50"), (4.67, 25.3, "ε_ls = 0", "#a34f12"), (4.92, 25.8, "base", "#6340a7")]),
                 "Mostly, lower perplexity goes with higher BLEU. The outlier is ε_ls = 0: better perplexity, worse BLEU, the label-smoothing story of Chapter 15."),
+            p(f"**Check the count for the narrow key in (B).** The query and key maps each lose {settings['d_model']-key_columns} columns of {settings['d_model']} weights. Together they save {saved_per_block:,} weights per block. One block per encoder layer and two per decoder layer give {settings['N']} + 2 × {settings['N']} = {block_count} blocks. That's {saved_per_block*block_count:,} fewer weights by [our counting convention](13-full-architecture.html#params). The paper rounds its counts to millions."),
             quote("§6.2 Model Variations", "In Table 3 rows (B), we observe that reducing the attention key size dk hurts model quality. This suggests that determining compatibility is not easy and that a more sophisticated compatibility function than dot product may be beneficial. We further observe in rows (C) and (D) that, as expected, bigger models are better, and dropout is very helpful in avoiding over-fitting."),
             p("**Don't crown a winner across tables.** Table 3 asks which variant to pursue, using development sentences. Table 2 asks how the selected systems did on test sentences. Even a familiar-looking BLEU column can refer to different sentences and a different checkpoint recipe. Compare alternatives inside the same experiment."),
         ),
