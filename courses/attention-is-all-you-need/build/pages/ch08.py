@@ -219,7 +219,7 @@ def build(N) -> dict:
                 ("÷ d_k", "Stronger scaling, motivated by how training dynamics change with width.", "μP (maximal update parametrisation, 2021 onward).", "came later"),
                 ("Learned temperature", "Let the model learn the divisor.", "Some vision and retrieval models.", "came later"),
                 ("QK-norm", "Normalise q and k (LayerNorm or RMSNorm) before the dot product.", "Some large 2023+ models, for training stability.", "came later"),
-                ("Cosine attention", "Use cosine similarity times a learned scale.", "Swin Transformer v2 (2021).", "came later"),
+                ("Cosine attention", "Take the cosine of the angle between query and key, then apply a learned scale. This removes their lengths before scaling.", "Swin Transformer v2 (2021).", "came later"),
             ], note="The 2017 choice is the simplest that works, and it is still the default."),
         ),
         section(
