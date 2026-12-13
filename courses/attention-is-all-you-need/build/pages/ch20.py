@@ -143,9 +143,10 @@ def build(N) -> dict:
                 note=f"How to read it: experts {top[0] + 1} and {top[1] + 1} run on this token and their outputs are mixed {gates[top[0]]:.0%} to {gates[top[1]]:.0%}; the other six do no work at all. The figure above highlights the same two experts. Real routers also add tricks to keep the load balanced across experts.",
             ),
             p(
-                f"Example: 1B shared parameters plus 8 experts of 5B each, 2 active per token: 1 + 8 × 5 = {c['moe_total'] / 1e9:.0f}B parameters stored, but only 1 + 2 × 5 = {c['moe_active'] / 1e9:.0f}B used per token, {c['moe_active'] / c['moe_total']:.0%} of the compute. Knowledge capacity of a big model, compute bill of a small one (memory bill of the big one, though).",
+                f"Example: 1B shared parameters plus 8 experts of 5B each, 2 active per token: 1 + 8 × 5 = {c['moe_total'] / 1e9:.0f}B parameters stored, but only 1 + 2 × 5 = {c['moe_active'] / 1e9:.0f}B used per token, {c['moe_active'] / c['moe_total']:.0%} of the parameters active. That fraction describes which weights participate. Routing and communication also cost time.",
                 "Fun connection: “MoE [32]” in the paper's Table 2 is Shazeer et al. 2017, “Outrageously large neural networks”, an RNN with mixture-of-experts layers. Noam Shazeer co-authored both papers. Later the Switch Transformer (2021), GShard, Mixtral (2023) and DeepSeek-V3 (2024) put MoE inside Transformer FFNs.",
             ),
+            p(f"**Which number belongs in a memory estimate?** If the server keeps every expert resident, it must store all {c['moe_total']/1e9:.0f} billion parameters in this example even though one token uses {c['moe_active']/1e9:.0f} billion. The next token can choose a different pair. For arithmetic, count the active paths. For capacity planning, count all the weights you must keep available."),
         ),
         section(
             "parallel", "🖥️🖥️🖥️ Training on thousands of GPUs", "How one model is spread over a datacenter",
@@ -155,6 +156,7 @@ def build(N) -> dict:
             p(
                 "The paper trained on one machine. A frontier model's weights, gradients and Adam's two running averages (Chapter 15) do not even fit on one GPU, let alone the compute. Notice how well the architecture splits: attention heads are independent (Chapter 09) and every layer is a few big matmuls, so tensor parallelism is natural. The Transformer is not only fast on one GPU, it is friendly to thousands of them. That is a big part of why it, and not an RNN, was the one that scaled.",
             ),
+            p("Try the smallest possible batch. If the weights alone won't fit on one GPU, giving each GPU a different training example still leaves each one with an oversized copy. Splitting one matrix or placing different layers on different GPUs can solve that problem. It also means partial results must travel between devices. Now the cost of moving those results matters."),
         ),
         section(
             "post-training", "🎓 From pretrained model to assistant", "Pretraining, fine-tuning, preference training",
@@ -166,6 +168,7 @@ def build(N) -> dict:
                 ("4. Evaluation and safety testing", "Benchmarks, red-teaming, and checks before release."),
             ),
             callout("🏷️ Beyond the paper", "None of this is in the 2017 paper, which trained supervised translation models (base and big, two language pairs, many variants) and parsers, with no assistant-style post-training. It is included because it is the bridge from “Transformer” to the assistants you use. The underlying network is still the stack you have just learned."),
+            p("**Use the same prompt twice.** For “How do I reverse a list?”, a demonstration supplies a complete answer to imitate. A preference example might show two correct answers and favour the one that warns about mutating the input. One teaches by showing an example. The other distinguishes between plausible replies. Passing a unit test is a separate check that neither label guarantees."),
         ),
         section(
             "menu", "🧭 The bigger menu", "What to scale, and how to post-train",
