@@ -143,6 +143,10 @@ def build(N) -> dict:
     draws = [draw_kept(c[key]) for key in ("probs", "top_k2", "top_p08")]
     assert draws[0] == vocab[int(c["samples"][-1][1])]
     assert len(set(draws)) == len(draws)
+    assert heads * d_head == d
+    pairs_per_token = layers * heads
+    pair_bytes = 2 * d_head * fp16
+    assert pairs_per_token * pair_bytes * kv[0]["tokens"] == kv[0]["mha_32_heads_gib"] * 2**30
     sections = [
         section(
             "phases", "⚡ Two phases", "Prefill, then decode",
@@ -160,6 +164,7 @@ def build(N) -> dict:
             figure(cache_fig(), "Each step adds one key-value row; the new query reads the whole cache. No mask needed: the cache holds only the current token and earlier ones."),
             p(f"Correctness check from the crate: feeding five given input vectors one at a time through cached attention gives the same outputs as full causal attention over all five at once (single head; maximum difference {c['max_diff']:.1e}; PyTorch agrees). A real generator would produce each next input itself; the attention arithmetic is the same."),
             code_pair("kv_cache.rs", "attend_next", "modern.py", "kv_cache"),
+            p(f"**The example changes scale here.** The little cache above checked correctness. For the cost estimate, take a model {d:,} features wide using ordinary multi-head attention. All keys together have {d:,} coordinates per token, as do all values. Building each of those two rows takes one {d:,} × {d:,} map. That's why each new token costs 2 × {d:,}² multiply-adds for keys and values. This counts just those projections."),
             table(
                 ["Tokens generated (d = 4,096)", "K, V projection work without a cache", "with a cache", "saving"],
                 [[f"{r['n']:,}", f"{r['without_cache']:.2e}", f"{r['with_cache']:.2e}", f"{r['without_cache'] / r['with_cache']:,.0f}×"] for r in cost],
@@ -170,8 +175,10 @@ def build(N) -> dict:
             "kv-memory", "💾 The price: memory", "How much GPU memory does a longer chat need?",
             p(
                 "The cache saved us from recomputing old keys and values. Now we have to keep them somewhere. **If the model already fits on the GPU, why might a longer conversation still run out of memory?** Each new token adds another key and value for every head that stores its own pair, in every layer.",
+                f"For this example we choose {layers} layers and {heads} query heads per layer. The two counts happen to be equal. One tells us how far a token travels up the stack. The other tells us how many views are made side by side. Split {d:,} features equally among {heads} heads and each gets **{d:,} ÷ {heads} = {d_head} numbers**. We initially keep a separate key and value for each head.",
                 f"Start with one token in one layer. A single key and value each have {d_head} numbers in our example. At {fp16} bytes per number, the pair takes **{2 * d_head * fp16:,} bytes**. Multiply by the number of pairs each layer stores per token (the **KV heads**), then by the layers and the tokens. That gives the cache size for one conversation.",
             ),
+            p(f"For **one more token** in this example, store {pairs_per_token:,} pairs across the whole stack. That's {pairs_per_token:,} × {pair_bytes} = {pairs_per_token*pair_bytes:,} bytes. When you see {int(kv[0]['tokens']):,} in the next example, it's the number of cached tokens. It happens to equal the model width here. Try doubling the conversation length and only the token count doubles."),
             eq(r"\text{KV bytes} = 2 \times \text{layers} \times \text{KV heads} \times d_{\text{head}} \times \text{tokens} \times \text{bytes per number}"),
             p(f"**For 4,096 tokens with {heads} KV heads**, that gives 2 (a key and a value) × {layers} layers × {heads} heads × {d_head} numbers × 4,096 tokens × {fp16} bytes = {2 * layers * heads * d_head * 4096 * fp16:,} bytes = {2 * layers * heads * d_head * 4096 * fp16 / 2 ** 30:g} GiB.",
               "Can we keep all the queries and store fewer pairs? **Grouped-query attention (GQA)** lets a group of query heads share one key and value per token. In the example below that cuts the cache to a quarter of its original size. **Multi-query attention (MQA)** has all the query heads share a single pair per token in each layer."),
@@ -189,6 +196,7 @@ def build(N) -> dict:
             "long", "📜 Long context", "Table 1's n² comes back",
             p("Sharing keys and values saves space in the cache. Does that also make reading a very long prompt cheap? Keep two objects separate. The cache holds a record for each token. The attention calculation compares pairs of tokens. Double the prompt and those two costs grow at different rates."),
             p("Long prompts hit three limits. **Compute**: prefill attention costs $O(n^2 d)$ (Chapter 14). **Memory**: the KV cache grows linearly (above). **Position range**: the positional scheme was trained up to some length; beyond it quality degrades (Chapter 12). Naively, the attention score grid alone needs:"),
+            p(f"Price one layer's full score grid. For n tokens there are n query rows and n key columns. Each of the {heads} query heads produces its own grid, even when several share keys. At {fp16} bytes per score the total is n × n × {heads} × {fp16} bytes. We don't multiply by head width here because the dot product has already turned those coordinates into one score."),
             table(
                 ["Tokens", "n × n scores, 32 heads, 16-bit, one layer"],
                 [[f"{n:,.0f}", f"{g:,.1f} GiB"] for n, g in att_mem],
@@ -246,6 +254,7 @@ def build(N) -> dict:
         section(
             "quant", "🗜️ Quantization", "Fewer bits per number",
             p("Earlier we priced the time it takes to read the model's weights from memory for each new token. If that read is the bottleneck, moving fewer bytes can help. **Quantization** stores each weight using a smaller set of possible values. Compare the memory saved in the table with the rounding error in the example below."),
+            p("Read this as a storage calculation for the weights alone. Divide the bit width by eight to get bytes per number, multiply by the number of parameters, then divide by 2³⁰ to get GiB. Four bits per weight means packing two weights into a byte. A real file also needs information such as the scales used to reconstruct them."),
             table(
                 ["Number format", "Bytes per parameter", "7B model weights"],
                 [[name, f"{b:g}", f"{7e9 * b / 2 ** 30:,.1f} GiB"] for name, b in bytes_per],
