@@ -114,6 +114,7 @@ def build(N) -> dict:
                 f"How hopeless? 37,000^20 is a number with {math.floor(digits) + 1} digits (about 10^{math.floor(digits)}). There are roughly 10^80 atoms in the observable universe. Even checking a billion sentences per second would not get through a noticeable fraction before the Sun burns out.",
             ),
             figure(tree_svg(N), "A hand-made language model over a 6-word vocabulary (`decoding::toy_lm`). How to read it: each path from the left is a possible sentence; each box shows the word, its probability given the words before it (p), and the probability of the whole path so far (Π, the running product). Yellow boxes end the sentence. The same model generated Chapter 01's chain-rule example."),
+            p("**Which dimension is the beam?** Before we consider a whole tree of possibilities, look at just one decoding step. A single live prefix gives one row of next-token probabilities. With k live prefixes we get k rows, each with one column per vocabulary entry. The beam size limits how many promising extensions we keep. It changes how many rows we process, while the same model weights and vocabulary serve them all."),
         ),
         section(
             "greedy", "🏃 Greedy search", "Always take the best next token",
@@ -135,6 +136,7 @@ def build(N) -> dict:
                 "Keep the best k extensions overall. Then move any that end in `<eos>` to the finished list. Each one used a slot in this round, so fewer prefixes may go into the next round.",
                 "Stop when nothing is left to extend (or a length limit is hit); return the best finished sentence. (If nothing has finished by the limit, our functions return nothing; real systems usually fall back to the best unfinished hypothesis.)",
             ),
+            p(f"Take the toy vocabulary of {len(c['vocab'])} tokens. With two live prefixes there are at most 2 × {len(c['vocab'])} = {2*len(c['vocab'])} next-token choices to score. Some have zero probability in this toy tree. We compare extensions across **both rows together**, then keep the best two overall. There is no guarantee that each prefix keeps a descendant."),
             p("The same tree with k = 2, every step:"),
             table(
                 ["Step", "Candidates (all extensions of the beam)", "Kept (the 2 best)", "Finished so far"],
