@@ -150,6 +150,7 @@ def build(N) -> dict:
                 rnn_rows(c),
                 note="How to read a row: the third column brings in the new token, the fourth brings in the old summary (row 1's is zero because h₀ = 0), the fifth adds them and the bias, and tanh squashes the result into −1 to 1. The last column is the next row's hₜ₋₁. Computed by `rnn::rnn_forward`, re-derived here, and checked against `torch.nn.RNN`.",
             ),
+            p("**Can this reader tell which bank we mean yet?** At “bank” in “river bank”, the running state has already seen “river”. At “bank” in “bank account”, a left-to-right reader hasn't seen “account” yet. Its later state can use that clue, but the earlier row is already written. A backward pass over the input can bring in right-hand context when the full sentence is available."),
             code_pair("rnn.rs", "rnn_forward", "rnn.py", "rnn_forward",
                       note="Notice the loop in both languages. No amount of clever vectorisation removes it: step t needs h at step t − 1. In PyTorch, `torch.nn.RNN` hides the loop in C++ but cannot parallelise it across time."),
             p("**At the paper's scale:** the system the Transformer had to beat was Google's own RNN translator of the day, GNMT (the paper cites it as reference [38]). It used states of 1,024 numbers and stacked 8 LSTM layers on each side. A 50-token sentence meant 50 strictly ordered steps per layer, however many GPUs were available."),
@@ -172,6 +173,7 @@ def build(N) -> dict:
                 f"After 50 steps the influence of the first state has shrunk to about {v09[-1][1]:.1e} (w = 0.9) or {v05[-1][1]:.0e} (w = 0.5); with a factor of 1.5 per step it explodes to about {ex[-1][1]:.1e} instead. How to read it: on a log scale a steady factor per step is a straight line. Computed by `rnn::gradient_through_time`; the w = 0.9 series is verified with PyTorch autograd."),
             p("A gradient of 0.002 means the training signal from word 50 barely reaches word 1, so the network never learns that they were related. Exploding gradients are easier to patch (clip them to a maximum size); vanishing ones need a change of architecture."),
             quote("§4 Why Self-Attention", "The shorter these paths between any combination of positions in the input and output sequences, the easier it is to learn long-range dependencies [12]."),
+            p("There are two different waits here. To **compute** the last state you need the preceding states in order. To **learn** from an error at the end, the correction has to travel back through those same steps. A perfect memory could help with the second problem and still leave the first one untouched."),
         ),
         section(
             "lstm", "🛤️ LSTMs and GRUs", "Gates as a partial fix",
@@ -205,8 +207,9 @@ def build(N) -> dict:
                 (heatmap(c["additive_scores"], tok, tok, "Additive attention scores", cell=60, hi="orange"), "Additive scores for all nine pairs: row = query, column = key. The table above is the top row."),
                 (heatmap(c["dot_scores"], tok, tok, "Dot-product scores", cell=60, digits=0, hi="purple"), "Plain dot-product scores, $QK^T$, on the same queries and keys (Chapter 02 worked all nine)."),
             ),
+            p(f"**Read just the first row of each grid.** For the same query from “the”, the additive rule favours “sat” ({c['additive_scores'][0][2]:.3f}) over “cat” ({c['additive_scores'][0][1]:.3f}). The dot product favours “cat” ({c['dot_scores'][0][1]:g}) over “sat” ({c['dot_scores'][0][2]:g}). Compare the winner **within** each grid. These rules use different scales, and the hand-picked weights are a demonstration, not a translation benchmark."),
             code_rust("attention.rs", "additive_scores"),
-            p("Both rank the keys sensibly. The difference is cost in practice: dot-product scores for all pairs are one matrix multiplication; additive scores need a little network evaluated for every (query, key) pair, so the intermediate $n \\times n \\times$ (hidden size) array has to be built in memory. The tanh also squashes every score into a narrow band (here between 1 and 2), while dot products spread out freely, which matters again in Chapter 08. The paper's §3.2.1 makes exactly the cost argument for choosing dot products."),
+            p("There is a cost difference too. Dot-product scores for all pairs are one matrix multiplication; additive scores need a little network evaluated for every (query, key) pair, so a straightforward batched implementation builds an intermediate $n \\times n \\times$ (hidden size) array. In this example tanh keeps the additive scores in a narrow band, while the dot products spread out more, which matters again in Chapter 08. The paper's §3.2.1 makes exactly the cost argument for choosing dot products."),
             quote("§3.2.1 Scaled Dot-Product Attention", "While the two are similar in theoretical complexity, dot-product attention is much faster and more space-efficient in practice, since it can be implemented using highly optimized matrix multiplication code."),
         ),
         section(
@@ -258,7 +261,7 @@ def build(N) -> dict:
                 ("General (bilinear)", r"$q^T W k$, Luong 2015.", "Older NMT systems.", False),
                 ("Location-based", "Score from the decoder state alone, ignoring keys.", "Luong 2015 variant.", False),
                 ("Scaled dot", r"$q \cdot k / \sqrt{d_k}$.", "This paper (Chapter 08); the standard in Transformers.", True),
-            ], heading="Attention scoring functions", note="Five ways to score a query against a key. The paper took the fastest one and fixed its one weakness with a square root."),
+            ], heading="Attention scoring functions", note="Five ways to score a query against a key. The authors picked a score they could compute efficiently for all pairs and used a square root to control its spread."),
         ),
         section(
             "quiz", "❓ Quick check", "The world before",
